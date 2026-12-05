@@ -1,0 +1,22 @@
+# Render Blueprint: opis servisa kao kod. Render ga čita pri povezivanju repoa.
+# Svaki push u main = nova verzija na internetu, ali tek kad GitHub provere (CI) prođu.
+services:
+  - type: web
+    name: servisni-portal
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    # Na besplatnom planu nema "pre-deploy" koraka, zato migracije idu u build.
+    buildCommand: pnpm install --frozen-lockfile && pnpm db:deploy && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Tajne se NE upisuju ovde. sync: false znači: Render traži da ih uneseš u panelu.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
