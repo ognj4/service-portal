@@ -39,3 +39,21 @@ export function canManageUser(actor: Role, target: Role): boolean {
 export function canAssignRoles(actor: Role): boolean {
   return actor === "SUPER_ADMIN";
 }
+
+export type UserActionTarget = { id: string; role: Role; status: "PENDING" | "ACTIVE" | "DEACTIVATED" };
+
+/**
+ * Koje akcije `actor` sme da uradi nad nalogom `target` (admin panel, stranica korisnika).
+ * Isto pravilo koristi i interfejs (koja dugmad se vide) i server (da li se akcija izvršava).
+ * Niko ne menja sopstveni nalog odavde, da Super Admin slučajno ne zaključa sam sebe.
+ */
+export function allowedUserActions(actor: { id: string; role: Role }, target: UserActionTarget) {
+  const manage = actor.id !== target.id && canManageUser(actor.role, target.role);
+  return {
+    approve: manage && target.status === "PENDING",
+    deactivate: manage && target.status !== "DEACTIVATED",
+    reactivate: manage && target.status === "DEACTIVATED",
+    resetPassword: manage && target.status !== "PENDING",
+    changeRole: actor.id !== target.id && canAssignRoles(actor.role),
+  };
+}
