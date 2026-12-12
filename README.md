@@ -14,8 +14,11 @@ pnpm install          # instalira pakete i generiše Prisma klijent (postinstall
 cp .env.example .env  # pa upiši svoj DATABASE_URL
 pnpm db:migrate       # napravi tabele u bazi
 pnpm db:seed          # ubaci početne podatke (zemlje)
+pnpm create-super-admin --username ognjen --email ognjen@example.com --first Ognjen --last Admin
 pnpm dev              # http://localhost:3000
 ```
+
+`create-super-admin` ispiše privremenu lozinku. Prijavi se njom na /login, a aplikacija odmah traži novu.
 
 Provera veze sa bazom: http://localhost:3000/api/health treba da vrati `"database":"ok"`.
 
@@ -32,6 +35,7 @@ Provera veze sa bazom: http://localhost:3000/api/health treba da vrati `"databas
 | `pnpm db:deploy` | primenjuje postojeće migracije (CI i Render) |
 | `pnpm db:seed` | početni podaci, bezbedno više puta |
 | `pnpm db:studio` | pregled baze u browseru |
+| `pnpm create-super-admin` | pravi Super Admina (ili mu daje novu privremenu lozinku) |
 
 ## Struktura
 
@@ -40,16 +44,21 @@ prisma/
   schema.prisma        modeli (tabele); jedini izvor istine za bazu
   migrations/          SQL migracije, idu u git
   seed.ts              početni podaci
+  create-super-admin.ts  prvi Super Admin
 prisma.config.ts       podešavanje Prisma CLI-ja (koja baza, gde su migracije)
 src/
   app/                 rute: svaki folder je deo URL-a, page.tsx je stranica
-    page.tsx           početna strana (/)
+    page.tsx           početna strana (/), samo za prijavljene
+    (auth)/            /login, /register, /change-password i njihove Server Actions
     api/health/route.ts  GET /api/health
     layout.tsx         okvir oko svih stranica (<html>, font)
     globals.css        Tailwind i boje teme
   components/ui/       shadcn/ui komponente (naš kod, slobodno se menja)
+  proxy.ts             bez kolačića sesije: odmah na /login
   lib/
     db.ts              jedan Prisma klijent za celu aplikaciju
+    auth/              lozinke, sesije, uloge; dal.ts kaže ko je prijavljen
+    audit.ts           upis u audit log
     utils.ts           cn() za spajanje Tailwind klasa
   generated/prisma/    generisan Prisma klijent (nije u gitu)
 .github/workflows/ci.yml  CI na svaki pull request
