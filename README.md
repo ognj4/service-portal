@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Servisni portal
 
-## Getting Started
+Portal sa tehničkom dokumentacijom, rezervnim delovima i rasklopnim crtežima za sve uređaje.
+Jedna Next.js aplikacija (TypeScript), PostgreSQL preko Prisme, fajlovi na Cloudflare R2, hosting na Renderu.
 
-First, run the development server:
+> Repo ne sme da sadrži prave podatke firme ni tajne. Tajne idu samo u `.env` (lokalno) i u panel Rendera.
+
+## Pokretanje lokalno
+
+Potrebno: Node 22 (vidi `.node-version`), pnpm 10, PostgreSQL 16 (lokalno ili Neon razvojna grana).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install          # instalira pakete i generiše Prisma klijent (postinstall)
+cp .env.example .env  # pa upiši svoj DATABASE_URL
+pnpm db:migrate       # napravi tabele u bazi
+pnpm db:seed          # ubaci početne podatke (zemlje)
+pnpm dev              # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Provera veze sa bazom: http://localhost:3000/api/health treba da vrati `"database":"ok"`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Komande
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Komanda | Šta radi |
+| --- | --- |
+| `pnpm dev` | razvojni server sa automatskim osvežavanjem |
+| `pnpm build` / `pnpm start` | produkcioni build i pokretanje (isto što radi Render) |
+| `pnpm typecheck` | TypeScript provera bez pravljenja fajlova |
+| `pnpm lint` | ESLint pravila |
+| `pnpm test` | Vitest testovi (`*.test.ts` pored koda koji testiraju) |
+| `pnpm db:migrate` | posle izmene `prisma/schema.prisma`: pravi i primenjuje novu migraciju |
+| `pnpm db:deploy` | primenjuje postojeće migracije (CI i Render) |
+| `pnpm db:seed` | početni podaci, bezbedno više puta |
+| `pnpm db:studio` | pregled baze u browseru |
 
-## Learn More
+## Struktura
 
-To learn more about Next.js, take a look at the following resources:
+```
+prisma/
+  schema.prisma        modeli (tabele); jedini izvor istine za bazu
+  migrations/          SQL migracije, idu u git
+  seed.ts              početni podaci
+prisma.config.ts       podešavanje Prisma CLI-ja (koja baza, gde su migracije)
+src/
+  app/                 rute: svaki folder je deo URL-a, page.tsx je stranica
+    page.tsx           početna strana (/)
+    api/health/route.ts  GET /api/health
+    layout.tsx         okvir oko svih stranica (<html>, font)
+    globals.css        Tailwind i boje teme
+  components/ui/       shadcn/ui komponente (naš kod, slobodno se menja)
+  lib/
+    db.ts              jedan Prisma klijent za celu aplikaciju
+    utils.ts           cn() za spajanje Tailwind klasa
+  generated/prisma/    generisan Prisma klijent (nije u gitu)
+.github/workflows/ci.yml  CI na svaki pull request
+render.yaml            opis Render servisa
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Kako radimo (git)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. `main` je uvek ispravan i uvek je ono što je na internetu.
+2. Svaka izmena: nova grana (`faza-1/prijava`), commit-ovi, pull request.
+3. CI mora biti zelen, Og pregleda i spaja.
+4. Posle spajanja Render sam objavljuje novu verziju.
 
-## Deploy on Vercel
+## Okruženja
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Promenljiva | Lokalno | Render |
+| --- | --- | --- |
+| `DATABASE_URL` | lokalni Postgres ili Neon dev grana | Neon URL sa `-pooler` |
+| `DIRECT_URL` | nije potreban | Neon URL bez `-pooler` (za migracije) |

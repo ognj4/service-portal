@@ -1,0 +1,57 @@
+# CI: pokreće se na svaki pull request i na svaki push u main.
+# Ako bilo koji korak padne, PR dobija crveni X i (uz zaštitu grane) ne može da se spoji.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Prava PostgreSQL baza samo za ovaj posao: proveravamo da se sve migracije primenjuju.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: servisni_portal
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/servisni_portal
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # verziju pnpm-a čita iz "packageManager" u package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Instalacija (uz prisma generate)
+        run: pnpm install --frozen-lockfile
+
+      - name: Migracije na praznu bazu
+        run: pnpm db:deploy
+
+      - name: Provera tipova
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Testovi
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build

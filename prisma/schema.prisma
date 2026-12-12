@@ -1,0 +1,22 @@
+// Prisma šema: jedini izvor istine za strukturu baze.
+// Svaka izmena ovde postaje nova SQL migracija u prisma/migrations (komanda: pnpm db:migrate).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Zemlja korisnika. Korisnik bira zemlju pri registraciji (faza 1),
+// a zemlja kasnije određuje na koji webshop vode linkovi (faza 5 dodaje webshopId).
+model Country {
+  id        String   @id @default(cuid())
+  code      String   @unique // ISO kod: RS, BA, ME...
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
