@@ -5,7 +5,7 @@ import Link from "next/link";
 import { logout } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { ROLE_LABELS } from "@/lib/auth/roles";
+import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
 
 export function SiteHeader() {
   return (
@@ -34,6 +34,11 @@ async function UserMenu() {
         {user.firstName} {user.lastName}
         {user.role !== "USER" && ` · ${ROLE_LABELS[user.role]}`}
       </span>
+      {canAccessAdmin(user.role) && (
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/admin">Admin</Link>
+        </Button>
+      )}
       <Button variant="ghost" size="sm" asChild>
         <Link href="/change-password">Password</Link>
       </Button>

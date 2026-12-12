@@ -50,10 +50,12 @@ src/
   app/                 rute: svaki folder je deo URL-a, page.tsx je stranica
     page.tsx           početna strana (/), samo za prijavljene
     (auth)/            /login, /register, /change-password i njihove Server Actions
+    admin/             admin panel (/admin, /admin/users), samo za Admin i Super Admin
     api/health/route.ts  GET /api/health
     layout.tsx         okvir oko svih stranica (<html>, font)
     globals.css        Tailwind i boje teme
   components/ui/       shadcn/ui komponente (naš kod, slobodno se menja)
+  components/admin/    delovi admin panela (dugmad za akcije nad korisnikom)
   proxy.ts             bez kolačića sesije: odmah na /login
   lib/
     db.ts              jedan Prisma klijent za celu aplikaciju
