@@ -67,7 +67,7 @@ export async function releaseFile(fileId: string): Promise<void> {
     where: { id: fileId },
     select: {
       storageKey: true,
-      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true, drawingSvgs: true } },
+      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true, drawingSvgs: true, serviceInfos: true } },
     },
   });
   if (!file) return;

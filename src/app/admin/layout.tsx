@@ -30,6 +30,7 @@ async function AdminNav() {
     { href: "/admin/categories", label: "Categories" },
     { href: "/admin/products", label: "Products" },
     { href: "/admin/documents", label: "Documents" },
+    { href: "/admin/service-info", label: "Service info" },
     { href: "/admin/parts", label: "Parts" },
     { href: "/admin/webshops", label: "Webshops" },
     { href: "/admin/users", label: "Users" },

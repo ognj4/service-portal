@@ -65,16 +65,18 @@ model User {
   sessions     Session[]
   auditLogs    AuditLog[]
 
-  uploadedFiles    StoredFile[]
-  productsCreated  ProductModel[]    @relation("ProductCreatedBy")
-  productsUpdated  ProductModel[]    @relation("ProductUpdatedBy")
-  documentsCreated Document[]        @relation("DocumentCreatedBy")
-  documentsUpdated Document[]        @relation("DocumentUpdatedBy")
-  documentVersions DocumentVersion[]
-  partsCreated     SparePart[]       @relation("SparePartCreatedBy")
-  partsUpdated     SparePart[]       @relation("SparePartUpdatedBy")
-  favorites        Favorite[]
-  recentlyViewed   RecentlyViewed[]
+  uploadedFiles       StoredFile[]
+  productsCreated     ProductModel[]    @relation("ProductCreatedBy")
+  productsUpdated     ProductModel[]    @relation("ProductUpdatedBy")
+  documentsCreated    Document[]        @relation("DocumentCreatedBy")
+  documentsUpdated    Document[]        @relation("DocumentUpdatedBy")
+  documentVersions    DocumentVersion[]
+  partsCreated        SparePart[]       @relation("SparePartCreatedBy")
+  partsUpdated        SparePart[]       @relation("SparePartUpdatedBy")
+  favorites           Favorite[]
+  recentlyViewed      RecentlyViewed[]
+  serviceInfosCreated ServiceInfo[]     @relation("ServiceInfoCreatedBy")
+  serviceInfosUpdated ServiceInfo[]     @relation("ServiceInfoUpdatedBy")
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -136,8 +138,9 @@ model Brand {
   logoFileId String?
   logo       StoredFile? @relation("BrandLogo", fields: [logoFileId], references: [id])
 
-  categories Category[]
-  products   ProductModel[]
+  categories   Category[]
+  products     ProductModel[]
+  serviceInfos ServiceInfo[]
 }
 
 // Stablo kategorija, posebno za svaki brend (Og je tako odlučio: brendovi mogu da imaju
@@ -214,15 +217,16 @@ model ProductModel {
   updatedById String?
   updatedBy   User?   @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
 
-  categoryLinks   ProductCategoryLink[]
-  revisions       ProductRevision[]
-  documentLinks   DocumentLink[]
-  images          ProductImage[]
-  attributeValues AttributeValue[]
-  parts           ProductPart[]
-  drawings        Drawing[]
-  favorites       Favorite[]
-  viewedBy        RecentlyViewed[]
+  categoryLinks    ProductCategoryLink[]
+  revisions        ProductRevision[]
+  documentLinks    DocumentLink[]
+  images           ProductImage[]
+  attributeValues  AttributeValue[]
+  parts            ProductPart[]
+  drawings         Drawing[]
+  favorites        Favorite[]
+  viewedBy         RecentlyViewed[]
+  serviceInfoLinks ServiceInfoLink[]
 
   @@index([brandId])
 }
@@ -260,9 +264,10 @@ model ProductRevision {
   productModelId String
   productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
 
-  documentLinks DocumentLink[]
-  productParts  ProductPart[]
-  drawings      Drawing[]
+  documentLinks    DocumentLink[]
+  productParts     ProductPart[]
+  drawings         Drawing[]
+  serviceInfoLinks ServiceInfoLink[]
 
   @@unique([productModelId, label])
 }
@@ -293,6 +298,7 @@ model StoredFile {
   productCovers    ProductModel[]    @relation("ProductCover")
   partImages       SparePart[]       @relation("SparePartImage")
   drawingSvgs      Drawing[]         @relation("DrawingSvg")
+  serviceInfos     ServiceInfo[]
 
   @@index([sha256])
 }
@@ -586,4 +592,62 @@ model PartWebshopLink {
 
   @@id([partId, webshopId])
   @@index([webshopId])
+}
+
+// Vrste servisnih informacija (poglavlje 13 specifikacije).
+enum ServiceInfoType {
+  SERVICE_BULLETIN
+  TECHNICAL_BULLETIN
+  SERVICE_INFORMATION
+  TECHNICAL_NOTE
+  KNOWN_ISSUE
+  REPAIR_INSTRUCTIONS
+  TECHNICAL_MODIFICATION
+  REPLACEMENT_INSTRUCTIONS
+}
+
+// Servisna informacija ili bilten: broj, vrsta, brend, uređaji na koje se odnosi i (po želji) PDF/DOCX fajl.
+// Korisnici vide samo objavljene.
+model ServiceInfo {
+  id                  String          @id @default(cuid())
+  number              String          @unique // npr. SB-2026-001
+  title               String
+  summary             String?
+  type                ServiceInfoType
+  serialApplicability String? // za koje serijske brojeve važi (samo tekst, ne služi za pretragu)
+  issueDate           DateTime?       @db.Date
+  languages           String[] // jezici u fajlu, kao kod dokumenata
+  publishStatus       PublishStatus   @default(DRAFT)
+  publishedAt         DateTime? // prva objava (za obaveštenja)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  brandId     String?
+  brand       Brand?      @relation(fields: [brandId], references: [id])
+  fileId      String?
+  file        StoredFile? @relation(fields: [fileId], references: [id])
+  createdById String?
+  createdBy   User?       @relation("ServiceInfoCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?       @relation("ServiceInfoUpdatedBy", fields: [updatedById], references: [id])
+
+  links ServiceInfoLink[]
+
+  @@index([publishStatus, issueDate])
+}
+
+// Veza servisne informacije i uređaja. Bez revizije: važi za sve revizije uređaja.
+model ServiceInfoLink {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  serviceInfoId     String
+  serviceInfo       ServiceInfo      @relation(fields: [serviceInfoId], references: [id], onDelete: Cascade)
+  productModelId    String
+  productModel      ProductModel     @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+  productRevisionId String?
+  productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceInfoId, productModelId, productRevisionId])
+  @@index([productModelId])
 }

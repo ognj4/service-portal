@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { canAccessAdmin } from "@/lib/auth/roles";
 import { readObject } from "@/lib/storage/storage";
+import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
   const user = await getCurrentUser();
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         select: { id: true },
         take: 1,
       },
+      serviceInfos: { where: PUBLIC_SERVICE_INFO, select: { id: true }, take: 1 },
     },
   });
   // Isti odgovor kad fajl ne postoji i kad korisnik ne sme da ga vidi: ne otkrivamo šta postoji.
@@ -43,6 +45,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         file.productCovers,
         file.partImages,
         file.drawingSvgs,
+        file.serviceInfos,
       ].some(
         (uses) => uses.length > 0,
       ) ||

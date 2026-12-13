@@ -10,6 +10,7 @@ import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
+import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { isFavorite, recordView } from "@/lib/catalog/personal";
 import { shopLinksForParts } from "@/lib/webshops/queries";
@@ -20,6 +21,7 @@ import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { linksForRevision } from "@/lib/documents/documents";
 import { rowsForRevision } from "@/lib/parts/parts";
+import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 import { db } from "@/lib/db";
 import { getObjectBytes } from "@/lib/storage/storage";
 import { cn } from "@/lib/utils";
@@ -68,7 +70,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .map((l) => l.categoryId);
 
   const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
-  const [categories, images, values, documentLinks, partRows, drawingRows] = await Promise.all([
+  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks] = await Promise.all([
     db.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -150,7 +152,19 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         svgFile: { select: { storageKey: true } },
       },
     }),
+    // Servisne informacije: objavljene, za ceo uređaj ili za izabranu (objavljenu) reviziju.
+    db.serviceInfoLink.findMany({
+      where: {
+        productModelId: product.id,
+        serviceInfo: PUBLIC_SERVICE_INFO,
+        ...(revision ? { OR: [{ productRevisionId: null }, { productRevisionId: revision.id }] } : publishedRevision),
+      },
+      orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
+      select: { serviceInfo: { select: SERVICE_INFO_ITEM_SELECT } },
+    }),
   ]);
+  // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
+  const serviceInfos = [...new Map(serviceInfoLinks.map((l) => [l.serviceInfo.id, l.serviceInfo])).values()];
 
   const shopLinks = await shopLinksForParts(user.countryId, [...new Set(partRows.map((r) => r.part.id))]);
 
@@ -299,6 +313,13 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
           return version ? [{ ...document, version, previous }] : [];
         })}
       />
+
+      {serviceInfos.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-lg font-semibold">Service information</h2>
+          <ServiceInfoList items={serviceInfos} />
+        </section>
+      )}
 
       <ProductParts
         key={revision?.id ?? "all"}
