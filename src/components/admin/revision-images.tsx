@@ -1,5 +1,5 @@
 // Slike jedne revizije: mreža sličica sa dugmićima i forma za nove slike.
-import Image from "next/image";
+import { FramedImage } from "@/components/framed-image";
 import { arrangeImage, deleteImage, setImageAlt, uploadRevisionImages } from "@/app/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,14 +32,7 @@ export function RevisionImages({
           {images.map((image, index) => (
             <li key={image.id} className="grid gap-2 rounded-xl border p-3">
               <div className="relative">
-                <Image
-                  src={`/api/files/${image.fileId}`}
-                  alt={image.alt ?? ""}
-                  width={400}
-                  height={300}
-                  unoptimized
-                  className="aspect-[4/3] w-full rounded-md bg-muted/30 object-contain"
-                />
+                <FramedImage fileId={image.fileId} alt={image.alt ?? ""} className="rounded-md border" />
                 {image.isPrimary && (
                   <span className="absolute top-2 left-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
                     Main

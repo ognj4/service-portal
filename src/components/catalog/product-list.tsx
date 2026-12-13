@@ -1,5 +1,5 @@
 // Lista uređaja (kartice) za kategoriju i pretragu.
-import Image from "next/image";
+import { FramedImage } from "@/components/framed-image";
 import Link from "next/link";
 import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
 import type { ProductCardData } from "@/lib/catalog/queries";
@@ -15,20 +15,13 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
               href={`/products/${product.id}`}
               className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition hover:border-primary hover:shadow-sm"
             >
-              <div className="flex aspect-[4/3] items-center justify-center bg-muted/30 p-3">
-                {image ? (
-                  <Image
-                    src={`/api/files/${image.fileId}`}
-                    alt={image.alt ?? product.name}
-                    width={400}
-                    height={300}
-                    unoptimized
-                    className="max-h-full w-auto object-contain"
-                  />
-                ) : (
+              {image ? (
+                <FramedImage fileId={image.fileId} alt={image.alt ?? product.name} />
+              ) : (
+                <div className="flex aspect-[4/3] items-center justify-center bg-muted/30">
                   <span className="text-sm text-muted-foreground">No image</span>
-                )}
-              </div>
+                </div>
+              )}
               <div className="grid gap-1 border-t p-3">
                 <span className="font-medium group-hover:text-primary">{product.name}</span>
                 <span className="text-sm text-muted-foreground">

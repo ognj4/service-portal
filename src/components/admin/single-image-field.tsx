@@ -1,5 +1,5 @@
 // Jedna slika (logo brenda ili slika kategorije): pregled, slanje nove i uklanjanje.
-import Image from "next/image";
+import { FramedImage } from "@/components/framed-image";
 import { removeSingleImage, uploadSingleImage } from "@/app/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "./image-upload";
@@ -18,14 +18,9 @@ export function SingleImageField({
       <h2 className="font-medium">{title}</h2>
       {fileId ? (
         <div className="flex items-end gap-4">
-          <Image
-            src={`/api/files/${fileId}`}
-            alt={title}
-            width={160}
-            height={160}
-            unoptimized
-            className="size-40 rounded-lg border bg-muted/30 object-contain p-2"
-          />
+          <div className="w-60">
+            <FramedImage fileId={fileId} alt={title} ratio="tile" sizes="240px" className="rounded-lg border" />
+          </div>
           <form action={removeSingleImage.bind(null, owner)}>
             <Button type="submit" variant="outline" size="sm">
               Remove
