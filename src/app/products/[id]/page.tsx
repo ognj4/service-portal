@@ -7,11 +7,13 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
+import { ProductDocuments } from "@/components/catalog/product-documents";
 import { requireUser } from "@/lib/auth/dal";
 import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/lib/catalog/attributes";
 import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
 import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
+import { linksForRevision } from "@/lib/documents/documents";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +57,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
     .map((l) => l.categoryId);
 
-  const [categories, images, values] = await Promise.all([
+  const [categories, images, values, documentLinks] = await Promise.all([
     db.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -73,7 +75,41 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
           select: { attributeDefinitionId: true, valueText: true, valueNumber: true, valueBoolean: true },
         })
       : [],
+    // Dokumenti: samo objavljeni, sa svim verzijama (prva je trenutna).
+    db.documentLink.findMany({
+      where: { productModelId: product.id, document: { publishStatus: "PUBLISHED" } },
+      select: {
+        documentId: true,
+        productRevisionId: true,
+        document: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            languages: true,
+            type: { select: { name: true, sortOrder: true } },
+            versions: {
+              orderBy: { createdAt: "desc" },
+              select: {
+                id: true,
+                versionLabel: true,
+                issueDate: true,
+                file: { select: { id: true, mimeType: true, sizeBytes: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
   ]);
+
+  // Cover slika uređaja ide prva, pa slike izabrane revizije (bez ponavljanja iste slike).
+  const gallery = product.coverFileId
+    ? [
+        { id: "cover", fileId: product.coverFileId, alt: null },
+        ...images.filter((i) => i.fileId !== product.coverFileId),
+      ]
+    : images;
 
   // Polja specifikacije: iz kategorija uređaja i svih kategorija iznad njih.
   const chainIds = [...new Set(categoryIds.flatMap((cid) => ancestorChain(categories, cid)))];
@@ -151,7 +187,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       )}
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
-        <ImageGallery key={revision?.id} images={images} name={product.name} />
+        <ImageGallery key={revision?.id} images={gallery} name={product.name} />
         <div className="grid content-start gap-8">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             {details.map(([label, value]) => (
@@ -184,6 +220,13 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
           </section>
         </div>
       </div>
+
+      <ProductDocuments
+        documents={linksForRevision(documentLinks, revision?.id).flatMap(({ document }) => {
+          const [version, ...previous] = document.versions;
+          return version ? [{ ...document, version, previous }] : [];
+        })}
+      />
 
       {product.description && (
         <section className="grid gap-2">

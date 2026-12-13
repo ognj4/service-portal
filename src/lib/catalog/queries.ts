@@ -11,7 +11,7 @@ export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
   brand: { status: "ACTIVE" },
 };
 
-/** Podaci za karticu uređaja u listama, sa glavnom slikom prve objavljene revizije. */
+/** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika prve objavljene revizije. */
 const PRODUCT_CARD = {
   id: true,
   name: true,
@@ -19,6 +19,7 @@ const PRODUCT_CARD = {
   articleNumber: true,
   ean: true,
   lifecycleStatus: true,
+  coverFileId: true,
   brand: { select: { name: true } },
   revisions: {
     where: { publishStatus: "PUBLISHED" },

@@ -1,0 +1,66 @@
+"use server";
+// Server Actions za vrste dokumenata (Owner manual, Service manual...).
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
+import { requireAdmin } from "@/lib/auth/dal";
+import { clientIp } from "@/lib/auth/session";
+import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
+import { DocumentTypeSchema } from "@/lib/documents/documents";
+
+/** Nova vrsta (bez id) ili izmena postojeće (id kao vezani argument). */
+export async function saveDocumentType(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireAdmin();
+  const values = formValues(formData, ["name", "sortOrder"]);
+  const parsed = DocumentTypeSchema.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+
+  const taken = await db.documentType.findFirst({
+    where: { name: { equals: parsed.data.name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+    select: { id: true },
+  });
+  if (taken) return { errors: { name: ["This type already exists."] }, values };
+
+  const before = id ? await db.documentType.findUnique({ where: { id } }) : null;
+  if (id && !before) return { message: "This type no longer exists.", values };
+  const type = id
+    ? await db.documentType.update({ where: { id }, data: parsed.data })
+    : await db.documentType.create({ data: parsed.data });
+
+  await writeAudit({
+    action: id ? "UPDATE" : "CREATE",
+    entityType: "DocumentType",
+    entityId: type.id,
+    actorId: actor.id,
+    before: before ? { name: before.name, sortOrder: before.sortOrder } : undefined,
+    after: { name: type.name, sortOrder: type.sortOrder },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath("/admin/document-types");
+  // Nova vrsta: prazna forma. Izmena: ostaju sačuvane vrednosti.
+  return id ? { success: true, message: "Saved.", values } : { success: true, message: `${type.name} added.` };
+}
+
+/** Brisanje vrste koju nijedan dokument ne koristi. */
+export async function deleteDocumentType(id: string): Promise<{ error?: string }> {
+  const actor = await requireAdmin();
+  const type = await db.documentType.findUnique({
+    where: { id },
+    select: { name: true, _count: { select: { documents: true } } },
+  });
+  if (!type) return {};
+  if (type._count.documents > 0) {
+    return { error: `${type.name} is used by ${type._count.documents} documents. Change their type first.` };
+  }
+  await db.documentType.delete({ where: { id } });
+  await writeAudit({
+    action: "DELETE",
+    entityType: "DocumentType",
+    entityId: id,
+    actorId: actor.id,
+    before: { name: type.name },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath("/admin/document-types");
+  return {};
+}

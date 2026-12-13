@@ -10,6 +10,7 @@ import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/admin/delete-button";
+import { SingleImageField } from "@/components/admin/single-image-field";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import type { PublishStatus } from "@/generated/prisma/enums";
 
@@ -42,6 +43,14 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
         revisions: {
           orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
           include: { _count: { select: { images: true } } },
+        },
+        documentLinks: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            productRevision: { select: { label: true } },
+            document: { select: { id: true, title: true, publishStatus: true, type: { select: { name: true } } } },
+          },
         },
         createdBy: { select: { username: true } },
         updatedBy: { select: { username: true } },
@@ -131,6 +140,14 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
         </div>
       </div>
 
+      <SingleImageField
+        owner={{ kind: "ProductModel", id: product.id }}
+        fileId={product.coverFileId}
+        title="Cover image"
+        description="Shown in product lists and first on the product page. Without it, the main image of the first revision is used."
+        ratio="product"
+      />
+
       <section className="grid gap-3">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -183,10 +200,42 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
         )}
       </section>
 
+      <section className="grid gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Documents</h2>
+            <p className="text-sm text-muted-foreground">Manuals and other files shown on this product&apos;s page.</p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/admin/documents/new?product=${product.id}`}>+ Document</Link>
+          </Button>
+        </div>
+        {product.documentLinks.length === 0 ? (
+          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No documents yet.</p>
+        ) : (
+          <ul className="divide-y rounded-xl border text-sm">
+            {product.documentLinks.map((link) => (
+              <li key={link.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <Link href={`/admin/documents/${link.document.id}`} className="font-medium hover:underline">
+                  {link.document.title}
+                </Link>
+                <span className="text-muted-foreground">
+                  {link.document.type.name} ·{" "}
+                  {link.productRevision ? `revision ${link.productRevision.label} only` : "all revisions"}
+                </span>
+                <span className="ml-auto">
+                  <PublishStatusBadge status={link.document.publishStatus} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">Delete product</h2>
         <p className="text-sm text-muted-foreground">
-          Deletes the product with all its revisions permanently. To hide it from users but keep it, archive it
+          Deletes the product with all its revisions permanently. Its documents stay, only their links to it are removed. To hide it from users but keep it, archive it
           instead.
         </p>
         <DeleteButton

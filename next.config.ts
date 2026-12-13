@@ -4,11 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Slike se šalju kroz Server Action (do 10 MB po slici, nekoliko odjednom).
-  // Podrazumevano je 1 MB, a proxy (src/proxy.ts) podrazumevano propušta 10 MB.
+  // Slike i dokumenti se šalju kroz Server Action (slika do 10 MB, nekoliko odjednom;
+  // dokument do 50 MB). Podrazumevano je 1 MB, a proxy (src/proxy.ts) propušta 10 MB.
   experimental: {
-    serverActions: { bodySizeLimit: "25mb" },
-    proxyClientMaxBodySize: "25mb",
+    serverActions: { bodySizeLimit: "55mb" },
+    proxyClientMaxBodySize: "55mb",
   },
   turbopack: {
     rules: {

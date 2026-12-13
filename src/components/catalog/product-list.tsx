@@ -8,7 +8,9 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => {
-        const image = product.revisions[0]?.images[0];
+        const image = product.coverFileId
+          ? { fileId: product.coverFileId, alt: null }
+          : product.revisions[0]?.images[0];
         return (
           <li key={product.id}>
             <Link

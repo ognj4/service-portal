@@ -64,9 +64,12 @@ model User {
   sessions     Session[]
   auditLogs    AuditLog[]
 
-  uploadedFiles   StoredFile[]
-  productsCreated ProductModel[] @relation("ProductCreatedBy")
-  productsUpdated ProductModel[] @relation("ProductUpdatedBy")
+  uploadedFiles    StoredFile[]
+  productsCreated  ProductModel[]    @relation("ProductCreatedBy")
+  productsUpdated  ProductModel[]    @relation("ProductUpdatedBy")
+  documentsCreated Document[]        @relation("DocumentCreatedBy")
+  documentsUpdated Document[]        @relation("DocumentUpdatedBy")
+  documentVersions DocumentVersion[]
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -196,6 +199,11 @@ model ProductModel {
   brandId String
   brand   Brand  @relation(fields: [brandId], references: [id])
 
+  // Cover slika uređaja: prikazuje se u listama i prva na stranici uređaja.
+  // Ako je nema, koristi se glavna slika prve objavljene revizije.
+  coverFileId String?
+  coverFile   StoredFile? @relation("ProductCover", fields: [coverFileId], references: [id])
+
   createdById String?
   createdBy   User?   @relation("ProductCreatedBy", fields: [createdById], references: [id])
   updatedById String?
@@ -203,6 +211,7 @@ model ProductModel {
 
   categoryLinks ProductCategoryLink[]
   revisions     ProductRevision[]
+  documentLinks DocumentLink[]
 
   @@index([brandId])
 }
@@ -242,6 +251,7 @@ model ProductRevision {
 
   images          ProductImage[]
   attributeValues AttributeValue[]
+  documentLinks   DocumentLink[]
 
   @@unique([productModelId, label])
 }
@@ -265,9 +275,11 @@ model StoredFile {
   uploadedById String?
   uploadedBy   User?   @relation(fields: [uploadedById], references: [id])
 
-  productImages  ProductImage[]
-  brandLogos     Brand[]        @relation("BrandLogo")
-  categoryImages Category[]     @relation("CategoryImage")
+  productImages    ProductImage[]
+  brandLogos       Brand[]           @relation("BrandLogo")
+  categoryImages   Category[]        @relation("CategoryImage")
+  documentVersions DocumentVersion[]
+  productCovers    ProductModel[]    @relation("ProductCover")
 
   @@index([sha256])
 }
@@ -337,4 +349,80 @@ model AttributeValue {
 
   @@unique([productRevisionId, attributeDefinitionId])
   @@index([attributeDefinitionId])
+}
+
+// ---------------------------------------------------------------------------
+// Tehnička dokumentacija
+// ---------------------------------------------------------------------------
+
+// Vrsta dokumenta: Owner manual, Service manual, Spare parts list... Listu održava admin.
+model DocumentType {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  documents Document[]
+}
+
+// Dokument (npr. uputstvo za upotrebu). Sam fajl je u verzijama: nova verzija nikad ne briše staru,
+// a korisnici vide samo poslednju (trenutnu) verziju objavljenog dokumenta.
+model Document {
+  id            String        @id @default(cuid())
+  title         String
+  description   String?
+  languages     String[] // kodovi jezika u fajlu: en, sr, sl, hu... Jedan PDF može imati više jezika.
+  market        String? // tržište, ako je dokument samo za neko (npr. "Serbia")
+  publishStatus PublishStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  typeId String
+  type   DocumentType @relation(fields: [typeId], references: [id])
+
+  createdById String?
+  createdBy   User?   @relation("DocumentCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("DocumentUpdatedBy", fields: [updatedById], references: [id])
+
+  versions DocumentVersion[]
+  links    DocumentLink[]
+
+  @@index([typeId])
+}
+
+// Jedna verzija fajla dokumenta. Trenutna verzija je poslednja ubačena.
+model DocumentVersion {
+  id           String    @id @default(cuid())
+  versionLabel String // oznaka verzije sa dokumenta, npr. "1.0" ili "2024-03"
+  issueDate    DateTime? @db.Date
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  documentId String
+  document   Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       StoredFile @relation(fields: [fileId], references: [id])
+
+  uploadedById String?
+  uploadedBy   User?   @relation(fields: [uploadedById], references: [id])
+
+  @@index([documentId, createdAt])
+}
+
+// Veza dokumenta i uređaja. Bez revizije: važi za sve revizije uređaja.
+// Sa revizijom: važi samo za tu reviziju. Jedan dokument može biti vezan za više uređaja.
+model DocumentLink {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  documentId        String
+  document          Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  productModelId    String
+  productModel      ProductModel     @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+  productRevisionId String?
+  productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, productModelId, productRevisionId])
+  @@index([productModelId])
 }

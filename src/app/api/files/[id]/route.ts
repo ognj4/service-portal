@@ -1,4 +1,4 @@
-// GET /api/files/<id>: jedini put do fajla (slike, kasnije PDF-ovi).
+// GET /api/files/<id>: jedini put do fajla (slike i dokumenti). ?download traži preuzimanje.
 // Fajlovi nemaju javne linkove. Ovde proveravamo da je korisnik prijavljen i da sme da vidi fajl,
 // pa ga za R2 šaljemo na potpisan link koji važi 5 minuta (lokalno vraćamo sam fajl).
 import type { NextRequest } from "next/server";
@@ -27,20 +27,30 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         take: 1,
       },
       brandLogos: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      productCovers: { where: { publishStatus: "PUBLISHED" }, select: { id: true }, take: 1 },
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      documentVersions: {
+        where: { document: { publishStatus: "PUBLISHED" } },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
   // Isti odgovor kad fajl ne postoji i kad korisnik ne sme da ga vidi: ne otkrivamo šta postoji.
   const visible =
     file &&
     (canAccessAdmin(user.role) ||
-      file.productImages.length + file.brandLogos.length + file.categoryImages.length > 0);
+      file.productImages.length + file.brandLogos.length + file.categoryImages.length + file.productCovers.length >
+        0 ||
+      file.documentVersions.length > 0);
   if (!file || !visible) return new Response("Not found", { status: 404 });
+
+  const download = request.nextUrl.searchParams.has("download");
 
   const result = await readObject(file.storageKey, {
     fileName: file.originalName,
     contentType: file.mimeType,
-    download: request.nextUrl.searchParams.has("download"),
+    download,
   });
   if ("redirectUrl" in result) {
     return new Response(null, {
@@ -52,8 +62,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
     headers: {
       "Content-Type": file.mimeType,
       "Content-Length": String(result.body.length),
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },
   });
 }
+

@@ -165,27 +165,43 @@ export async function deleteImage(imageId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Logo brenda i slika kategorije (po jedna slika)
+// Logo brenda, slika kategorije i cover uređaja (po jedna slika)
 // ---------------------------------------------------------------------------
 
-type Owner = { kind: "Brand" | "Category"; id: string };
+type Owner = { kind: "Brand" | "Category" | "ProductModel"; id: string };
 
 async function currentFileId(owner: Owner): Promise<string | null | undefined> {
-  if (owner.kind === "Brand") {
-    return (await db.brand.findUnique({ where: { id: owner.id }, select: { logoFileId: true } }))?.logoFileId;
+  switch (owner.kind) {
+    case "Brand":
+      return (await db.brand.findUnique({ where: { id: owner.id }, select: { logoFileId: true } }))?.logoFileId;
+    case "Category":
+      return (await db.category.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
+    case "ProductModel":
+      return (await db.productModel.findUnique({ where: { id: owner.id }, select: { coverFileId: true } }))
+        ?.coverFileId;
   }
-  return (await db.category.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
 }
 
 async function setOwnerFile(owner: Owner, fileId: string | null) {
-  if (owner.kind === "Brand") {
-    await db.brand.update({ where: { id: owner.id }, data: { logoFileId: fileId } });
-  } else {
-    await db.category.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
+  switch (owner.kind) {
+    case "Brand":
+      await db.brand.update({ where: { id: owner.id }, data: { logoFileId: fileId } });
+      break;
+    case "Category":
+      await db.category.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
+      break;
+    case "ProductModel":
+      await db.productModel.update({ where: { id: owner.id }, data: { coverFileId: fileId } });
+      break;
   }
 }
 
-const ownerPath = (owner: Owner) => (owner.kind === "Brand" ? `/admin/brands/${owner.id}` : `/admin/categories/${owner.id}`);
+const ownerPath = (owner: Owner) =>
+  owner.kind === "Brand"
+    ? `/admin/brands/${owner.id}`
+    : owner.kind === "Category"
+      ? `/admin/categories/${owner.id}`
+      : `/admin/products/${owner.id}`;
 
 export async function uploadSingleImage(owner: Owner, _prev: UploadState, formData: FormData): Promise<UploadState> {
   const actor = await requireAdmin();

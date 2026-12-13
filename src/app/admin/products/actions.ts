@@ -127,16 +127,17 @@ export async function setProductStatus(id: string, status: PublishStatus): Promi
 }
 
 /**
- * Pravo brisanje uređaja, zajedno sa revizijama i vezama sa kategorijama.
- * Kad dodamo dokumente i delove, brisanje će biti dozvoljeno samo ako ih uređaj nema.
+ * Pravo brisanje uređaja, zajedno sa revizijama i vezama sa kategorijama i dokumentima.
+ * Sami dokumenti ostaju (mogu biti vezani i za druge uređaje).
  */
 export async function deleteProduct(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const product = await db.productModel.findUnique({
     where: { id },
-    select: { name: true, articleNumber: true, brandId: true },
+    select: { name: true, articleNumber: true, brandId: true, coverFileId: true },
   });
   if (!product) redirect("/admin/products");
+  const { coverFileId, ...before } = product;
 
   // Slike se brišu zajedno sa revizijama; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
   const images = await db.productImage.findMany({
@@ -145,12 +146,13 @@ export async function deleteProduct(id: string): Promise<DeleteState> {
   });
   await db.productModel.delete({ where: { id } });
   for (const image of images) await releaseFile(image.fileId);
+  if (coverFileId) await releaseFile(coverFileId);
   await writeAudit({
     action: "DELETE",
     entityType: "ProductModel",
     entityId: id,
     actorId: actor.id,
-    before: product,
+    before,
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/products");
