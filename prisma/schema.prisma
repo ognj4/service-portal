@@ -98,3 +98,55 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Katalog (faza 2)
+// ---------------------------------------------------------------------------
+
+// Brendovi i kategorije se ne brišu nego arhiviraju: na njih kasnije pokazuju modeli,
+// dokumenti i linkovi, pa bi brisanje pokidalo veze. Arhivirano se ne prikazuje korisnicima.
+enum RecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// Brend je prvi korak pregleda (Brend → Program → Vrsta proizvoda → Modeli).
+// Logo dolazi kasnije u ovoj fazi, kad napravimo čuvanje fajlova (StoredFile).
+model Brand {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique // deo adrese: /brands/<slug>
+  description String?
+  status      RecordStatus @default(ACTIVE)
+  sortOrder   Int          @default(0) // manji broj = prikazuje se ranije
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  categories Category[]
+}
+
+// Stablo kategorija, posebno za svaki brend (Og je tako odlučio: brendovi mogu da imaju
+// različite kategorije). Prvi nivo su programi (npr. "Garden tools"), drugi vrste proizvoda
+// (npr. "Kultivator"); admin može da doda i dublje nivoe.
+// parentId pokazuje na drugu kategoriju u istoj tabeli; null znači da je kategorija na vrhu.
+// Podkategorija uvek pripada istom brendu kao njen roditelj (to proverava saveCategory).
+model Category {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String // jedinstven unutar brenda: /brands/villager/power-tools
+  description String?
+  status      RecordStatus @default(ACTIVE)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  brandId String
+  brand   Brand  @relation(fields: [brandId], references: [id])
+
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+
+  @@unique([brandId, slug])
+  @@index([parentId])
+}

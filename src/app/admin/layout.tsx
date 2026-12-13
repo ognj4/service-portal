@@ -26,6 +26,8 @@ async function AdminNav() {
   await requireAdmin();
   const links = [
     { href: "/admin", label: "Dashboard" },
+    { href: "/admin/brands", label: "Brands" },
+    { href: "/admin/categories", label: "Categories" },
     { href: "/admin/users", label: "Users" },
   ] as const;
   return (

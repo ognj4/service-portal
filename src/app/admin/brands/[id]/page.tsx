@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth/dal";
+import { deleteBrand, saveBrand, setBrandStatus } from "../actions";
+import { Button } from "@/components/ui/button";
+import { CatalogForm } from "@/components/admin/catalog-form";
+import { DeleteButton } from "@/components/admin/delete-button";
+import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+
+export const metadata: Metadata = { title: "Edit brand · Admin · Service Portal" };
+
+export default function EditBrandPage(props: PageProps<"/admin/brands/[id]">) {
+  return (
+    <div className="grid gap-6">
+      <Link href="/admin/brands" className="text-sm text-muted-foreground hover:underline">
+        ← All brands
+      </Link>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <EditBrand params={props.params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function EditBrand({ params }: { params: PageProps<"/admin/brands/[id]">["params"] }) {
+  await requireAdmin();
+  const { id } = await params;
+  const brand = await db.brand.findUnique({
+    where: { id },
+    include: { _count: { select: { categories: true } } },
+  });
+  if (!brand) notFound();
+
+  const archived = brand.status === "ARCHIVED";
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{brand.name}</h1>
+        <RecordStatusBadge status={brand.status} />
+      </div>
+      <CatalogForm key={brand.id} action={saveBrand} initial={brand} cancelHref="/admin/brands" slugPrefix="/brands/" />
+      <section className="grid max-w-xl gap-2 border-t pt-6">
+        <h2 className="font-medium">{archived ? "Restore brand" : "Archive brand"}</h2>
+        <p className="text-sm text-muted-foreground">
+          {archived
+            ? "The brand will be visible to users again."
+            : "Archived brands are hidden from users but kept, so links from models and documents stay intact."}
+        </p>
+        <form action={setBrandStatus.bind(null, brand.id, archived ? "ACTIVE" : "ARCHIVED")}>
+          <Button type="submit" variant="outline">
+            {archived ? "Restore" : "Archive"}
+          </Button>
+        </form>
+      </section>
+      <section className="grid max-w-xl gap-2 border-t pt-6">
+        <h2 className="font-medium">Delete brand</h2>
+        <p className="text-sm text-muted-foreground">
+          {brand._count.categories > 0
+            ? `Only a brand without categories can be deleted. ${brand.name} has ${brand._count.categories}. Delete or move them first, or archive the brand instead.`
+            : "Deletes the brand permanently. This cannot be undone."}
+        </p>
+        <DeleteButton
+          action={deleteBrand.bind(null, brand.id)}
+          disabled={brand._count.categories > 0}
+          confirmText={`Delete ${brand.name} permanently? This cannot be undone.`}
+        />
+      </section>
+    </>
+  );
+}

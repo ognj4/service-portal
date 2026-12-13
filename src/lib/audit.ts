@@ -12,6 +12,7 @@ export type AuditAction =
   | "CREATE"
   | "UPDATE"
   | "ARCHIVE"
+  | "DELETE"
   | "PUBLISH";
 
 export async function writeAudit(entry: {

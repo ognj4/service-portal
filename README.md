@@ -31,7 +31,7 @@ Provera veze sa bazom: http://localhost:3000/api/health treba da vrati `"databas
 | `pnpm typecheck` | TypeScript provera bez pravljenja fajlova |
 | `pnpm lint` | ESLint pravila |
 | `pnpm test` | Vitest testovi (`*.test.ts` pored koda koji testiraju) |
-| `pnpm db:migrate` | posle izmene `prisma/schema.prisma`: pravi i primenjuje novu migraciju |
+| `pnpm db:migrate` | primenjuje nove migracije (i posle Pull-a) i osvežava Prisma klijent |
 | `pnpm db:deploy` | primenjuje postojeće migracije (CI i Render) |
 | `pnpm db:seed` | početni podaci, bezbedno više puta |
 | `pnpm db:studio` | pregled baze u browseru |
@@ -50,16 +50,17 @@ src/
   app/                 rute: svaki folder je deo URL-a, page.tsx je stranica
     page.tsx           početna strana (/), samo za prijavljene
     (auth)/            /login, /register, /change-password i njihove Server Actions
-    admin/             admin panel (/admin, /admin/users), samo za Admin i Super Admin
+    admin/             admin panel (korisnici, brendovi, kategorije), samo za Admin i Super Admin
     api/health/route.ts  GET /api/health
     layout.tsx         okvir oko svih stranica (<html>, font)
     globals.css        Tailwind i boje teme
   components/ui/       shadcn/ui komponente (naš kod, slobodno se menja)
-  components/admin/    delovi admin panela (dugmad za akcije nad korisnikom)
+  components/admin/    delovi admin panela (akcije nad korisnikom, forma za brend i kategoriju)
   proxy.ts             bez kolačića sesije: odmah na /login
   lib/
     db.ts              jedan Prisma klijent za celu aplikaciju
     auth/              lozinke, sesije, uloge; dal.ts kaže ko je prijavljen
+    catalog/           katalog: slug od naziva, stablo kategorija, pravila formi
     audit.ts           upis u audit log
     utils.ts           cn() za spajanje Tailwind klasa
   generated/prisma/    generisan Prisma klijent (nije u gitu)

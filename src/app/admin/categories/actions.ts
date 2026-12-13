@@ -1,0 +1,155 @@
+"use server";
+// Server Actions za kategorije: čuvanje (nova ili izmena) i arhiviranje.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
+import { requireAdmin } from "@/lib/auth/dal";
+import { clientIp } from "@/lib/auth/session";
+import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
+import { canMoveCategory, descendantIds } from "@/lib/catalog/category-tree";
+import { CATALOG_FIELDS, CategorySchema } from "@/lib/catalog/validation";
+import type { RecordStatus } from "@/generated/prisma/enums";
+
+export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireAdmin();
+  const id = String(formData.get("id") ?? "") || null;
+  const values = formValues(formData, [...CATALOG_FIELDS, "brandId", "parentId"]);
+
+  const parsed = CategorySchema.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  const { parentId, brandId: chosenBrandId, ...fields } = parsed.data;
+
+  // Cela tabela kategorija je mala (najviše nekoliko stotina redova), pa je čitamo odjednom.
+  const all = await db.category.findMany({
+    select: { id: true, parentId: true, brandId: true, name: true, slug: true, sortOrder: true },
+  });
+  const before = id ? all.find((c) => c.id === id) : undefined;
+  if (id && !before) return { message: "This category no longer exists.", values };
+
+  // Podkategorija uvek pripada brendu svog roditelja; kategorija na vrhu brendu iz forme.
+  let brandId: string;
+  if (parentId) {
+    const parent = all.find((c) => c.id === parentId);
+    if (!parent) return { errors: { parentId: ["Select an existing parent category."] }, values };
+    if (id && !canMoveCategory(all, id, parentId)) {
+      return {
+        errors: { parentId: ["A category cannot be placed under itself or one of its subcategories."] },
+        values,
+      };
+    }
+    brandId = parent.brandId;
+  } else {
+    const brand = chosenBrandId
+      ? await db.brand.findUnique({ where: { id: chosenBrandId }, select: { id: true } })
+      : null;
+    if (!brand) return { errors: { brandId: ["Select a brand."] }, values };
+    brandId = brand.id;
+  }
+
+  // Adresa (slug) mora biti jedinstvena unutar brenda. Kad cela grana prelazi u drugi brend,
+  // proveravamo i sve njene podkategorije.
+  const subtree = id ? descendantIds(all, id) : new Set<string>();
+  const moving = [{ id: id ?? "", slug: fields.slug }, ...all.filter((c) => c.id !== id && subtree.has(c.id))];
+  const movesBrand = !before || before.brandId !== brandId;
+  const toCheck = movesBrand ? moving : moving.slice(0, 1);
+  const clash = toCheck.find((m) =>
+    all.some((c) => c.brandId === brandId && !subtree.has(c.id) && c.id !== id && c.slug === m.slug),
+  );
+  if (clash) {
+    return {
+      errors: {
+        slug: [
+          clash.id === (id ?? "")
+            ? "Another category of this brand already uses this address."
+            : `Subcategory address "${clash.slug}" is already used in that brand. Rename it first.`,
+        ],
+      },
+      values,
+    };
+  }
+
+  const data = { ...fields, parentId, brandId };
+  const category = await db.$transaction(async (tx) => {
+    const saved = id
+      ? await tx.category.update({ where: { id }, data })
+      : await tx.category.create({ data });
+    if (id && before && before.brandId !== brandId && subtree.size > 1) {
+      await tx.category.updateMany({ where: { id: { in: [...subtree] } }, data: { brandId } });
+    }
+    return saved;
+  });
+
+  const snapshot = (c: { name: string; slug: string; brandId: string; parentId: string | null; sortOrder: number }) => ({
+    name: c.name,
+    slug: c.slug,
+    brandId: c.brandId,
+    parentId: c.parentId,
+    sortOrder: c.sortOrder,
+  });
+  await writeAudit({
+    action: id ? "UPDATE" : "CREATE",
+    entityType: "Category",
+    entityId: category.id,
+    actorId: actor.id,
+    before: before ? snapshot(before) : undefined,
+    after: snapshot(category),
+    ipAddress: await clientIp(),
+  });
+
+  revalidatePath("/admin/categories");
+  redirect("/admin/categories");
+}
+
+/**
+ * Arhiviranje i vraćanje. Arhivirana kategorija se (kasnije, u pregledu za korisnike)
+ * ne prikazuje, zajedno sa svim podkategorijama ispod nje.
+ */
+export async function setCategoryStatus(id: string, status: RecordStatus): Promise<void> {
+  const actor = await requireAdmin();
+  const before = await db.category.findUnique({ where: { id }, select: { status: true } });
+  if (!before || before.status === status) return;
+
+  await db.category.update({ where: { id }, data: { status } });
+  await writeAudit({
+    action: status === "ARCHIVED" ? "ARCHIVE" : "UPDATE",
+    entityType: "Category",
+    entityId: id,
+    actorId: actor.id,
+    before: { status: before.status },
+    after: { status },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath("/admin/categories");
+  revalidatePath(`/admin/categories/${id}`);
+}
+
+export type DeleteState = { error?: string };
+
+/**
+ * Pravo brisanje, samo za kategoriju bez podkategorija (kasnije i bez uređaja).
+ * Za kategoriju koja se koristi, umesto brisanja služi arhiviranje.
+ */
+export async function deleteCategory(id: string): Promise<DeleteState> {
+  const actor = await requireAdmin();
+  const category = await db.category.findUnique({
+    where: { id },
+    select: { id: true, name: true, slug: true, brandId: true, parentId: true, _count: { select: { children: true } } },
+  });
+  if (!category) redirect("/admin/categories");
+  if (category._count.children > 0) {
+    return { error: `${category.name} still has ${category._count.children} subcategories. Delete or move them first, or archive it.` };
+  }
+
+  await db.category.delete({ where: { id } });
+  await writeAudit({
+    action: "DELETE",
+    entityType: "Category",
+    entityId: id,
+    actorId: actor.id,
+    before: { name: category.name, slug: category.slug, brandId: category.brandId, parentId: category.parentId },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath("/admin/categories");
+  redirect("/admin/categories");
+}
