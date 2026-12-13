@@ -1,0 +1,216 @@
+"use client";
+// Interaktivni SVG crtež: zum (točkić, dugmad), pomeranje prevlačenjem, a brojevi koji postoje
+// u tabeli delova su klikabilni. Izabrana pozicija se označi na crtežu i u tabeli.
+// SVG je očišćen pri uploadu (vidi lib/drawings/svg.ts), pa ga ubacujemo direktno.
+import { useEffect, useRef, useState } from "react";
+import { Maximize, Minus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { findPositionElements } from "@/lib/drawings/positions";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+type Box = { x: number; y: number; w: number; h: number };
+type View = { root: SVGSVGElement; base: Box; box: Box };
+
+function applyBox(view: View | null, box: Box) {
+  if (!view) return;
+  view.box = box;
+  view.root.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
+}
+
+/** Zum oko tačke (u koordinatama crteža); factor < 1 približava. */
+function zoomView(view: View | null, factor: number, cx?: number, cy?: number) {
+  if (!view) return;
+  const { box, base } = view;
+  const w = Math.min(Math.max(box.w * factor, base.w / 40), base.w * 4);
+  const f = w / box.w;
+  const x0 = cx ?? box.x + box.w / 2;
+  const y0 = cy ?? box.y + box.h / 2;
+  applyBox(view, { x: x0 - (x0 - box.x) * f, y: y0 - (y0 - box.y) * f, w, h: box.h * f });
+}
+
+export function DrawingViewer({
+  svg,
+  title,
+  labels,
+  selected,
+  onSelect,
+}: {
+  svg: string;
+  title: string;
+  /** Pozicija (ključ) → kratak opis za oblačić, npr. "P-100 Spark plug". Samo ove pozicije su klikabilne. */
+  labels: Map<string, string>;
+  selected: string | null;
+  onSelect: (key: string) => void;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<View | null>(null);
+  const [tooltip, setTooltip] = useState<{ key: string; x: number; y: number } | null>(null);
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  });
+
+  const apply = (box: Box) => applyBox(viewRef.current, box);
+  const zoom = (factor: number, cx?: number, cy?: number) => zoomView(viewRef.current, factor, cx, cy);
+
+  // Ubacivanje crteža i priprema klikabilnih pozicija.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    host.innerHTML = svg;
+    const root = host.querySelector("svg");
+    if (!root) return;
+
+    const vb = root.viewBox.baseVal;
+    let base: Box;
+    if (vb && vb.width > 0 && vb.height > 0) {
+      base = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+    } else {
+      const w = parseFloat(root.getAttribute("width") ?? "");
+      const h = parseFloat(root.getAttribute("height") ?? "");
+      if (w > 0 && h > 0) base = { x: 0, y: 0, w, h };
+      else {
+        const b = root.getBBox();
+        base = { x: b.x, y: b.y, w: b.width || 100, h: b.height || 100 };
+      }
+    }
+    root.removeAttribute("width");
+    root.removeAttribute("height");
+    root.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    root.setAttribute("role", "img");
+    root.setAttribute("aria-label", title);
+    root.style.width = "100%";
+    root.style.height = "100%";
+    root.style.display = "block";
+    viewRef.current = { root, base, box: base };
+    applyBox(viewRef.current, base);
+
+    // Iza svakog broja koji postoji u tabeli crtamo okvir koji se označava.
+    for (const [key, elements] of findPositionElements(root)) {
+      if (!labels.has(key)) continue;
+      for (const el of elements) {
+        if (!(el instanceof SVGGraphicsElement)) continue;
+        const b = el.getBBox();
+        const pad = Math.max(b.width, b.height) * 0.35 + 1;
+        const rect = document.createElementNS(SVG_NS, "rect");
+        rect.setAttribute("x", String(b.x - pad));
+        rect.setAttribute("y", String(b.y - pad));
+        rect.setAttribute("width", String(b.width + pad * 2));
+        rect.setAttribute("height", String(b.height + pad * 2));
+        rect.setAttribute("rx", String(pad));
+        rect.setAttribute("class", "sp-hit");
+        rect.setAttribute("data-sp-key", key);
+        const transform = el.getAttribute("transform");
+        if (transform) rect.setAttribute("transform", transform);
+        el.parentNode?.insertBefore(rect, el);
+        el.setAttribute("data-sp-key", key);
+      }
+    }
+
+    // Prevlačenje pomera crtež; klik bez pomeranja bira poziciju.
+    let drag: { x: number; y: number; box: Box; moved: boolean } | null = null;
+    const scale = () => {
+      const view = viewRef.current!;
+      return Math.max(view.box.w / host.clientWidth, view.box.h / host.clientHeight);
+    };
+    const keyAt = (target: EventTarget | null) =>
+      target instanceof Element ? target.closest("[data-sp-key]")?.getAttribute("data-sp-key") ?? null : null;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, box: viewRef.current!.box, moved: false };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)) {
+        if (!drag.moved) host.setPointerCapture(e.pointerId);
+        drag.moved = true;
+        const s = scale();
+        applyBox(viewRef.current, { ...drag.box, x: drag.box.x - (e.clientX - drag.x) * s, y: drag.box.y - (e.clientY - drag.y) * s });
+        setTooltip(null);
+        return;
+      }
+      const key = keyAt(e.target);
+      if (key && e.pointerType === "mouse") {
+        const r = host.getBoundingClientRect();
+        setTooltip({ key, x: e.clientX - r.left, y: e.clientY - r.top });
+      } else setTooltip(null);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (drag && !drag.moved) {
+        const key = keyAt(e.target);
+        if (key) onSelectRef.current(key);
+      }
+      drag = null;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const ctm = root.getScreenCTM();
+      if (!ctm) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      zoomView(viewRef.current, e.deltaY > 0 ? 1.2 : 1 / 1.2, p.x, p.y);
+    };
+    const onLeave = () => setTooltip(null);
+
+    host.addEventListener("pointerdown", onDown);
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerup", onUp);
+    host.addEventListener("pointerleave", onLeave);
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      host.removeEventListener("pointerdown", onDown);
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerup", onUp);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("wheel", onWheel);
+      host.innerHTML = "";
+      viewRef.current = null;
+    };
+  }, [svg, title, labels]);
+
+  // Označavanje izabrane pozicije.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    for (const el of host.querySelectorAll(".sp-hit")) {
+      el.classList.toggle("sp-active", el.getAttribute("data-sp-key") === selected);
+    }
+  }, [selected, svg, labels]);
+
+  return (
+    <div className="drawing-viewer relative overflow-hidden rounded-xl border bg-white">
+      <style>{`
+        .drawing-viewer .sp-hit { fill: transparent; stroke: color-mix(in oklab, var(--primary) 45%, transparent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; cursor: pointer; }
+        .drawing-viewer .sp-hit:hover { fill: color-mix(in oklab, var(--primary) 18%, transparent); }
+        .drawing-viewer .sp-hit.sp-active { fill: color-mix(in oklab, var(--primary) 35%, transparent); stroke: var(--primary); stroke-width: 2.5px; }
+        .drawing-viewer [data-sp-key]:not(.sp-hit) { pointer-events: none; }
+      `}</style>
+      <div ref={hostRef} className="h-[28rem] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[36rem]" />
+      {tooltip && labels.get(tooltip.key) && (
+        <div
+          className="pointer-events-none absolute z-10 max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow"
+          style={{ left: tooltip.x + 12, top: tooltip.y + 12 }}
+        >
+          <span className="font-semibold">Pos. {tooltip.key}</span> · {labels.get(tooltip.key)}
+        </div>
+      )}
+      <div className="absolute top-2 right-2 flex gap-1">
+        <Button type="button" size="icon" variant="outline" aria-label="Zoom in" onClick={() => zoom(1 / 1.4)}>
+          <Plus />
+        </Button>
+        <Button type="button" size="icon" variant="outline" aria-label="Zoom out" onClick={() => zoom(1.4)}>
+          <Minus />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          aria-label="Fit to view"
+          onClick={() => viewRef.current && apply(viewRef.current.base)}
+        >
+          <Maximize />
+        </Button>
+      </div>
+    </div>
+  );
+}

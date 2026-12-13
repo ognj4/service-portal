@@ -1,6 +1,6 @@
 // Gde stoje fajlovi. Ako su u .env upisani R2_* podaci, fajlovi idu na Cloudflare R2.
 // Ako nisu (lokalni razvoj bez R2), fajlovi idu u folder .storage/ u projektu.
-// Ostatak aplikacije ne zna razliku: koristi samo putObject, readUrl i deleteObject.
+// Ostatak aplikacije ne zna razliku: koristi samo putObject, readObject, getObjectBytes i deleteObject.
 import "server-only";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -86,6 +86,17 @@ export async function readObject(
     return { redirectUrl };
   }
   return { body: await readFile(localPath(key)) };
+}
+
+/** Sadržaj fajla na serveru (npr. SVG crtež koji ubacujemo direktno u stranicu). */
+export async function getObjectBytes(key: string): Promise<Buffer> {
+  const config = r2Config();
+  if (config) {
+    const result = await r2(config).send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+    if (!result.Body) throw new Error("Empty object");
+    return Buffer.from(await result.Body.transformToByteArray());
+  }
+  return readFile(localPath(key));
 }
 
 export async function deleteObject(key: string): Promise<void> {

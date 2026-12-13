@@ -20,6 +20,12 @@ async function checkRevision(productId: string, revisionId: string | null): Prom
   return !!(await db.productRevision.findFirst({ where: { id: revisionId, productModelId: productId }, select: { id: true } }));
 }
 
+/** Crtež mora pripadati istom uređaju (ili je prazan). */
+async function checkDrawing(productId: string, drawingId: string | null): Promise<boolean> {
+  if (!drawingId) return true;
+  return !!(await db.drawing.findFirst({ where: { id: drawingId, productModelId: productId }, select: { id: true } }));
+}
+
 export async function addProductPart(productId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   const values = formValues(formData, NEW_PRODUCT_PART_FIELDS);
@@ -33,6 +39,7 @@ export async function addProductPart(productId: string, _prev: FormState, formDa
   });
   if (!product) return { message: "This product no longer exists.", values };
   if (!(await checkRevision(productId, revisionId))) return { errors: { revisionId: ["Select a revision of this product."] }, values };
+  if (!(await checkDrawing(productId, row.drawingId))) return { errors: { drawingId: ["Select a drawing of this product."] }, values };
 
   // Postojeći deo po šifri, a ako ga nema, pravimo ga odmah (potreban je naziv).
   let part = await db.sparePart.findFirst({
@@ -91,6 +98,7 @@ export async function updateProductPart(rowId: string, _prev: FormState, formDat
   const before = await db.productPart.findUnique({ where: { id: rowId } });
   if (!before) return { message: "This row no longer exists.", values };
   if (!(await checkRevision(before.productModelId, revisionId))) return { errors: { revisionId: ["Select a revision of this product."] }, values };
+  if (!(await checkDrawing(before.productModelId, row.drawingId))) return { errors: { drawingId: ["Select a drawing of this product."] }, values };
 
   await db.productPart.update({ where: { id: rowId }, data: { ...row, productRevisionId: revisionId } });
   await writeAudit({
@@ -98,7 +106,7 @@ export async function updateProductPart(rowId: string, _prev: FormState, formDat
     entityType: "ProductPart",
     entityId: rowId,
     actorId: actor.id,
-    before: { position: before.position, quantity: before.quantity, productRevisionId: before.productRevisionId, notes: before.notes },
+    before: { position: before.position, quantity: before.quantity, productRevisionId: before.productRevisionId, drawingId: before.drawingId, notes: before.notes },
     after: { ...row, productRevisionId: revisionId },
     ipAddress: await clientIp(),
   });

@@ -1,6 +1,7 @@
 "use client";
 // Tabela rezervnih delova uređaja u adminu. Svaki red se menja na licu mesta (Save),
 // a na dnu je prazan red za novi deo. Ako šifra još ne postoji, deo se pravi sam.
+// Kolona "Drawing" postoji kad uređaj ima bar dva crteža (sa jednim crtežem svi delovi su na njemu).
 import { useActionState } from "react";
 import Link from "next/link";
 import { addProductPart, removeProductPart, updateProductPart } from "@/app/admin/products/part-actions";
@@ -14,6 +15,7 @@ export type PartRow = {
   quantity: number;
   notes: string | null;
   productRevisionId: string | null;
+  drawingId: string | null;
   part: {
     id: string;
     partNumber: string;
@@ -24,6 +26,7 @@ export type PartRow = {
 };
 
 type Revision = { id: string; label: string };
+type Drawing = { id: string; title: string };
 type State = FormState & { attempt?: number };
 
 const cell = "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
@@ -56,13 +59,27 @@ function RevisionSelect({ formId, value, revisions }: { formId: string; value: s
   );
 }
 
-function Row({ row, revisions }: { row: PartRow; revisions: Revision[] }) {
+function DrawingSelect({ formId, value, drawings }: { formId: string; value: string; drawings: Drawing[] }) {
+  return (
+    <select name="drawingId" form={formId} defaultValue={value} aria-label="Drawing" className={cell}>
+      <option value="">—</option>
+      {drawings.map((d) => (
+        <option key={d.id} value={d.id}>
+          {d.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Row({ row, revisions, drawings }: { row: PartRow; revisions: Revision[]; drawings: Drawing[] }) {
   const [state, action, pending] = useRowAction(updateProductPart.bind(null, row.id));
   const formId = `row-${row.id}`;
   const values = (!state.success && state.values) || {
     position: row.position ?? "",
     quantity: String(row.quantity),
     revisionId: row.productRevisionId ?? "",
+    drawingId: row.drawingId ?? "",
     notes: row.notes ?? "",
   };
   const error = errorText(state);
@@ -92,6 +109,11 @@ function Row({ row, revisions }: { row: PartRow; revisions: Revision[] }) {
       <td className="px-2 py-2">
         <RevisionSelect key={k} formId={formId} value={values.revisionId} revisions={revisions} />
       </td>
+      {drawings.length > 1 && (
+        <td className="px-2 py-2">
+          <DrawingSelect key={k} formId={formId} value={values.drawingId} drawings={drawings} />
+        </td>
+      )}
       <td className="px-2 py-2">
         <input key={k} name="notes" form={formId} defaultValue={values.notes} maxLength={500} aria-label="Notes" className={cell} />
       </td>
@@ -115,11 +137,11 @@ function Row({ row, revisions }: { row: PartRow; revisions: Revision[] }) {
   );
 }
 
-function NewRow({ productId, revisions }: { productId: string; revisions: Revision[] }) {
+function NewRow({ productId, revisions, drawings }: { productId: string; revisions: Revision[]; drawings: Drawing[] }) {
   const [state, action, pending] = useRowAction(addProductPart.bind(null, productId));
   const formId = "new-part-row";
   // Posle uspeha prazan red za sledeći deo; posle greške ono što je admin uneo.
-  const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", notes: "" };
+  const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", drawingId: "", notes: "" };
   const error = errorText(state);
   const k = state.attempt ?? 0;
   return (
@@ -140,6 +162,11 @@ function NewRow({ productId, revisions }: { productId: string; revisions: Revisi
         <td className="px-2 py-2">
           <RevisionSelect key={k} formId={formId} value={values.revisionId} revisions={revisions} />
         </td>
+        {drawings.length > 1 && (
+          <td className="px-2 py-2">
+            <DrawingSelect key={k} formId={formId} value={values.drawingId} drawings={drawings} />
+          </td>
+        )}
         <td className="px-2 py-2">
           <input key={k} name="notes" form={formId} defaultValue={values.notes} maxLength={500} placeholder="Notes" aria-label="New notes" className={cell} />
         </td>
@@ -153,7 +180,7 @@ function NewRow({ productId, revisions }: { productId: string; revisions: Revisi
       </tr>
       {(error || (state.success && state.message)) && (
         <tr>
-          <td colSpan={7} className="px-2 pb-2">
+          <td colSpan={drawings.length > 1 ? 8 : 7} className="px-2 pb-2">
             {error ? (
               <p role="alert" className="text-sm text-destructive">{error}</p>
             ) : (
@@ -170,10 +197,12 @@ export function ProductPartsTable({
   productId,
   rows,
   revisions,
+  drawings,
 }: {
   productId: string;
   rows: PartRow[];
   revisions: Revision[];
+  drawings: Drawing[];
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border">
@@ -185,15 +214,16 @@ export function ProductPartsTable({
             <th className="px-2 py-2 font-medium">Name</th>
             <th className="w-20 px-2 py-2 font-medium">Qty</th>
             <th className="w-36 px-2 py-2 font-medium">Revision</th>
+            {drawings.length > 1 && <th className="w-40 px-2 py-2 font-medium">Drawing</th>}
             <th className="px-2 py-2 font-medium">Notes</th>
             <th className="w-40 px-2 py-2" />
           </tr>
         </thead>
         <tbody className="divide-y">
           {rows.map((row) => (
-            <Row key={row.id} row={row} revisions={revisions} />
+            <Row key={row.id} row={row} revisions={revisions} drawings={drawings} />
           ))}
-          <NewRow productId={productId} revisions={revisions} />
+          <NewRow productId={productId} revisions={revisions} drawings={drawings} />
         </tbody>
       </table>
     </div>

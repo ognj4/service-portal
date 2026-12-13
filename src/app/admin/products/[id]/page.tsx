@@ -1,5 +1,5 @@
 // Stranica jednog uređaja u admin panelu, po tabovima: podaci, slike, specifikacije,
-// rezervni delovi, dokumenti i revizije. Tab je u adresi (?tab=parts), pa se link može poslati.
+// rezervni delovi, crteži, dokumenti i revizije. Tab je u adresi (?tab=parts), pa se link može poslati.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -9,13 +9,17 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { cn } from "@/lib/utils";
 import { attributeInputValue } from "@/lib/catalog/attributes";
 import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
-import { comparePositions } from "@/lib/parts/parts";
+import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
+import { mappingReport } from "@/lib/drawings/positions";
 import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
+import { createDrawing, deleteDrawing, removeDrawingFile, updateDrawing } from "../drawing-actions";
 import { saveProductSpecs } from "@/app/admin/specifications/actions";
 import { productSpecContext } from "@/app/admin/specifications/context";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/admin/delete-button";
+import { ConfirmButton } from "@/components/admin/confirm-button";
+import { DrawingForm } from "@/components/admin/drawing-form";
 import { ProductImages } from "@/components/admin/product-images";
 import { ProductPartsTable } from "@/components/admin/product-parts-table";
 import { ProductSpecsForm, type SpecField } from "@/components/admin/product-specs-form";
@@ -32,6 +36,7 @@ const TABS = [
   { key: "images", label: "Images" },
   { key: "specs", label: "Specifications" },
   { key: "parts", label: "Spare parts" },
+  { key: "drawings", label: "Drawings" },
   { key: "documents", label: "Documents" },
   { key: "revisions", label: "Revisions" },
 ] as const;
@@ -65,7 +70,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       revisions: { orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
       createdBy: { select: { username: true } },
       updatedBy: { select: { username: true } },
-      _count: { select: { images: true, parts: true, documentLinks: true, revisions: true } },
+      _count: { select: { images: true, parts: true, drawings: true, documentLinks: true, revisions: true } },
     },
   });
   if (!product) notFound();
@@ -86,6 +91,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   const counts: Partial<Record<Tab, number>> = {
     images: product._count.images,
     parts: product._count.parts,
+    drawings: product._count.drawings,
     documents: product._count.documentLinks,
     revisions: product._count.revisions,
   };
@@ -134,6 +140,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       {tab === "images" && <ImagesTab productId={product.id} coverFileId={product.coverFileId} />}
       {tab === "specs" && <SpecsTab productId={product.id} />}
       {tab === "parts" && <PartsTab productId={product.id} revisions={revisions} />}
+      {tab === "drawings" && <DrawingsTab productId={product.id} revisions={revisions} />}
       {tab === "documents" && <DocumentsTab productId={product.id} />}
       {tab === "revisions" && <RevisionsTab productId={product.id} revisions={product.revisions} />}
     </>
@@ -279,6 +286,11 @@ async function SpecsTab({ productId }: { productId: string }) {
 }
 
 async function PartsTab({ productId, revisions }: { productId: string; revisions: { id: string; label: string }[] }) {
+  const drawings = await db.drawing.findMany({
+    where: { productModelId: productId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, title: true },
+  });
   const rows = await db.productPart.findMany({
     where: { productModelId: productId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -288,6 +300,7 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
       quantity: true,
       notes: true,
       productRevisionId: true,
+      drawingId: true,
       part: {
         select: {
           id: true,
@@ -308,8 +321,144 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
       <p className="text-sm text-muted-foreground">
         Type a part number in the last row and click Add. If the part does not exist yet, enter its name too and it is
         created. Choose a revision only if the part applies to that revision alone.
+        {drawings.length > 1 && " Choose the drawing the part is shown on."}
       </p>
-      <ProductPartsTable productId={productId} rows={sorted} revisions={revisions} />
+      <ProductPartsTable productId={productId} rows={sorted} revisions={revisions} drawings={drawings} />
+    </section>
+  );
+}
+
+async function DrawingsTab({ productId, revisions }: { productId: string; revisions: { id: string; label: string }[] }) {
+  const [drawings, rows] = await Promise.all([
+    db.drawing.findMany({
+      where: { productModelId: productId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      include: {
+        productRevision: { select: { label: true } },
+        pdfFile: { select: { id: true, originalName: true } },
+        svgFile: { select: { id: true, originalName: true } },
+      },
+    }),
+    db.productPart.findMany({
+      where: { productModelId: productId },
+      select: { position: true, drawingId: true, productRevisionId: true },
+    }),
+  ]);
+  return (
+    <section className="grid gap-6">
+      <p className="text-sm text-muted-foreground">
+        Exploded views of the product. Upload a PDF, an SVG or both. On an SVG, numbers that match the Pos. column of the
+        spare parts table become clickable for users. With more than one drawing, choose each part&apos;s drawing in the
+        spare parts table.
+      </p>
+      {drawings.map((drawing) => {
+        // Delovi ovog crteža (i revizije crteža, ako je crtež samo za jednu reviziju).
+        const own = rowsForDrawing(rows, drawing.id, drawings.length).filter(
+          (r) => !drawing.productRevisionId || !r.productRevisionId || r.productRevisionId === drawing.productRevisionId,
+        );
+        const report = mappingReport(drawing.svgPositions, own.map((r) => r.position));
+        const positioned = new Set(own.map((r) => r.position?.trim().toLowerCase()).filter(Boolean)).size;
+        const indicators: [string, boolean, string][] = [
+          ["PDF", !!drawing.pdfFile, drawing.pdfFile ? "Available" : "Missing"],
+          ["SVG", !!drawing.svgFile, drawing.svgFile ? "Available" : "Missing"],
+          [
+            "Interactive mapping",
+            !!drawing.svgFile && positioned > 0 && report.missing.length === 0,
+            drawing.svgFile ? `${positioned - report.missing.length} of ${positioned} positions found` : "Needs an SVG",
+          ],
+          ["Spare parts list", own.length > 0, own.length === 1 ? "1 part" : `${own.length} parts`],
+        ];
+        return (
+          <article key={drawing.id} className="grid gap-4 rounded-xl border p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-semibold">{drawing.title}</h2>
+              <span className="text-sm text-muted-foreground">
+                {drawing.productRevision ? `revision ${drawing.productRevision.label} only` : "all revisions"}
+              </span>
+              <form action={deleteDrawing.bind(null, drawing.id)} className="ml-auto">
+                <ConfirmButton variant="ghost" size="sm" confirmText={`Delete drawing ${drawing.title}? Its parts stay in the table.`}>
+                  Delete
+                </ConfirmButton>
+              </form>
+            </div>
+
+            <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {indicators.map(([label, ok, text]) => (
+                <li key={label} className={cn("rounded-lg border px-3 py-2", ok ? "border-green-600/30 bg-green-600/5" : "bg-muted/40")}>
+                  <div className="font-medium">
+                    <span aria-hidden className={ok ? "text-green-700" : "text-muted-foreground"}>{ok ? "✓" : "○"}</span> {label}
+                  </div>
+                  <div className="text-muted-foreground">{text}</div>
+                </li>
+              ))}
+            </ul>
+
+            {drawing.svgFile && (report.missing.length > 0 || report.unused.length > 0) && (
+              <div className="grid gap-1 rounded-lg bg-amber-500/10 px-4 py-3 text-sm">
+                {report.missing.length > 0 && (
+                  <p>
+                    <span className="font-medium">Not found on the drawing:</span> {report.missing.join(", ")}
+                  </p>
+                )}
+                {report.unused.length > 0 && (
+                  <p>
+                    <span className="font-medium">Numbers on the drawing without a part:</span> {report.unused.join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
+              <div className="grid content-start gap-2 text-sm">
+                {drawing.svgFile ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- crtež sa zaštićene adrese, bez optimizacije
+                  <img src={`/api/files/${drawing.svgFile.id}`} alt={drawing.title} className="aspect-[4/3] w-full rounded-lg border bg-white object-contain" />
+                ) : (
+                  <div className="grid aspect-[4/3] place-items-center rounded-lg border bg-muted/40 text-muted-foreground">PDF only</div>
+                )}
+                {drawing.pdfFile && (
+                  <div className="flex flex-wrap items-center gap-x-3">
+                    <a href={`/api/files/${drawing.pdfFile.id}`} target="_blank" rel="noreferrer" className="hover:underline">
+                      View PDF
+                    </a>
+                    {drawing.svgFile && (
+                      <form action={removeDrawingFile.bind(null, drawing.id, "pdf")}>
+                        <ConfirmButton variant="link" size="sm" className="h-auto p-0 text-muted-foreground" confirmText="Remove the PDF from this drawing?">
+                          Remove PDF
+                        </ConfirmButton>
+                      </form>
+                    )}
+                  </div>
+                )}
+                {drawing.svgFile && drawing.pdfFile && (
+                  <form action={removeDrawingFile.bind(null, drawing.id, "svg")}>
+                    <ConfirmButton variant="link" size="sm" className="h-auto p-0 text-muted-foreground" confirmText="Remove the SVG from this drawing?">
+                      Remove SVG
+                    </ConfirmButton>
+                  </form>
+                )}
+              </div>
+              <details className="self-start rounded-lg border px-4 py-3">
+                <summary className="cursor-pointer text-sm font-medium">Edit drawing</summary>
+                <div className="pt-4">
+                  <DrawingForm
+                    action={updateDrawing.bind(null, drawing.id)}
+                    initial={{ title: drawing.title, revisionId: drawing.productRevisionId ?? "" }}
+                    revisions={revisions}
+                    hasPdf={!!drawing.pdfFile}
+                    hasSvg={!!drawing.svgFile}
+                    submitLabel="Save"
+                  />
+                </div>
+              </details>
+            </div>
+          </article>
+        );
+      })}
+      <section className="grid gap-3 rounded-xl border border-dashed p-5">
+        <h2 className="font-medium">Add drawing</h2>
+        <DrawingForm action={createDrawing.bind(null, productId)} revisions={revisions} submitLabel="Add drawing" />
+      </section>
     </section>
   );
 }

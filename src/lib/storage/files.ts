@@ -13,7 +13,7 @@ async function storeFile(
   file: File,
   body: Buffer,
   type: { mimeType: string; extension: string },
-  folder: "images" | "documents",
+  folder: "images" | "documents" | "drawings",
   uploadedById: string,
 ) {
   const sha256 = createHash("sha256").update(body).digest("hex");
@@ -52,8 +52,22 @@ export async function storeDocument(file: File, uploadedById: string) {
   return storeFile(file, body, type, "documents", uploadedById);
 }
 
+/** Čuva PDF crtež. Proveru (checkDocument + da je PDF) radi pozivalac. */
+export async function storeDrawingPdf(file: File, uploadedById: string) {
+  const body = Buffer.from(await file.arrayBuffer());
+  const type = detectDocumentType(body, file.name);
+  if (type?.extension !== "pdf") throw new Error("Not a PDF");
+  return storeFile(file, body, type, "drawings", uploadedById);
+}
+
+/** Čuva već očišćen SVG crtež (vidi sanitizeSvg). */
+export async function storeDrawingSvg(file: File, cleanSvg: string, uploadedById: string) {
+  const body = Buffer.from(cleanSvg, "utf8");
+  return storeFile(file, body, { mimeType: "image/svg+xml", extension: "svg" }, "drawings", uploadedById);
+}
+
 /**
- * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela ni verzija dokumenta).
+ * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela, verzija dokumenta ni crtež).
  * Zovi posle uklanjanja veze. Isti fajl može biti korišćen na više mesta (vidi storeImage).
  */
 export async function releaseFile(fileId: string): Promise<void> {
@@ -61,7 +75,7 @@ export async function releaseFile(fileId: string): Promise<void> {
     where: { id: fileId },
     select: {
       storageKey: true,
-      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true } },
+      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true, drawingPdfs: true, drawingSvgs: true } },
     },
   });
   if (!file) return;
@@ -69,4 +83,10 @@ export async function releaseFile(fileId: string): Promise<void> {
   if (counts.some((count) => count > 0)) return;
   await db.storedFile.delete({ where: { id: fileId } });
   await deleteObject(file.storageKey);
+}
+
+/** Oslobađa PDF i SVG fajl crteža (posle brisanja crteža). */
+export async function releaseDrawingFiles(drawing: { pdfFileId: string | null; svgFileId: string | null }): Promise<void> {
+  if (drawing.pdfFileId) await releaseFile(drawing.pdfFileId);
+  if (drawing.svgFileId) await releaseFile(drawing.svgFileId);
 }

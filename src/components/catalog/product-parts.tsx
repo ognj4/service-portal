@@ -1,7 +1,15 @@
-// Tabela rezervnih delova na stranici uređaja. Uz deo koji je zamenjen prikazujemo novi deo.
-// Kad nije izabrana revizija, a neki redovi važe samo za jednu reviziju, prikazujemo i kolonu "Revision".
+"use client";
+// Rezervni delovi na stranici uređaja: tabela, a ako uređaj ima crteže, iznad nje izbor crteža.
+// Klik na broj na crtežu označi red u tabeli, a klik na red označi broj na crtežu.
+// Uz deo koji je zamenjen prikazujemo novi deo.
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { comparePositions } from "@/lib/parts/parts";
+import { Download, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DrawingViewer } from "./drawing-viewer";
+import { positionKey } from "@/lib/drawings/positions";
+import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
+import { cn } from "@/lib/utils";
 import type { PartStatus } from "@/generated/prisma/enums";
 
 type Part = {
@@ -18,8 +26,17 @@ export type ProductPartRow = {
   quantity: number;
   notes: string | null;
   productRevisionId: string | null;
+  drawingId: string | null;
   productRevision: { label: string } | null;
   part: Part;
+};
+
+export type ProductDrawing = {
+  id: string;
+  title: string;
+  revisionLabel: string | null;
+  pdfFileId: string | null;
+  svg: string | null;
 };
 
 function PartLink({ part }: { part: { id: string; partNumber: string; status: PartStatus } }) {
@@ -38,55 +55,164 @@ function byPosition(a: ProductPartRow, b: ProductPartRow): number {
   return comparePositions(a.position, b.position);
 }
 
-export function ProductParts({ rows, showRevision }: { rows: ProductPartRow[]; showRevision: boolean }) {
-  if (rows.length === 0) return null;
-  const sorted = [...rows].sort(byPosition);
-  const revisionColumn = showRevision && rows.some((r) => r.productRevisionId !== null);
+export function ProductParts({
+  rows,
+  drawings,
+  showRevision,
+}: {
+  rows: ProductPartRow[];
+  drawings: ProductDrawing[];
+  showRevision: boolean;
+}) {
+  // Prvi crtež je otvoren odmah; "All parts" prikazuje celu tabelu bez crteža.
+  const [drawingId, setDrawingId] = useState<string | null>(drawings[0]?.id ?? null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const drawing = drawings.find((d) => d.id === drawingId) ?? null;
+
+  const visible = useMemo(
+    () => [...(drawing ? rowsForDrawing(rows, drawing.id, drawings.length) : rows)].sort(byPosition),
+    [rows, drawing, drawings.length],
+  );
+  // Oblačići na crtežu: pozicija → šifra i naziv dela.
+  const labels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of visible) {
+      if (!row.position) continue;
+      const key = positionKey(row.position);
+      const text = `${row.part.partNumber} ${row.part.name}`;
+      map.set(key, map.has(key) ? `${map.get(key)}; ${text}` : text);
+    }
+    return map;
+  }, [visible]);
+
+  if (rows.length === 0 && drawings.length === 0) return null;
+  const revisionColumn = showRevision && visible.some((r) => r.productRevisionId !== null);
+
+  function choose(key: string) {
+    setSelected(key);
+    // Red izabran na crtežu dovodimo u vidno polje.
+    document.querySelector(`[data-row-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-semibold">
         Spare parts <span className="text-sm font-normal text-muted-foreground">({rows.length})</span>
       </h2>
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              <th className="w-16 px-4 py-2 font-medium">Pos.</th>
-              <th className="px-4 py-2 font-medium">Part number</th>
-              <th className="px-4 py-2 font-medium">Name</th>
-              <th className="w-16 px-4 py-2 font-medium">Qty</th>
-              {revisionColumn && <th className="w-28 px-4 py-2 font-medium">Revision</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {sorted.map(({ id, position, quantity, notes, productRevision, part }) => (
-              <tr key={id} className="align-top">
-                <td className="px-4 py-2 font-medium">{position ?? "—"}</td>
-                <td className="px-4 py-2">
-                  <PartLink part={part} />
-                  {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
-                    <div className="mt-1 text-xs">
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700">
-                        Replaced by
-                      </span>{" "}
-                      <PartLink part={part.replacedBy} />
-                    </div>
-                  )}
-                </td>
-                <td className="px-4 py-2">
-                  {part.name}
-                  {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
-                </td>
-                <td className="px-4 py-2">{quantity}</td>
-                {revisionColumn && (
-                  <td className="px-4 py-2 text-muted-foreground">{productRevision?.label ?? "All"}</td>
-                )}
+
+      {drawings.length > 0 && (
+        <nav aria-label="Drawings" className="flex flex-wrap items-center gap-2">
+          {drawings.map((d) => (
+            <Chip key={d.id} active={d.id === drawingId} onClick={() => { setDrawingId(d.id); setSelected(null); }}>
+              {d.title}
+              {d.revisionLabel && <span className="ml-1 opacity-70">({d.revisionLabel})</span>}
+            </Chip>
+          ))}
+          <Chip active={!drawing} onClick={() => { setDrawingId(null); setSelected(null); }}>
+            All parts
+          </Chip>
+        </nav>
+      )}
+
+      {drawing && (
+        <div className="grid gap-2">
+          {drawing.svg ? (
+            <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
+          ) : (
+            <p className="rounded-xl border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+              This drawing is available as PDF.
+            </p>
+          )}
+          {drawing.pdfFileId && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <a href={`/api/files/${drawing.pdfFileId}`} target="_blank" rel="noreferrer">
+                  <Eye /> View PDF
+                </a>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <a href={`/api/files/${drawing.pdfFileId}?download`}>
+                  <Download /> Download PDF
+                </a>
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {visible.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No spare parts listed yet.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>
+                <th className="w-16 px-4 py-2 font-medium">Pos.</th>
+                <th className="px-4 py-2 font-medium">Part number</th>
+                <th className="px-4 py-2 font-medium">Name</th>
+                <th className="w-16 px-4 py-2 font-medium">Qty</th>
+                {revisionColumn && <th className="w-28 px-4 py-2 font-medium">Revision</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y">
+              {visible.map(({ id, position, quantity, notes, productRevision, part }) => {
+                const key = position ? positionKey(position) : null;
+                const active = key !== null && key === selected;
+                return (
+                  <tr
+                    key={id}
+                    data-row-key={key ?? undefined}
+                    aria-selected={drawing ? active : undefined}
+                    onClick={drawing?.svg && key && labels.has(key) ? () => setSelected(key) : undefined}
+                    className={cn(
+                      "align-top transition-colors",
+                      drawing?.svg && key && "cursor-pointer hover:bg-muted/50",
+                      active && "bg-primary/10 hover:bg-primary/15",
+                    )}
+                  >
+                    <td className={cn("px-4 py-2 font-medium", active && "text-primary")}>{position ?? "—"}</td>
+                    <td className="px-4 py-2">
+                      <PartLink part={part} />
+                      {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
+                        <div className="mt-1 text-xs">
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700">
+                            Replaced by
+                          </span>{" "}
+                          <PartLink part={part.replacedBy} />
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-2">
+                      {part.name}
+                      {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
+                    </td>
+                    <td className="px-4 py-2">{quantity}</td>
+                    {revisionColumn && (
+                      <td className="px-4 py-2 text-muted-foreground">{productRevision?.label ?? "All"}</td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
+  );
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "rounded-full border px-3 py-1 text-sm transition",
+        active ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary",
+      )}
+    >
+      {children}
+    </button>
   );
 }

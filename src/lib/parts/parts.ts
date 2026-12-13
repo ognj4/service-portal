@@ -62,10 +62,11 @@ export const ProductPartRowSchema = z.object({
   position: positionSchema,
   quantity: quantitySchema,
   revisionId: z.string().transform((v) => v || null),
+  drawingId: z.string().transform((v) => v || null),
   notes: optionalText("Notes", 500),
 });
 
-export const PRODUCT_PART_ROW_FIELDS = ["position", "quantity", "revisionId", "notes"] as const;
+export const PRODUCT_PART_ROW_FIELDS = ["position", "quantity", "revisionId", "drawingId", "notes"] as const;
 
 /** Novi red: još i šifra dela, a naziv samo ako deo sa tom šifrom još ne postoji. */
 export const NewProductPartSchema = ProductPartRowSchema.extend({
@@ -74,6 +75,14 @@ export const NewProductPartSchema = ProductPartRowSchema.extend({
 });
 
 export const NEW_PRODUCT_PART_FIELDS = [...PRODUCT_PART_ROW_FIELDS, "partNumber", "name"] as const;
+
+/**
+ * Redovi koji pripadaju crtežu. Ako uređaj ima samo jedan crtež, na njemu su i redovi
+ * kojima crtež nije izabran.
+ */
+export function rowsForDrawing<R extends { drawingId: string | null }>(rows: R[], drawingId: string, drawingCount: number): R[] {
+  return rows.filter((row) => row.drawingId === drawingId || (drawingCount === 1 && row.drawingId === null));
+}
 
 /** Redovi koji važe za izabranu reviziju: oni bez revizije i oni baš za nju. Bez izbora: svi. */
 export function rowsForRevision<R extends { productRevisionId: string | null }>(rows: R[], revisionId: string | null): R[] {

@@ -1,5 +1,5 @@
 // Stranica uređaja za korisnike: podaci, slike, specifikacije, dokumenti i rezervni delovi.
-// Revizija je samo oznaka: izborom revizije (?rev=...) filtriraju se delovi i dokumenti.
+// Revizija je samo oznaka: izborom revizije (?rev=...) filtriraju se delovi, crteži i dokumenti.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { linksForRevision } from "@/lib/documents/documents";
 import { rowsForRevision } from "@/lib/parts/parts";
 import { db } from "@/lib/db";
+import { getObjectBytes } from "@/lib/storage/storage";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Device · Service Portal" };
@@ -59,7 +60,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
     .map((l) => l.categoryId);
 
-  const [categories, images, values, documentLinks, partRows] = await Promise.all([
+  const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
+  const [categories, images, values, documentLinks, partRows, drawingRows] = await Promise.all([
     db.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -115,6 +117,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         quantity: true,
         notes: true,
         productRevisionId: true,
+        drawingId: true,
         productRevision: { select: { label: true } },
         part: {
           select: {
@@ -127,7 +130,32 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         },
       },
     }),
+    db.drawing.findMany({
+      where: {
+        productModelId: product.id,
+        ...(revision ? { OR: [{ productRevisionId: null }, { productRevisionId: revision.id }] } : publishedRevision),
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        pdfFileId: true,
+        productRevision: { select: { label: true } },
+        svgFile: { select: { storageKey: true } },
+      },
+    }),
   ]);
+
+  // SVG crteže ubacujemo direktno u stranicu (zbog klikabilnih pozicija).
+  const drawings = await Promise.all(
+    drawingRows.map(async (d) => ({
+      id: d.id,
+      title: d.title,
+      revisionLabel: revision ? null : (d.productRevision?.label ?? null),
+      pdfFileId: d.pdfFileId,
+      svg: d.svgFile ? (await getObjectBytes(d.svgFile.storageKey)).toString("utf8") : null,
+    })),
+  );
 
   // Cover slika uređaja ide prva, pa ostale slike uređaja (bez ponavljanja iste slike).
   const gallery = product.coverFileId
@@ -262,7 +290,12 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         })}
       />
 
-      <ProductParts rows={rowsForRevision(partRows, revision?.id ?? null)} showRevision={!revision} />
+      <ProductParts
+        key={revision?.id ?? "all"}
+        rows={rowsForRevision(partRows, revision?.id ?? null)}
+        drawings={drawings}
+        showRevision={!revision}
+      />
 
       {product.description && (
         <section className="grid gap-2">

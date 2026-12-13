@@ -24,6 +24,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       productCovers: { where: { publishStatus: "PUBLISHED" }, select: { id: true }, take: 1 },
       partImages: { where: { status: { not: "ARCHIVED" } }, select: { id: true }, take: 1 },
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      drawingPdfs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
+      drawingSvgs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       documentVersions: {
         where: { document: { publishStatus: "PUBLISHED" } },
         select: { id: true },
@@ -35,7 +37,15 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
   const visible =
     file &&
     (canAccessAdmin(user.role) ||
-      [file.productImages, file.brandLogos, file.categoryImages, file.productCovers, file.partImages].some(
+      [
+        file.productImages,
+        file.brandLogos,
+        file.categoryImages,
+        file.productCovers,
+        file.partImages,
+        file.drawingPdfs,
+        file.drawingSvgs,
+      ].some(
         (uses) => uses.length > 0,
       ) ||
       file.documentVersions.length > 0);
@@ -61,6 +71,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
+      // SVG crtež je očišćen pri uploadu; ovo je dodatna zaštita kad se otvori direktno.
+      ...(file.mimeType === "image/svg+xml"
+        ? { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:" }
+        : {}),
     },
   });
 }
