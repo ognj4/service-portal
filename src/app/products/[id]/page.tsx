@@ -1,0 +1,202 @@
+// Stranica uređaja za korisnike: podaci, izbor revizije, slike i specifikacije izabrane revizije.
+// Revizija se bira linkom (?rev=...), pa se adresa sa izabranom revizijom može poslati.
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SiteHeader } from "@/components/site-header";
+import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
+import { ImageGallery } from "@/components/catalog/image-gallery";
+import { requireUser } from "@/lib/auth/dal";
+import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/lib/catalog/attributes";
+import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
+import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
+import { db } from "@/lib/db";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Device · Service Portal" };
+
+type Props = PageProps<"/products/[id]">;
+
+export default function ProductPage(props: Props) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <SiteHeader />
+      <main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-8">
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+          <Product params={props.params} searchParams={props.searchParams} />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
+async function Product({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  await requireUser();
+  const [{ id }, { rev }] = await Promise.all([params, searchParams]);
+
+  const product = await db.productModel.findFirst({
+    where: { id, ...PUBLIC_PRODUCT },
+    include: {
+      brand: { select: { name: true, slug: true } },
+      categoryLinks: { select: { categoryId: true, isPrimary: true } },
+      revisions: {
+        where: { publishStatus: "PUBLISHED" },
+        orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+        select: { id: true, label: true, yearFrom: true, yearTo: true, notes: true, lifecycleStatus: true },
+      },
+    },
+  });
+  if (!product) notFound();
+
+  const revision = product.revisions.find((r) => r.id === rev) ?? product.revisions[0];
+  const categoryIds = [...product.categoryLinks]
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+    .map((l) => l.categoryId);
+
+  const [categories, images, values] = await Promise.all([
+    db.category.findMany({
+      where: { brandId: product.brandId },
+      select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
+    }),
+    revision
+      ? db.productImage.findMany({
+          where: { productRevisionId: revision.id },
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          select: { id: true, fileId: true, alt: true },
+        })
+      : [],
+    revision
+      ? db.attributeValue.findMany({
+          where: { productRevisionId: revision.id },
+          select: { attributeDefinitionId: true, valueText: true, valueNumber: true, valueBoolean: true },
+        })
+      : [],
+  ]);
+
+  // Polja specifikacije: iz kategorija uređaja i svih kategorija iznad njih.
+  const chainIds = [...new Set(categoryIds.flatMap((cid) => ancestorChain(categories, cid)))];
+  const definitions = revision
+    ? applicableDefinitions(
+        categoryIds,
+        categories,
+        await db.attributeDefinition.findMany({ where: { categoryId: { in: chainIds } } }),
+      )
+    : [];
+  const valueByDefinition = new Map(values.map((v) => [v.attributeDefinitionId, v]));
+  // Prikazujemo samo popunjena polja.
+  const specs = definitions
+    .map((d) => ({ definition: d, text: formatAttributeValue(d, valueByDefinition.get(d.id)) }))
+    .filter((s) => s.text !== "—");
+
+  // Putanja: glavna kategorija, ako se vidi korisniku.
+  const visible = visibleCategoryIds(categories, categoryIds);
+  const primaryId = categoryIds.find((cid) => visible.has(cid));
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const base = `/brands/${product.brand.slug}`;
+  const chain = primaryId ? ancestorChain(categories, primaryId) : [];
+  const slugs = primaryId ? categorySlugPath(categories, primaryId) : [];
+  const crumbs = [
+    { label: "Home", href: "/" },
+    { label: product.brand.name, href: base },
+    ...chain.map((cid, i) => ({ label: byId.get(cid)?.name ?? "", href: `${base}/${slugs.slice(0, i + 1).join("/")}` })),
+    { label: product.name },
+  ];
+
+  const lifecycle = revision?.lifecycleStatus === "DISCONTINUED" ? "DISCONTINUED" : product.lifecycleStatus;
+  const details: [string, React.ReactNode][] = [
+    ["Brand", product.brand.name],
+    ["Model", product.modelDesignation],
+    ["Article number", <span key="a" className="font-mono">{product.articleNumber}</span>],
+  ];
+  if (product.ean) details.push(["EAN", <span key="e" className="font-mono">{product.ean}</span>]);
+  if (product.oemDesignation) details.push(["OEM designation", product.oemDesignation]);
+  details.push(["Status", LIFECYCLE_LABELS[lifecycle]]);
+
+  return (
+    <>
+      <Breadcrumbs items={crumbs} />
+      <div className="grid gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
+        <p className="text-muted-foreground">
+          {product.brand.name} · {product.modelDesignation}
+        </p>
+      </div>
+
+      {product.revisions.length > 0 && (
+        <nav aria-label="Revisions" className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Revision:</span>
+          {product.revisions.map((r) => {
+            const years = yearRange(r.yearFrom, r.yearTo);
+            const active = r.id === revision?.id;
+            return (
+              <Link
+                key={r.id}
+                href={`/products/${product.id}?rev=${r.id}`}
+                replace
+                scroll={false}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm transition",
+                  active ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary",
+                )}
+              >
+                {r.label}
+                {years && <span className={cn("ml-1", !active && "text-muted-foreground")}>({years})</span>}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <ImageGallery key={revision?.id} images={images} name={product.name} />
+        <dl className="grid h-fit grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          {details.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {product.description && (
+        <section className="grid gap-2">
+          <h2 className="text-lg font-semibold">Description</h2>
+          <p className="max-w-3xl whitespace-pre-line">{product.description}</p>
+        </section>
+      )}
+
+      {revision?.notes && (
+        <section className="grid gap-2">
+          <h2 className="text-lg font-semibold">Revision {revision.label} notes</h2>
+          <p className="max-w-3xl whitespace-pre-line">{revision.notes}</p>
+        </section>
+      )}
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-semibold">Specifications</h2>
+        {!revision ? (
+          <p className="text-sm text-muted-foreground">No published revision yet.</p>
+        ) : specs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No specifications for this revision.</p>
+        ) : (
+          <table className="w-full max-w-2xl text-sm">
+            <tbody>
+              {specs.map(({ definition, text }) => (
+                <tr key={definition.id} className="border-b last:border-0">
+                  <th scope="row" className="w-1/2 py-2 pr-4 text-left font-normal text-muted-foreground">
+                    {definition.label}
+                  </th>
+                  <td className="py-2">{text}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}
