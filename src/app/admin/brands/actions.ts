@@ -70,16 +70,19 @@ export async function setBrandStatus(id: string, status: RecordStatus): Promise<
 export type DeleteState = { error?: string };
 
 /**
- * Pravo brisanje, samo za brend bez ijedne kategorije (kasnije i bez uređaja).
+ * Pravo brisanje, samo za brend bez ijedne kategorije i bez uređaja.
  * Za brend koji se koristi, umesto brisanja služi arhiviranje.
  */
 export async function deleteBrand(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const brand = await db.brand.findUnique({
     where: { id },
-    select: { id: true, name: true, slug: true, _count: { select: { categories: true } } },
+    select: { id: true, name: true, slug: true, _count: { select: { categories: true, products: true } } },
   });
   if (!brand) redirect("/admin/brands");
+  if (brand._count.products > 0) {
+    return { error: `${brand.name} still has ${brand._count.products} products. Delete them first, or archive the brand.` };
+  }
   if (brand._count.categories > 0) {
     return { error: `${brand.name} still has ${brand._count.categories} categories. Delete or move them first, or archive the brand.` };
   }

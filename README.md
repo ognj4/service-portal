@@ -50,7 +50,7 @@ src/
   app/                 rute: svaki folder je deo URL-a, page.tsx je stranica
     page.tsx           početna strana (/), samo za prijavljene
     (auth)/            /login, /register, /change-password i njihove Server Actions
-    admin/             admin panel (korisnici, brendovi, kategorije), samo za Admin i Super Admin
+    admin/             admin panel (korisnici, brendovi, kategorije, uređaji), samo za Admin i Super Admin
     api/health/route.ts  GET /api/health
     layout.tsx         okvir oko svih stranica (<html>, font)
     globals.css        Tailwind i boje teme
@@ -60,7 +60,7 @@ src/
   lib/
     db.ts              jedan Prisma klijent za celu aplikaciju
     auth/              lozinke, sesije, uloge; dal.ts kaže ko je prijavljen
-    catalog/           katalog: slug od naziva, stablo kategorija, pravila formi
+    catalog/           katalog: slug, stablo kategorija, pravila za uređaje i revizije
     audit.ts           upis u audit log
     utils.ts           cn() za spajanje Tailwind klasa
   generated/prisma/    generisan Prisma klijent (nije u gitu)

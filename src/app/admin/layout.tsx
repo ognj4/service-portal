@@ -28,6 +28,7 @@ async function AdminNav() {
     { href: "/admin", label: "Dashboard" },
     { href: "/admin/brands", label: "Brands" },
     { href: "/admin/categories", label: "Categories" },
+    { href: "/admin/products", label: "Products" },
     { href: "/admin/users", label: "Users" },
   ] as const;
   return (

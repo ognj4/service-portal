@@ -31,7 +31,7 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
   const { id } = await params;
   const category = await db.category.findUnique({
     where: { id },
-    include: { _count: { select: { children: true } }, brand: { select: { name: true } } },
+    include: { _count: { select: { children: true, productLinks: true } }, brand: { select: { name: true } } },
   });
   if (!category) notFound();
 
@@ -78,13 +78,13 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">Delete category</h2>
         <p className="text-sm text-muted-foreground">
-          {category._count.children > 0
-            ? `Only a category without subcategories can be deleted. ${category.name} has ${category._count.children}. Delete or move them first, or archive it instead.`
+          {category._count.children + category._count.productLinks > 0
+            ? `Only a category without subcategories and products can be deleted. ${category.name} has ${category._count.children} subcategories and ${category._count.productLinks} products. Move them first, or archive it instead.`
             : "Deletes the category permanently. This cannot be undone."}
         </p>
         <DeleteButton
           action={deleteCategory.bind(null, category.id)}
-          disabled={category._count.children > 0}
+          disabled={category._count.children + category._count.productLinks > 0}
           confirmText={`Delete ${category.name} permanently? This cannot be undone.`}
         />
       </section>

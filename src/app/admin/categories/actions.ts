@@ -69,6 +69,26 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     };
   }
 
+  // Uređaj može biti samo u kategorijama svog brenda, pa grana sa uređajima ne može u drugi brend.
+  if (id && before && before.brandId !== brandId) {
+    const links = await db.productCategoryLink.findMany({
+      where: { categoryId: { in: [...subtree] } },
+      distinct: ["productModelId"],
+      select: { productModelId: true },
+    });
+    const linked = links.length;
+    if (linked > 0) {
+      return {
+        errors: {
+          brandId: [
+            `${linked === 1 ? "1 product is" : `${linked} products are`} in this category or its subcategories. Move them first.`,
+          ],
+        },
+        values,
+      };
+    }
+  }
+
   const data = { ...fields, parentId, brandId };
   const category = await db.$transaction(async (tx) => {
     const saved = id
@@ -127,16 +147,26 @@ export async function setCategoryStatus(id: string, status: RecordStatus): Promi
 export type DeleteState = { error?: string };
 
 /**
- * Pravo brisanje, samo za kategoriju bez podkategorija (kasnije i bez uređaja).
+ * Pravo brisanje, samo za kategoriju bez podkategorija i bez uređaja.
  * Za kategoriju koja se koristi, umesto brisanja služi arhiviranje.
  */
 export async function deleteCategory(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const category = await db.category.findUnique({
     where: { id },
-    select: { id: true, name: true, slug: true, brandId: true, parentId: true, _count: { select: { children: true } } },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      brandId: true,
+      parentId: true,
+      _count: { select: { children: true, productLinks: true } },
+    },
   });
   if (!category) redirect("/admin/categories");
+  if (category._count.productLinks > 0) {
+    return { error: `${category.name} still has ${category._count.productLinks} products. Remove them from this category first, or archive it.` };
+  }
   if (category._count.children > 0) {
     return { error: `${category.name} still has ${category._count.children} subcategories. Delete or move them first, or archive it.` };
   }

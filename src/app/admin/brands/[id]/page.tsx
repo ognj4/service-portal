@@ -30,7 +30,7 @@ async function EditBrand({ params }: { params: PageProps<"/admin/brands/[id]">["
   const { id } = await params;
   const brand = await db.brand.findUnique({
     where: { id },
-    include: { _count: { select: { categories: true } } },
+    include: { _count: { select: { categories: true, products: true } } },
   });
   if (!brand) notFound();
 
@@ -58,13 +58,13 @@ async function EditBrand({ params }: { params: PageProps<"/admin/brands/[id]">["
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">Delete brand</h2>
         <p className="text-sm text-muted-foreground">
-          {brand._count.categories > 0
-            ? `Only a brand without categories can be deleted. ${brand.name} has ${brand._count.categories}. Delete or move them first, or archive the brand instead.`
+          {brand._count.categories + brand._count.products > 0
+            ? `Only a brand without categories and products can be deleted. ${brand.name} has ${brand._count.categories} categories and ${brand._count.products} products. Delete or move them first, or archive the brand instead.`
             : "Deletes the brand permanently. This cannot be undone."}
         </p>
         <DeleteButton
           action={deleteBrand.bind(null, brand.id)}
-          disabled={brand._count.categories > 0}
+          disabled={brand._count.categories + brand._count.products > 0}
           confirmText={`Delete ${brand.name} permanently? This cannot be undone.`}
         />
       </section>

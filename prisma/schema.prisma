@@ -63,6 +63,9 @@ model User {
   approved     User[]     @relation("ApprovedUsers")
   sessions     Session[]
   auditLogs    AuditLog[]
+
+  productsCreated ProductModel[] @relation("ProductCreatedBy")
+  productsUpdated ProductModel[] @relation("ProductUpdatedBy")
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -123,6 +126,7 @@ model Brand {
   updatedAt   DateTime     @updatedAt
 
   categories Category[]
+  products   ProductModel[]
 }
 
 // Stablo kategorija, posebno za svaki brend (Og je tako odlučio: brendovi mogu da imaju
@@ -147,6 +151,87 @@ model Category {
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children Category[] @relation("CategoryTree")
 
+  productLinks ProductCategoryLink[]
+
   @@unique([brandId, slug])
   @@index([parentId])
+}
+
+// Sadržaj koji admin objavljuje. Korisnik vidi samo PUBLISHED.
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// Da li se uređaj (ili revizija) još prodaje. DISCONTINUED ostaje vidljiv, zbog servisa i delova.
+enum LifecycleStatus {
+  ACTIVE
+  DISCONTINUED
+}
+
+// Uređaj (model), npr. Villager kultivator. Pripada jednom brendu i stoji u jednoj ili više
+// kategorija tog brenda. Tehničke razlike po godinama su u revizijama (ProductRevision).
+model ProductModel {
+  id               String          @id @default(cuid())
+  name             String // komercijalni naziv
+  modelDesignation String // oznaka modela
+  articleNumber    String          @unique // šifra artikla, jedinstvena u celom portalu
+  description      String?
+  oemDesignation   String? // fabrička oznaka proizvođača
+  oemManufacturer  String?
+  ean              String?
+  lifecycleStatus  LifecycleStatus @default(ACTIVE)
+  publishStatus    PublishStatus   @default(DRAFT)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  brandId String
+  brand   Brand  @relation(fields: [brandId], references: [id])
+
+  createdById String?
+  createdBy   User?   @relation("ProductCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
+
+  categoryLinks ProductCategoryLink[]
+  revisions     ProductRevision[]
+
+  @@index([brandId])
+}
+
+// Veza uređaja i kategorije. Uređaj može biti u više kategorija; tačno jedna veza je glavna
+// (isPrimary) i određuje putanju na stranici uređaja. To pravilo čuva saveProduct.
+model ProductCategoryLink {
+  id        String  @id @default(cuid())
+  isPrimary Boolean @default(false)
+
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       Category     @relation(fields: [categoryId], references: [id])
+
+  @@unique([productModelId, categoryId])
+  @@index([categoryId])
+}
+
+// Revizija uređaja: tehnička verzija, npr. "A", "2022+" ili "do 2022".
+// Svaka revizija kasnije ima svoje slike, specifikacije, dokumente i delove,
+// pa izmena nove revizije ne menja staru.
+model ProductRevision {
+  id              String          @id @default(cuid())
+  label           String
+  yearFrom        Int?
+  yearTo          Int?
+  notes           String?
+  sortOrder       Int             @default(0)
+  publishStatus   PublishStatus   @default(DRAFT)
+  lifecycleStatus LifecycleStatus @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+
+  @@unique([productModelId, label])
 }
