@@ -1,0 +1,59 @@
+// GET /api/files/<id>: jedini put do fajla (slike, kasnije PDF-ovi).
+// Fajlovi nemaju javne linkove. Ovde proveravamo da je korisnik prijavljen i da sme da vidi fajl,
+// pa ga za R2 šaljemo na potpisan link koji važi 5 minuta (lokalno vraćamo sam fajl).
+import type { NextRequest } from "next/server";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
+import { readObject } from "@/lib/storage/storage";
+
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
+  const user = await getCurrentUser();
+  if (!user) return new Response("Sign in to view this file.", { status: 401 });
+
+  const { id } = await ctx.params;
+  const file = await db.storedFile.findUnique({
+    where: { id },
+    select: {
+      storageKey: true,
+      originalName: true,
+      mimeType: true,
+      // Za obične korisnike: da li se fajl koristi negde gde je objavljen.
+      productImages: {
+        where: {
+          productRevision: { publishStatus: "PUBLISHED", productModel: { publishStatus: "PUBLISHED" } },
+        },
+        select: { id: true },
+        take: 1,
+      },
+      brandLogos: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+    },
+  });
+  // Isti odgovor kad fajl ne postoji i kad korisnik ne sme da ga vidi: ne otkrivamo šta postoji.
+  const visible =
+    file &&
+    (canAccessAdmin(user.role) ||
+      file.productImages.length + file.brandLogos.length + file.categoryImages.length > 0);
+  if (!file || !visible) return new Response("Not found", { status: 404 });
+
+  const result = await readObject(file.storageKey, {
+    fileName: file.originalName,
+    contentType: file.mimeType,
+    download: request.nextUrl.searchParams.has("download"),
+  });
+  if ("redirectUrl" in result) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: result.redirectUrl, "Cache-Control": "private, max-age=240" },
+    });
+  }
+  return new Response(new Uint8Array(result.body), {
+    headers: {
+      "Content-Type": file.mimeType,
+      "Content-Length": String(result.body.length),
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

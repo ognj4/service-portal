@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# Fajlovi kad R2 nije podešen (lokalni razvoj)
+/.storage/

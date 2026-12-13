@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { CatalogForm } from "@/components/admin/catalog-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { SingleImageField } from "@/components/admin/single-image-field";
 
 export const metadata: Metadata = { title: "Edit category · Admin · Service Portal" };
 
@@ -60,6 +61,7 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
         cancelHref="/admin/categories"
         slugPrefix="/brands/villager/"
       />
+      <SingleImageField owner={{ kind: "Category", id: category.id }} fileId={category.imageFileId} title="Image" />
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">{archived ? "Restore category" : "Archive category"}</h2>
         <p className="text-sm text-muted-foreground">

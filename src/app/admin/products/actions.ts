@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
+import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import {
   PRODUCT_FIELDS,
@@ -137,7 +138,13 @@ export async function deleteProduct(id: string): Promise<DeleteState> {
   });
   if (!product) redirect("/admin/products");
 
+  // Slike se brišu zajedno sa revizijama; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
+  const images = await db.productImage.findMany({
+    where: { productRevision: { productModelId: id } },
+    select: { fileId: true },
+  });
   await db.productModel.delete({ where: { id } });
+  for (const image of images) await releaseFile(image.fileId);
   await writeAudit({
     action: "DELETE",
     entityType: "ProductModel",
@@ -219,7 +226,9 @@ export async function deleteRevision(productId: string, revisionId: string): Pro
   });
   if (!revision) redirect(`/admin/products/${productId}`);
 
+  const images = await db.productImage.findMany({ where: { productRevisionId: revisionId }, select: { fileId: true } });
   await db.productRevision.delete({ where: { id: revisionId } });
+  for (const image of images) await releaseFile(image.fileId);
   await writeAudit({
     action: "DELETE",
     entityType: "ProductRevision",

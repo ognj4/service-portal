@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
+import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { canMoveCategory, descendantIds } from "@/lib/catalog/category-tree";
 import { CATALOG_FIELDS, CategorySchema } from "@/lib/catalog/validation";
@@ -158,6 +159,7 @@ export async function deleteCategory(id: string): Promise<DeleteState> {
       id: true,
       name: true,
       slug: true,
+      imageFileId: true,
       brandId: true,
       parentId: true,
       _count: { select: { children: true, productLinks: true } },
@@ -172,6 +174,7 @@ export async function deleteCategory(id: string): Promise<DeleteState> {
   }
 
   await db.category.delete({ where: { id } });
+  if (category.imageFileId) await releaseFile(category.imageFileId);
   await writeAudit({
     action: "DELETE",
     entityType: "Category",

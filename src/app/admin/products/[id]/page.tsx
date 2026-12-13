@@ -39,7 +39,10 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
       include: {
         brand: { select: { name: true } },
         categoryLinks: { select: { categoryId: true, isPrimary: true } },
-        revisions: { orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+        revisions: {
+          orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+          include: { _count: { select: { images: true } } },
+        },
         createdBy: { select: { username: true } },
         updatedBy: { select: { username: true } },
       },
@@ -133,8 +136,8 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
           <div>
             <h2 className="text-lg font-semibold">Revisions</h2>
             <p className="text-sm text-muted-foreground">
-              Technical versions by year, e.g. &quot;until 2021&quot; and &quot;2022+&quot;. Users pick one on the product
-              page.
+              Technical versions by year, e.g. &quot;until 2021&quot; and &quot;2022+&quot;. Open a revision to add its
+              images.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
@@ -150,6 +153,7 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
                 <tr>
                   <th className="px-4 py-3 font-medium">Label</th>
                   <th className="px-4 py-3 font-medium">Years</th>
+                  <th className="px-4 py-3 font-medium">Images</th>
                   <th className="px-4 py-3 font-medium">Lifecycle</th>
                   <th className="px-4 py-3 font-medium">Visibility</th>
                 </tr>
@@ -166,6 +170,7 @@ async function Product({ params }: { params: PageProps<"/admin/products/[id]">["
                       </Link>
                     </td>
                     <td className="px-4 py-3">{yearRange(revision.yearFrom, revision.yearTo) || "—"}</td>
+                    <td className="px-4 py-3">{revision._count.images}</td>
                     <td className="px-4 py-3">{LIFECYCLE_LABELS[revision.lifecycleStatus]}</td>
                     <td className="px-4 py-3">
                       <PublishStatusBadge status={revision.publishStatus} />

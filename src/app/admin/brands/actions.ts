@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
+import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { BrandSchema, CATALOG_FIELDS } from "@/lib/catalog/validation";
 import type { RecordStatus } from "@/generated/prisma/enums";
@@ -77,7 +78,7 @@ export async function deleteBrand(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const brand = await db.brand.findUnique({
     where: { id },
-    select: { id: true, name: true, slug: true, _count: { select: { categories: true, products: true } } },
+    select: { id: true, name: true, slug: true, logoFileId: true, _count: { select: { categories: true, products: true } } },
   });
   if (!brand) redirect("/admin/brands");
   if (brand._count.products > 0) {
@@ -88,6 +89,7 @@ export async function deleteBrand(id: string): Promise<DeleteState> {
   }
 
   await db.brand.delete({ where: { id } });
+  if (brand.logoFileId) await releaseFile(brand.logoFileId);
   await writeAudit({
     action: "DELETE",
     entityType: "Brand",

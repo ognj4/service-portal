@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { CatalogForm } from "@/components/admin/catalog-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { SingleImageField } from "@/components/admin/single-image-field";
 
 export const metadata: Metadata = { title: "Edit brand · Admin · Service Portal" };
 
@@ -42,6 +43,7 @@ async function EditBrand({ params }: { params: PageProps<"/admin/brands/[id]">["
         <RecordStatusBadge status={brand.status} />
       </div>
       <CatalogForm key={brand.id} action={saveBrand} initial={brand} cancelHref="/admin/brands" slugPrefix="/brands/" />
+      <SingleImageField owner={{ kind: "Brand", id: brand.id }} fileId={brand.logoFileId} title="Logo" />
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">{archived ? "Restore brand" : "Archive brand"}</h2>
         <p className="text-sm text-muted-foreground">

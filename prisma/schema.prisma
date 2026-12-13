@@ -64,6 +64,7 @@ model User {
   sessions     Session[]
   auditLogs    AuditLog[]
 
+  uploadedFiles   StoredFile[]
   productsCreated ProductModel[] @relation("ProductCreatedBy")
   productsUpdated ProductModel[] @relation("ProductUpdatedBy")
 }
@@ -114,7 +115,6 @@ enum RecordStatus {
 }
 
 // Brend je prvi korak pregleda (Brend → Program → Vrsta proizvoda → Modeli).
-// Logo dolazi kasnije u ovoj fazi, kad napravimo čuvanje fajlova (StoredFile).
 model Brand {
   id          String       @id @default(cuid())
   name        String
@@ -124,6 +124,9 @@ model Brand {
   sortOrder   Int          @default(0) // manji broj = prikazuje se ranije
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
+
+  logoFileId String?
+  logo       StoredFile? @relation("BrandLogo", fields: [logoFileId], references: [id])
 
   categories Category[]
   products   ProductModel[]
@@ -150,6 +153,9 @@ model Category {
   parentId String?
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children Category[] @relation("CategoryTree")
+
+  imageFileId String?
+  image       StoredFile? @relation("CategoryImage", fields: [imageFileId], references: [id])
 
   productLinks ProductCategoryLink[]
 
@@ -233,5 +239,49 @@ model ProductRevision {
   productModelId String
   productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
 
+  images ProductImage[]
+
   @@unique([productModelId, label])
+}
+
+// ---------------------------------------------------------------------------
+// Fajlovi
+// ---------------------------------------------------------------------------
+
+// Jedan red za svaki fajl (slika, PDF, SVG). Sam fajl je u object storage-u (Cloudflare R2),
+// a ovde su samo podaci o njemu. Fajl se nikad ne otvara javnim linkom: /api/files/<id>
+// proveri da li je korisnik prijavljen i tek onda ga pusti (src/app/api/files/[id]/route.ts).
+model StoredFile {
+  id           String   @id @default(cuid())
+  storageKey   String   @unique // putanja u bucketu, npr. images/2026/12/<id>.jpg
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  sha256       String // isti sadržaj = isti hash; tako prepoznajemo već ubačen fajl
+  createdAt    DateTime @default(now())
+
+  uploadedById String?
+  uploadedBy   User?   @relation(fields: [uploadedById], references: [id])
+
+  productImages  ProductImage[]
+  brandLogos     Brand[]        @relation("BrandLogo")
+  categoryImages Category[]     @relation("CategoryImage")
+
+  @@index([sha256])
+}
+
+// Slika revizije uređaja. Tačno jedna slika revizije je glavna (isPrimary), ona se prikazuje u listama.
+model ProductImage {
+  id        String   @id @default(cuid())
+  alt       String? // kratak opis slike (za čitače ekrana i kad se slika ne učita)
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  productRevisionId String
+  productRevision   ProductRevision @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+  fileId            String
+  file              StoredFile      @relation(fields: [fileId], references: [id])
+
+  @@index([productRevisionId])
 }

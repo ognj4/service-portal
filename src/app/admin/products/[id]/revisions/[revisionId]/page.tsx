@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { deleteRevision, saveRevision } from "../../../actions";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RevisionForm } from "@/components/admin/revision-form";
+import { RevisionImages } from "@/components/admin/revision-images";
 
 export const metadata: Metadata = { title: "Edit revision · Admin · Service Portal" };
 
@@ -27,7 +28,13 @@ async function EditRevision({ params }: { params: Props["params"] }) {
   const { id, revisionId } = await params;
   const revision = await db.productRevision.findFirst({
     where: { id: revisionId, productModelId: id },
-    include: { productModel: { select: { id: true, name: true } } },
+    include: {
+      productModel: { select: { id: true, name: true } },
+      images: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, fileId: true, alt: true, isPrimary: true },
+      },
+    },
   });
   if (!revision) notFound();
   const product = revision.productModel;
@@ -47,10 +54,11 @@ async function EditRevision({ params }: { params: Props["params"] }) {
         initial={revision}
         cancelHref={`/admin/products/${product.id}`}
       />
+      <RevisionImages productId={product.id} revisionId={revision.id} images={revision.images} />
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">Delete revision</h2>
         <p className="text-sm text-muted-foreground">
-          Deletes this revision permanently. To hide it from users but keep it, set Visibility to Archived.
+          Deletes this revision and its images permanently. To hide it from users but keep it, set Visibility to Archived.
         </p>
         <DeleteButton
           action={deleteRevision.bind(null, product.id, revision.id)}
