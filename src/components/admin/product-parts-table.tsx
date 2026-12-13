@@ -1,0 +1,201 @@
+"use client";
+// Tabela rezervnih delova uređaja u adminu. Svaki red se menja na licu mesta (Save),
+// a na dnu je prazan red za novi deo. Ako šifra još ne postoji, deo se pravi sam.
+import { useActionState } from "react";
+import Link from "next/link";
+import { addProductPart, removeProductPart, updateProductPart } from "@/app/admin/products/part-actions";
+import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "./confirm-button";
+import type { FormState } from "@/lib/auth/validation";
+
+export type PartRow = {
+  id: string;
+  position: string | null;
+  quantity: number;
+  notes: string | null;
+  productRevisionId: string | null;
+  part: {
+    id: string;
+    partNumber: string;
+    name: string;
+    status: string;
+    replacedBy: { id: string; partNumber: string } | null;
+  };
+};
+
+type Revision = { id: string; label: string };
+type State = FormState & { attempt?: number };
+
+const cell = "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
+
+function useRowAction(serverAction: (prev: FormState, formData: FormData) => Promise<FormState>) {
+  return useActionState(
+    async (prev: State, formData: FormData): Promise<State> => ({
+      ...(await serverAction(prev, formData)),
+      attempt: (prev.attempt ?? 0) + 1,
+    }),
+    {},
+  );
+}
+
+function errorText(state: State) {
+  const errors = Object.values(state.errors ?? {}).flat().filter(Boolean);
+  return errors.join(" ") || (!state.success ? state.message : undefined);
+}
+
+function RevisionSelect({ formId, value, revisions }: { formId: string; value: string; revisions: Revision[] }) {
+  return (
+    <select name="revisionId" form={formId} defaultValue={value} aria-label="Revision" className={cell}>
+      <option value="">All revisions</option>
+      {revisions.map((r) => (
+        <option key={r.id} value={r.id}>
+          Only {r.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Row({ row, revisions }: { row: PartRow; revisions: Revision[] }) {
+  const [state, action, pending] = useRowAction(updateProductPart.bind(null, row.id));
+  const formId = `row-${row.id}`;
+  const values = (!state.success && state.values) || {
+    position: row.position ?? "",
+    quantity: String(row.quantity),
+    revisionId: row.productRevisionId ?? "",
+    notes: row.notes ?? "",
+  };
+  const error = errorText(state);
+  const k = state.attempt ?? 0;
+  return (
+    <tr className="align-top">
+      <td className="px-2 py-2">
+        <input key={k} name="position" form={formId} defaultValue={values.position} maxLength={20} aria-label="Position" className={cell} />
+      </td>
+      <td className="px-2 py-2 font-mono text-xs leading-8">
+        <Link href={`/admin/parts/${row.part.id}`} className="hover:underline">
+          {row.part.partNumber}
+        </Link>
+        {row.part.replacedBy && (
+          <div className="leading-4 text-amber-700">
+            → <Link href={`/admin/parts/${row.part.replacedBy.id}`} className="hover:underline">{row.part.replacedBy.partNumber}</Link>
+          </div>
+        )}
+      </td>
+      <td className="px-2 py-2 leading-8">
+        {row.part.name}
+        {row.part.status !== "ACTIVE" && <span className="ml-2 text-xs text-amber-700">{row.part.status.toLowerCase()}</span>}
+      </td>
+      <td className="px-2 py-2">
+        <input key={k} name="quantity" form={formId} type="number" min={1} defaultValue={values.quantity} aria-label="Quantity" className={cell} />
+      </td>
+      <td className="px-2 py-2">
+        <RevisionSelect key={k} formId={formId} value={values.revisionId} revisions={revisions} />
+      </td>
+      <td className="px-2 py-2">
+        <input key={k} name="notes" form={formId} defaultValue={values.notes} maxLength={500} aria-label="Notes" className={cell} />
+      </td>
+      <td className="px-2 py-2">
+        <div className="flex gap-1">
+          <form id={formId} action={action}>
+            <Button type="submit" size="sm" variant="outline" disabled={pending}>
+              Save
+            </Button>
+          </form>
+          <form action={removeProductPart.bind(null, row.id)}>
+            <ConfirmButton variant="ghost" size="sm" confirmText={`Remove ${row.part.partNumber} from this product?`}>
+              Remove
+            </ConfirmButton>
+          </form>
+        </div>
+        {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+        {state.success && state.message && <p role="status" className="mt-1 text-xs text-green-700">{state.message}</p>}
+      </td>
+    </tr>
+  );
+}
+
+function NewRow({ productId, revisions }: { productId: string; revisions: Revision[] }) {
+  const [state, action, pending] = useRowAction(addProductPart.bind(null, productId));
+  const formId = "new-part-row";
+  // Posle uspeha prazan red za sledeći deo; posle greške ono što je admin uneo.
+  const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", notes: "" };
+  const error = errorText(state);
+  const k = state.attempt ?? 0;
+  return (
+    <>
+      <tr className="bg-muted/30 align-top">
+        <td className="px-2 py-2">
+          <input key={k} name="position" form={formId} defaultValue={values.position} maxLength={20} placeholder="Pos." aria-label="New position" className={cell} autoFocus={k > 0} />
+        </td>
+        <td className="px-2 py-2">
+          <input key={k} name="partNumber" form={formId} defaultValue={values.partNumber} required maxLength={50} placeholder="Part number" aria-label="New part number" className={`${cell} font-mono`} />
+        </td>
+        <td className="px-2 py-2">
+          <input key={k} name="name" form={formId} defaultValue={values.name} maxLength={200} placeholder="Name (only for a new part)" aria-label="New part name" className={cell} />
+        </td>
+        <td className="px-2 py-2">
+          <input key={k} name="quantity" form={formId} type="number" min={1} defaultValue={values.quantity} aria-label="New quantity" className={cell} />
+        </td>
+        <td className="px-2 py-2">
+          <RevisionSelect key={k} formId={formId} value={values.revisionId} revisions={revisions} />
+        </td>
+        <td className="px-2 py-2">
+          <input key={k} name="notes" form={formId} defaultValue={values.notes} maxLength={500} placeholder="Notes" aria-label="New notes" className={cell} />
+        </td>
+        <td className="px-2 py-2">
+          <form id={formId} action={action}>
+            <Button type="submit" size="sm" disabled={pending}>
+              {pending ? "Adding…" : "Add"}
+            </Button>
+          </form>
+        </td>
+      </tr>
+      {(error || (state.success && state.message)) && (
+        <tr>
+          <td colSpan={7} className="px-2 pb-2">
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">{error}</p>
+            ) : (
+              <p role="status" className="text-sm text-green-700">{state.message}</p>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+export function ProductPartsTable({
+  productId,
+  rows,
+  revisions,
+}: {
+  productId: string;
+  rows: PartRow[];
+  revisions: Revision[];
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border">
+      <table className="w-full min-w-[56rem] text-sm">
+        <thead className="bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th className="w-20 px-2 py-2 font-medium">Pos.</th>
+            <th className="w-40 px-2 py-2 font-medium">Part number</th>
+            <th className="px-2 py-2 font-medium">Name</th>
+            <th className="w-20 px-2 py-2 font-medium">Qty</th>
+            <th className="w-36 px-2 py-2 font-medium">Revision</th>
+            <th className="px-2 py-2 font-medium">Notes</th>
+            <th className="w-40 px-2 py-2" />
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((row) => (
+            <Row key={row.id} row={row} revisions={revisions} />
+          ))}
+          <NewRow productId={productId} revisions={revisions} />
+        </tbody>
+      </table>
+    </div>
+  );
+}

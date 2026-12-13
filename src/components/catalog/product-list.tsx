@@ -10,7 +10,7 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
       {products.map((product) => {
         const image = product.coverFileId
           ? { fileId: product.coverFileId, alt: null }
-          : product.revisions[0]?.images[0];
+          : product.images[0];
         return (
           <li key={product.id}>
             <Link

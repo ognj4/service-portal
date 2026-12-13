@@ -4,8 +4,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { applicableDefinitions } from "@/lib/catalog/attributes";
 
-/** Polja koja važe za reviziju (po kategorijama njenog uređaja), sa trenutnim vrednostima. */
-export async function revisionSpecContext(productId: string) {
+/** Polja specifikacije koja važe za uređaj (po njegovim kategorijama). */
+export async function productSpecContext(productId: string) {
   const [product, categories] = await Promise.all([
     db.productModel.findUnique({
       where: { id: productId },

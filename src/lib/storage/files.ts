@@ -53,7 +53,7 @@ export async function storeDocument(file: File, uploadedById: string) {
 }
 
 /**
- * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja ni verzija dokumenta).
+ * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela ni verzija dokumenta).
  * Zovi posle uklanjanja veze. Isti fajl može biti korišćen na više mesta (vidi storeImage).
  */
 export async function releaseFile(fileId: string): Promise<void> {
@@ -61,12 +61,12 @@ export async function releaseFile(fileId: string): Promise<void> {
     where: { id: fileId },
     select: {
       storageKey: true,
-      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true } },
+      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true } },
     },
   });
   if (!file) return;
-  const { productImages, brandLogos, categoryImages, documentVersions, productCovers } = file._count;
-  if (productImages + brandLogos + categoryImages + documentVersions + productCovers > 0) return;
+  const counts = Object.values(file._count);
+  if (counts.some((count) => count > 0)) return;
   await db.storedFile.delete({ where: { id: fileId } });
   await deleteObject(file.storageKey);
 }

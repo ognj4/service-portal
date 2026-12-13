@@ -3,7 +3,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { searchRank, visibleCategoryIds } from "./browse";
+import { codeSearchRank, searchRank, visibleCategoryIds } from "./browse";
 
 /** Uslov "uređaj se vidi korisniku". */
 export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
@@ -11,7 +11,7 @@ export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
   brand: { status: "ACTIVE" },
 };
 
-/** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika prve objavljene revizije. */
+/** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
 const PRODUCT_CARD = {
   id: true,
   name: true,
@@ -21,14 +21,7 @@ const PRODUCT_CARD = {
   lifecycleStatus: true,
   coverFileId: true,
   brand: { select: { name: true } },
-  revisions: {
-    where: { publishStatus: "PUBLISHED" },
-    orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
-    take: 1,
-    select: {
-      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { fileId: true, alt: true } },
-    },
-  },
+  images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { fileId: true, alt: true } },
 } satisfies Prisma.ProductModelSelect;
 
 export type ProductCardData = Prisma.ProductModelGetPayload<{ select: typeof PRODUCT_CARD }>;
@@ -102,4 +95,32 @@ export async function searchProducts(query: string, limit = 50) {
     .sort((a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name))
     .slice(0, limit)
     .map((r) => r.product);
+}
+
+/** Pretraga rezervnih delova po šifri, OEM šifri i nazivu (bez arhiviranih). Tačna šifra prva. */
+export async function searchParts(query: string, limit = 50) {
+  const q = query.trim();
+  if (!q) return [];
+  const contains = { contains: q, mode: "insensitive" } as const;
+  const parts = await db.sparePart.findMany({
+    where: {
+      status: { not: "ARCHIVED" },
+      OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }],
+    },
+    select: {
+      id: true,
+      partNumber: true,
+      name: true,
+      oemPartNumber: true,
+      status: true,
+      imageFileId: true,
+      replacedBy: { select: { id: true, partNumber: true, status: true } },
+    },
+    take: 200,
+  });
+  return parts
+    .map((part) => ({ part, rank: codeSearchRank([part.partNumber, part.oemPartNumber], part.name, q) }))
+    .sort((a, b) => a.rank - b.rank || a.part.partNumber.localeCompare(b.part.partNumber))
+    .slice(0, limit)
+    .map((r) => r.part);
 }

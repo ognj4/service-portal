@@ -1,6 +1,5 @@
 "use server";
-// Server Actions za specifikacije: polja po kategoriji, vrednosti na reviziji
-// i kopiranje revizije u novu (sa specifikacijama i slikama).
+// Server Actions za specifikacije: polja po kategoriji i vrednosti na uređaju.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -9,7 +8,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { ATTRIBUTE_FIELDS, AttributeDefinitionSchema, parseAttributeInput } from "@/lib/catalog/attributes";
-import { revisionSpecContext } from "./context";
+import { productSpecContext } from "./context";
 
 export type DeleteState = { error?: string };
 
@@ -51,7 +50,7 @@ export async function saveAttributeDefinition(
   if (before && before._count.values > 0) {
     if (before.dataType !== data.dataType) {
       return {
-        errors: { dataType: [`${before._count.values} revisions already have a value for this field. The type cannot change.`] },
+        errors: { dataType: [`${before._count.values} products already have a value for this field. The type cannot change.`] },
         values,
       };
     }
@@ -63,7 +62,7 @@ export async function saveAttributeDefinition(
         });
         if (used > 0) {
           return {
-            errors: { options: [`"${removed.join('", "')}" is used by ${used} revisions and cannot be removed.`] },
+            errors: { options: [`"${removed.join('", "')}" is used by ${used} products and cannot be removed.`] },
             values,
           };
         }
@@ -98,7 +97,7 @@ export async function saveAttributeDefinition(
   redirect(`/admin/categories/${categoryId}`);
 }
 
-/** Brisanje polja, samo dok nijedna revizija nema vrednost za njega. */
+/** Brisanje polja, samo dok nijedan uređaj nema vrednost za njega. */
 export async function deleteAttributeDefinition(categoryId: string, id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const definition = await db.attributeDefinition.findFirst({
@@ -107,7 +106,7 @@ export async function deleteAttributeDefinition(categoryId: string, id: string):
   });
   if (!definition) redirect(`/admin/categories/${categoryId}`);
   if (definition._count.values > 0) {
-    return { error: `${definition._count.values} revisions have a value for ${definition.label}. Clear those values first.` };
+    return { error: `${definition._count.values} products have a value for ${definition.label}. Clear those values first.` };
   }
 
   await db.attributeDefinition.delete({ where: { id } });
@@ -124,24 +123,19 @@ export async function deleteAttributeDefinition(categoryId: string, id: string):
 }
 
 // ---------------------------------------------------------------------------
-// Vrednosti na reviziji
+// Vrednosti na uređaju
 // ---------------------------------------------------------------------------
 
 export type SpecState = FormState;
 
-export async function saveRevisionSpecs(
-  productId: string,
-  revisionId: string,
-  _prev: SpecState,
-  formData: FormData,
-): Promise<SpecState> {
+export async function saveProductSpecs(productId: string, _prev: SpecState, formData: FormData): Promise<SpecState> {
   const actor = await requireAdmin();
-  const revision = await db.productRevision.findFirst({
-    where: { id: revisionId, productModelId: productId },
+  const product = await db.productModel.findUnique({
+    where: { id: productId },
     select: { id: true, attributeValues: true },
   });
-  const definitions = await revisionSpecContext(productId);
-  if (!revision || !definitions) return { message: "This revision no longer exists." };
+  const definitions = await productSpecContext(productId);
+  if (!product || !definitions) return { message: "This product no longer exists." };
 
   const values: Record<string, string> = {};
   const errors: Record<string, string[]> = {};
@@ -161,27 +155,27 @@ export async function saveRevisionSpecs(
     definitions.map((definition) => {
       const value = parsed.get(definition.id);
       const where = {
-        productRevisionId_attributeDefinitionId: { productRevisionId: revisionId, attributeDefinitionId: definition.id },
+        productModelId_attributeDefinitionId: { productModelId: productId, attributeDefinitionId: definition.id },
       };
       return value && !("error" in value)
         ? db.attributeValue.upsert({
             where,
-            create: { ...value, productRevisionId: revisionId, attributeDefinitionId: definition.id },
+            create: { ...value, productModelId: productId, attributeDefinitionId: definition.id },
             update: value,
           })
-        : db.attributeValue.deleteMany({ where: where.productRevisionId_attributeDefinitionId });
+        : db.attributeValue.deleteMany({ where: where.productModelId_attributeDefinitionId });
     }),
   );
   await db.productModel.update({ where: { id: productId }, data: { updatedById: actor.id } });
 
   await writeAudit({
     action: "UPDATE",
-    entityType: "ProductRevision",
-    entityId: revisionId,
+    entityType: "ProductModel",
+    entityId: productId,
     actorId: actor.id,
     before: {
       specifications: Object.fromEntries(
-        revision.attributeValues.map((v) => [v.attributeDefinitionId, v.valueText ?? v.valueNumber ?? v.valueBoolean]),
+        product.attributeValues.map((v) => [v.attributeDefinitionId, v.valueText ?? v.valueNumber ?? v.valueBoolean]),
       ),
     },
     after: {
@@ -192,81 +186,6 @@ export async function saveRevisionSpecs(
     ipAddress: await clientIp(),
   });
 
-  revalidatePath(`/admin/products/${productId}/revisions/${revisionId}`);
-  return { success: true, message: "Specifications saved.", values };
-}
-
-// ---------------------------------------------------------------------------
-// Kopiranje revizije
-// ---------------------------------------------------------------------------
-
-/**
- * Nova revizija kao kopija postojeće: godine, napomene, specifikacije i slike.
- * Nova je uvek nacrt (Draft). Slike dele iste fajlove, pa se ništa ne šalje ponovo.
- */
-export async function copyRevision(
-  productId: string,
-  revisionId: string,
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const actor = await requireAdmin();
-  const label = String(formData.get("label") ?? "").trim();
-  const values = { label };
-  if (!label) return { errors: { label: ["Enter a label for the new revision."] }, values };
-  if (label.length > 50) return { errors: { label: ["Label is too long."] }, values };
-
-  const source = await db.productRevision.findFirst({
-    where: { id: revisionId, productModelId: productId },
-    include: { attributeValues: true, images: true },
-  });
-  if (!source) return { message: "This revision no longer exists.", values };
-  const taken = await db.productRevision.findFirst({ where: { productModelId: productId, label }, select: { id: true } });
-  if (taken) return { errors: { label: ["This product already has a revision with this label."] }, values };
-
-  const maxOrder = await db.productRevision.aggregate({ where: { productModelId: productId }, _max: { sortOrder: true } });
-  const copy = await db.$transaction(async (tx) => {
-    const created = await tx.productRevision.create({
-      data: {
-        productModelId: productId,
-        label,
-        yearFrom: source.yearFrom,
-        yearTo: source.yearTo,
-        notes: source.notes,
-        lifecycleStatus: source.lifecycleStatus,
-        publishStatus: "DRAFT",
-        sortOrder: (maxOrder._max.sortOrder ?? 0) + 1,
-      },
-    });
-    await tx.attributeValue.createMany({
-      data: source.attributeValues.map((v) => ({
-        productRevisionId: created.id,
-        attributeDefinitionId: v.attributeDefinitionId,
-        valueText: v.valueText,
-        valueNumber: v.valueNumber,
-        valueBoolean: v.valueBoolean,
-      })),
-    });
-    await tx.productImage.createMany({
-      data: source.images.map((i) => ({
-        productRevisionId: created.id,
-        fileId: i.fileId,
-        alt: i.alt,
-        sortOrder: i.sortOrder,
-        isPrimary: i.isPrimary,
-      })),
-    });
-    return created;
-  });
-
-  await writeAudit({
-    action: "CREATE",
-    entityType: "ProductRevision",
-    entityId: copy.id,
-    actorId: actor.id,
-    after: { productModelId: productId, label, copiedFrom: source.label },
-    ipAddress: await clientIp(),
-  });
   revalidatePath(`/admin/products/${productId}`);
-  redirect(`/admin/products/${productId}/revisions/${copy.id}`);
+  return { success: true, message: "Specifications saved.", values };
 }

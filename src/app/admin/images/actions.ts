@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za slike: slike revizije uređaja, logo brenda i slika kategorije.
+// Server Actions za slike: slike uređaja, cover, logo brenda, slika kategorije i slika dela.
 // Fajl se proverava po sadržaju (checkImage), čuva u R2 (storeImage), a briše se tek kad
 // ga više ništa ne koristi (releaseFile).
 import { revalidatePath } from "next/cache";
@@ -30,35 +30,30 @@ async function readImages(formData: FormData, field: string): Promise<File[] | {
 }
 
 // ---------------------------------------------------------------------------
-// Slike revizije uređaja
+// Slike uređaja
 // ---------------------------------------------------------------------------
 
-function revisionPath(productId: string, revisionId: string) {
-  return `/admin/products/${productId}/revisions/${revisionId}`;
+function productPath(productId: string) {
+  return `/admin/products/${productId}`;
 }
 
-export async function uploadRevisionImages(
-  productId: string,
-  revisionId: string,
-  _prev: UploadState,
-  formData: FormData,
-): Promise<UploadState> {
+export async function uploadProductImages(productId: string, _prev: UploadState, formData: FormData): Promise<UploadState> {
   const actor = await requireAdmin();
-  const revision = await db.productRevision.findFirst({
-    where: { id: revisionId, productModelId: productId },
+  const product = await db.productModel.findUnique({
+    where: { id: productId },
     select: { id: true, images: { select: { sortOrder: true, isPrimary: true } } },
   });
-  if (!revision) return { error: "This revision no longer exists." };
+  if (!product) return { error: "This product no longer exists." };
 
   const files = await readImages(formData, "images");
   if ("error" in files) return files;
 
-  let sortOrder = Math.max(-1, ...revision.images.map((i) => i.sortOrder)) + 1;
-  let hasPrimary = revision.images.some((i) => i.isPrimary);
+  let sortOrder = Math.max(-1, ...product.images.map((i) => i.sortOrder)) + 1;
+  let hasPrimary = product.images.some((i) => i.isPrimary);
   for (const file of files) {
     const stored = await storeImage(file, actor.id);
     const image = await db.productImage.create({
-      data: { productRevisionId: revisionId, fileId: stored.id, sortOrder: sortOrder++, isPrimary: !hasPrimary },
+      data: { productModelId: productId, fileId: stored.id, sortOrder: sortOrder++, isPrimary: !hasPrimary },
     });
     hasPrimary = true;
     await writeAudit({
@@ -66,37 +61,30 @@ export async function uploadRevisionImages(
       entityType: "ProductImage",
       entityId: image.id,
       actorId: actor.id,
-      after: { productRevisionId: revisionId, fileId: stored.id, name: stored.originalName },
+      after: { productModelId: productId, fileId: stored.id, name: stored.originalName },
       ipAddress: await clientIp(),
     });
   }
 
-  revalidatePath(revisionPath(productId, revisionId));
+  revalidatePath(productPath(productId));
   return { success: files.length === 1 ? "Image uploaded." : `${files.length} images uploaded.` };
-}
-
-async function loadImage(imageId: string) {
-  return db.productImage.findUnique({
-    where: { id: imageId },
-    include: { productRevision: { select: { id: true, productModelId: true } } },
-  });
 }
 
 /** Glavna slika, pomeranje levo/desno. */
 export async function arrangeImage(imageId: string, change: "primary" | "earlier" | "later"): Promise<void> {
   const actor = await requireAdmin();
-  const image = await loadImage(imageId);
+  const image = await db.productImage.findUnique({ where: { id: imageId } });
   if (!image) return;
-  const revisionId = image.productRevisionId;
+  const productId = image.productModelId;
 
   if (change === "primary") {
     await db.$transaction([
-      db.productImage.updateMany({ where: { productRevisionId: revisionId }, data: { isPrimary: false } }),
+      db.productImage.updateMany({ where: { productModelId: productId }, data: { isPrimary: false } }),
       db.productImage.update({ where: { id: imageId }, data: { isPrimary: true } }),
     ]);
   } else {
     const images = await db.productImage.findMany({
-      where: { productRevisionId: revisionId },
+      where: { productModelId: productId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: { id: true },
     });
@@ -117,12 +105,12 @@ export async function arrangeImage(imageId: string, change: "primary" | "earlier
     after: { change },
     ipAddress: await clientIp(),
   });
-  revalidatePath(revisionPath(image.productRevision.productModelId, revisionId));
+  revalidatePath(productPath(productId));
 }
 
 export async function setImageAlt(imageId: string, formData: FormData): Promise<void> {
   const actor = await requireAdmin();
-  const image = await loadImage(imageId);
+  const image = await db.productImage.findUnique({ where: { id: imageId } });
   if (!image) return;
   const alt = String(formData.get("alt") ?? "").trim().slice(0, 200) || null;
   await db.productImage.update({ where: { id: imageId }, data: { alt } });
@@ -135,19 +123,19 @@ export async function setImageAlt(imageId: string, formData: FormData): Promise<
     after: { alt },
     ipAddress: await clientIp(),
   });
-  revalidatePath(revisionPath(image.productRevision.productModelId, image.productRevisionId));
+  revalidatePath(productPath(image.productModelId));
 }
 
 export async function deleteImage(imageId: string): Promise<void> {
   const actor = await requireAdmin();
-  const image = await loadImage(imageId);
+  const image = await db.productImage.findUnique({ where: { id: imageId } });
   if (!image) return;
 
   await db.productImage.delete({ where: { id: imageId } });
   if (image.isPrimary) {
     // Glavna slika je obrisana: glavna postaje prva sledeća.
     const next = await db.productImage.findFirst({
-      where: { productRevisionId: image.productRevisionId },
+      where: { productModelId: image.productModelId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
     if (next) await db.productImage.update({ where: { id: next.id }, data: { isPrimary: true } });
@@ -158,17 +146,17 @@ export async function deleteImage(imageId: string): Promise<void> {
     entityType: "ProductImage",
     entityId: imageId,
     actorId: actor.id,
-    before: { productRevisionId: image.productRevisionId, fileId: image.fileId },
+    before: { productModelId: image.productModelId, fileId: image.fileId },
     ipAddress: await clientIp(),
   });
-  revalidatePath(revisionPath(image.productRevision.productModelId, image.productRevisionId));
+  revalidatePath(productPath(image.productModelId));
 }
 
 // ---------------------------------------------------------------------------
-// Logo brenda, slika kategorije i cover uređaja (po jedna slika)
+// Logo brenda, slika kategorije, cover uređaja i slika dela (po jedna slika)
 // ---------------------------------------------------------------------------
 
-type Owner = { kind: "Brand" | "Category" | "ProductModel"; id: string };
+type Owner = { kind: "Brand" | "Category" | "ProductModel" | "SparePart"; id: string };
 
 async function currentFileId(owner: Owner): Promise<string | null | undefined> {
   switch (owner.kind) {
@@ -179,6 +167,8 @@ async function currentFileId(owner: Owner): Promise<string | null | undefined> {
     case "ProductModel":
       return (await db.productModel.findUnique({ where: { id: owner.id }, select: { coverFileId: true } }))
         ?.coverFileId;
+    case "SparePart":
+      return (await db.sparePart.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
   }
 }
 
@@ -193,15 +183,20 @@ async function setOwnerFile(owner: Owner, fileId: string | null) {
     case "ProductModel":
       await db.productModel.update({ where: { id: owner.id }, data: { coverFileId: fileId } });
       break;
+    case "SparePart":
+      await db.sparePart.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
+      break;
   }
 }
 
-const ownerPath = (owner: Owner) =>
-  owner.kind === "Brand"
-    ? `/admin/brands/${owner.id}`
-    : owner.kind === "Category"
-      ? `/admin/categories/${owner.id}`
-      : `/admin/products/${owner.id}`;
+const OWNER_PATHS: Record<Owner["kind"], string> = {
+  Brand: "/admin/brands",
+  Category: "/admin/categories",
+  ProductModel: "/admin/products",
+  SparePart: "/admin/parts",
+};
+
+const ownerPath = (owner: Owner) => `${OWNER_PATHS[owner.kind]}/${owner.id}`;
 
 export async function uploadSingleImage(owner: Owner, _prev: UploadState, formData: FormData): Promise<UploadState> {
   const actor = await requireAdmin();

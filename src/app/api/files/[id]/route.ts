@@ -19,15 +19,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       originalName: true,
       mimeType: true,
       // Za obične korisnike: da li se fajl koristi negde gde je objavljen.
-      productImages: {
-        where: {
-          productRevision: { publishStatus: "PUBLISHED", productModel: { publishStatus: "PUBLISHED" } },
-        },
-        select: { id: true },
-        take: 1,
-      },
+      productImages: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       brandLogos: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       productCovers: { where: { publishStatus: "PUBLISHED" }, select: { id: true }, take: 1 },
+      partImages: { where: { status: { not: "ARCHIVED" } }, select: { id: true }, take: 1 },
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       documentVersions: {
         where: { document: { publishStatus: "PUBLISHED" } },
@@ -40,8 +35,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
   const visible =
     file &&
     (canAccessAdmin(user.role) ||
-      file.productImages.length + file.brandLogos.length + file.categoryImages.length + file.productCovers.length >
-        0 ||
+      [file.productImages, file.brandLogos, file.categoryImages, file.productCovers, file.partImages].some(
+        (uses) => uses.length > 0,
+      ) ||
       file.documentVersions.length > 0);
   if (!file || !visible) return new Response("Not found", { status: 404 });
 

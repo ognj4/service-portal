@@ -14,7 +14,7 @@ export function SearchForm({ defaultValue, autoFocus }: { defaultValue?: string;
         type="search"
         defaultValue={defaultValue}
         autoFocus={autoFocus}
-        placeholder="Device name, model or article number"
+        placeholder="Device name, model, article or part number"
         maxLength={100}
         className="h-10"
       />

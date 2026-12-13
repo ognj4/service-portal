@@ -94,11 +94,14 @@ export type SearchCandidate = {
  * pa oni koji počinju upitom, pa ostali. Velika i mala slova se ne razlikuju.
  */
 export function searchRank(candidate: SearchCandidate, query: string): number {
+  return codeSearchRank([candidate.articleNumber, candidate.modelDesignation, candidate.ean], candidate.name, query);
+}
+
+/** Isto pravilo za bilo šta što ima šifre i naziv (npr. rezervni deo: šifra i OEM šifra). */
+export function codeSearchRank(codeValues: (string | null)[], nameValue: string, query: string): number {
   const q = query.trim().toLowerCase();
-  const codes = [candidate.articleNumber, candidate.modelDesignation, candidate.ean ?? ""].map((v) =>
-    v.toLowerCase(),
-  );
-  const name = candidate.name.toLowerCase();
+  const codes = codeValues.map((v) => (v ?? "").toLowerCase()).filter(Boolean);
+  const name = nameValue.toLowerCase();
   if (codes.includes(q)) return 0;
   if (name === q) return 1;
   if (codes.some((c) => c.startsWith(q))) return 2;

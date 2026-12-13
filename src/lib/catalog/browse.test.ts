@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categorySlugPath,
+  codeSearchRank,
   resolveCategoryPath,
   searchRank,
   visibleCategoryIds,
@@ -84,5 +85,12 @@ describe("searchRank", () => {
     expect(searchRank(product, "0591")).toBe(2);
     expect(searchRank(product, "cult")).toBe(3);
     expect(searchRank(product, "100")).toBe(4);
+  });
+});
+
+describe("codeSearchRank", () => {
+  it("ranks spare parts by part number and OEM number", () => {
+    expect(codeSearchRank(["5101-0012", "OEM-77"], "Spark plug", "oem-77")).toBe(0);
+    expect(codeSearchRank(["5101-0012", null], "Spark plug", "spark")).toBe(3);
   });
 });

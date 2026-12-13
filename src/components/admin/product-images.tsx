@@ -1,28 +1,20 @@
-// Slike jedne revizije: mreža sličica sa dugmićima i forma za nove slike.
+// Slike uređaja: mreža sličica sa dugmićima i forma za nove slike.
 import { FramedImage } from "@/components/framed-image";
-import { arrangeImage, deleteImage, setImageAlt, uploadRevisionImages } from "@/app/admin/images/actions";
+import { arrangeImage, deleteImage, setImageAlt, uploadProductImages } from "@/app/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "./confirm-button";
 import { ImageUpload } from "./image-upload";
 
-type RevisionImage = { id: string; fileId: string; alt: string | null; isPrimary: boolean };
+type ProductImage = { id: string; fileId: string; alt: string | null; isPrimary: boolean };
 
-export function RevisionImages({
-  productId,
-  revisionId,
-  images,
-}: {
-  productId: string;
-  revisionId: string;
-  images: RevisionImage[];
-}) {
+export function ProductImages({ productId, images }: { productId: string; images: ProductImage[] }) {
   return (
-    <section className="grid gap-4 border-t pt-6">
+    <section className="grid gap-4">
       <div>
         <h2 className="text-lg font-semibold">Images</h2>
         <p className="text-sm text-muted-foreground">
-          The main image is shown in lists and opens the product page. Use the arrows to change the order.
+          Gallery on the product page. The main image is used in lists when there is no cover image. Use the arrows to change the order.
         </p>
       </div>
       {images.length === 0 ? (
@@ -95,7 +87,7 @@ export function RevisionImages({
         </ul>
       )}
       <ImageUpload
-        action={uploadRevisionImages.bind(null, productId, revisionId)}
+        action={uploadProductImages.bind(null, productId)}
         multiple
         label="Add images"
       />

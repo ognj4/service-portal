@@ -1,5 +1,5 @@
 "use client";
-// Unos specifikacija za jednu reviziju. Polja zavise od kategorija uređaja.
+// Unos specifikacija uređaja. Polja zavise od kategorija uređaja.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ export type SpecField = {
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
 
-export function RevisionSpecsForm({
+export function ProductSpecsForm({
   action: serverAction,
   fields,
 }: {

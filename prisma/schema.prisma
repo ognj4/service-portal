@@ -70,6 +70,8 @@ model User {
   documentsCreated Document[]        @relation("DocumentCreatedBy")
   documentsUpdated Document[]        @relation("DocumentUpdatedBy")
   documentVersions DocumentVersion[]
+  partsCreated     SparePart[]       @relation("SparePartCreatedBy")
+  partsUpdated     SparePart[]       @relation("SparePartUpdatedBy")
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -209,9 +211,12 @@ model ProductModel {
   updatedById String?
   updatedBy   User?   @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
 
-  categoryLinks ProductCategoryLink[]
-  revisions     ProductRevision[]
-  documentLinks DocumentLink[]
+  categoryLinks   ProductCategoryLink[]
+  revisions       ProductRevision[]
+  documentLinks   DocumentLink[]
+  images          ProductImage[]
+  attributeValues AttributeValue[]
+  parts           ProductPart[]
 
   @@index([brandId])
 }
@@ -231,9 +236,9 @@ model ProductCategoryLink {
   @@index([categoryId])
 }
 
-// Revizija uređaja: tehnička verzija, npr. "A", "2022+" ili "do 2022".
-// Svaka revizija kasnije ima svoje slike, specifikacije, dokumente i delove,
-// pa izmena nove revizije ne menja staru.
+// Revizija uređaja: oznaka tehničke verzije, npr. "A", "2022+" ili "do 2022".
+// Slike, specifikacije, delovi i dokumenti su na uređaju; deo ili dokument može da se
+// označi da važi samo za jednu reviziju.
 model ProductRevision {
   id              String          @id @default(cuid())
   label           String
@@ -249,9 +254,8 @@ model ProductRevision {
   productModelId String
   productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
 
-  images          ProductImage[]
-  attributeValues AttributeValue[]
-  documentLinks   DocumentLink[]
+  documentLinks DocumentLink[]
+  productParts  ProductPart[]
 
   @@unique([productModelId, label])
 }
@@ -280,11 +284,12 @@ model StoredFile {
   categoryImages   Category[]        @relation("CategoryImage")
   documentVersions DocumentVersion[]
   productCovers    ProductModel[]    @relation("ProductCover")
+  partImages       SparePart[]       @relation("SparePartImage")
 
   @@index([sha256])
 }
 
-// Slika revizije uređaja. Tačno jedna slika revizije je glavna (isPrimary), ona se prikazuje u listama.
+// Slika uređaja. Tačno jedna slika je glavna (isPrimary); u listama se prikazuje ako uređaj nema cover.
 model ProductImage {
   id        String   @id @default(cuid())
   alt       String? // kratak opis slike (za čitače ekrana i kad se slika ne učita)
@@ -292,12 +297,12 @@ model ProductImage {
   isPrimary Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  productRevisionId String
-  productRevision   ProductRevision @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
-  fileId            String
-  file              StoredFile      @relation(fields: [fileId], references: [id])
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+  fileId         String
+  file           StoredFile   @relation(fields: [fileId], references: [id])
 
-  @@index([productRevisionId])
+  @@index([productModelId])
 }
 
 // ---------------------------------------------------------------------------
@@ -333,7 +338,7 @@ model AttributeDefinition {
   @@unique([categoryId, key])
 }
 
-// Vrednost jednog polja za jednu reviziju. Popunjena je tačno jedna od tri kolone,
+// Vrednost jednog polja za jedan uređaj. Popunjena je tačno jedna od tri kolone,
 // zavisno od tipa polja; brojevi se čuvaju kao brojevi da bi kasnije moglo filtriranje.
 model AttributeValue {
   id           String   @id @default(cuid())
@@ -342,12 +347,12 @@ model AttributeValue {
   valueBoolean Boolean? // BOOLEAN
   updatedAt    DateTime @updatedAt
 
-  productRevisionId     String
-  productRevision       ProductRevision     @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+  productModelId        String
+  productModel          ProductModel        @relation(fields: [productModelId], references: [id], onDelete: Cascade)
   attributeDefinitionId String
   attributeDefinition   AttributeDefinition @relation(fields: [attributeDefinitionId], references: [id])
 
-  @@unique([productRevisionId, attributeDefinitionId])
+  @@unique([productModelId, attributeDefinitionId])
   @@index([attributeDefinitionId])
 }
 
@@ -425,4 +430,69 @@ model DocumentLink {
 
   @@unique([documentId, productModelId, productRevisionId])
   @@index([productModelId])
+}
+
+// ---------------------------------------------------------------------------
+// Rezervni delovi
+// ---------------------------------------------------------------------------
+
+enum PartStatus {
+  ACTIVE
+  DISCONTINUED // više se ne proizvodi; obično ima zamenski deo
+  ARCHIVED // sakriven od korisnika
+}
+
+// Rezervni deo. Jedan zapis za deo, bez obzira u koliko uređaja se koristi:
+// uređaji ga koriste preko pozicija u sklopovima (AssemblyPosition).
+model SparePart {
+  id            String     @id @default(cuid())
+  partNumber    String     @unique // šifra dela
+  name          String
+  description   String?
+  oemPartNumber String? // fabrička šifra proizvođača
+  status        PartStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  imageFileId String?
+  imageFile   StoredFile? @relation("SparePartImage", fields: [imageFileId], references: [id])
+
+  // Zamenski deo: stari deo pokazuje na novi. Pozicije u sklopovima i dalje pokazuju na stari deo
+  // (istorija ostaje), a korisnik vidi oznaku "zamenjen sa".
+  replacedById     String?
+  replacedBy       SparePart?  @relation("PartSupersession", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces         SparePart[] @relation("PartSupersession")
+  supersessionNote String?
+
+  createdById String?
+  createdBy   User?   @relation("SparePartCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("SparePartUpdatedBy", fields: [updatedById], references: [id])
+
+  productParts ProductPart[]
+
+  @@index([name])
+  @@index([oemPartNumber])
+}
+
+// Deo u listi rezervnih delova uređaja (red tabele): pozicija sa crteža, deo i količina.
+// Bez revizije: važi za sve revizije. Sa revizijom: samo za tu reviziju.
+// Broj pozicije se može ponavljati, zato je jedinstveni ključ id, a ne pozicija.
+model ProductPart {
+  id        String   @id @default(cuid())
+  position  String? // broj sa crteža, npr. "12" ili "12a"
+  quantity  Int      @default(1)
+  notes     String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  productModelId    String
+  productModel      ProductModel     @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+  partId            String
+  part              SparePart        @relation(fields: [partId], references: [id])
+  productRevisionId String?
+  productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+
+  @@index([productModelId])
+  @@index([partId])
 }

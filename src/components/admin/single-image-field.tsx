@@ -1,4 +1,4 @@
-// Jedna slika (logo brenda, slika kategorije ili cover uređaja): pregled, slanje nove i uklanjanje.
+// Jedna slika (logo brenda, slika kategorije, cover uređaja ili slika dela): pregled, slanje nove i uklanjanje.
 import { FramedImage } from "@/components/framed-image";
 import { removeSingleImage, uploadSingleImage } from "@/app/admin/images/actions";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ export function SingleImageField({
   description,
   ratio = "tile",
 }: {
-  owner: { kind: "Brand" | "Category" | "ProductModel"; id: string };
+  owner: { kind: "Brand" | "Category" | "ProductModel" | "SparePart"; id: string };
   fileId: string | null;
   title: string;
   description?: string;

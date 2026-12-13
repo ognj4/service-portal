@@ -102,15 +102,15 @@ export function currentVersion<V extends { createdAt: Date }>(versions: V[]): V 
 
 /**
  * Dokumenti koji važe za izabranu reviziju: oni vezani za ceo uređaj (bez revizije)
- * i oni vezani baš za tu reviziju. Svaki dokument samo jednom.
+ * i oni vezani baš za tu reviziju. Bez izabrane revizije: svi. Svaki dokument samo jednom.
  */
 export function linksForRevision<L extends { documentId: string; productRevisionId: string | null }>(
   links: L[],
-  revisionId: string | undefined,
+  revisionId: string | null | undefined,
 ): L[] {
   const seen = new Set<string>();
   return links.filter((link) => {
-    const applies = link.productRevisionId === null || link.productRevisionId === revisionId;
+    const applies = !revisionId || link.productRevisionId === null || link.productRevisionId === revisionId;
     if (!applies || seen.has(link.documentId)) return false;
     seen.add(link.documentId);
     return true;

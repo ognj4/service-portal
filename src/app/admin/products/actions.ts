@@ -139,11 +139,8 @@ export async function deleteProduct(id: string): Promise<DeleteState> {
   if (!product) redirect("/admin/products");
   const { coverFileId, ...before } = product;
 
-  // Slike se brišu zajedno sa revizijama; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
-  const images = await db.productImage.findMany({
-    where: { productRevision: { productModelId: id } },
-    select: { fileId: true },
-  });
+  // Slike se brišu zajedno sa uređajem; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
+  const images = await db.productImage.findMany({ where: { productModelId: id }, select: { fileId: true } });
   await db.productModel.delete({ where: { id } });
   for (const image of images) await releaseFile(image.fileId);
   if (coverFileId) await releaseFile(coverFileId);
@@ -213,13 +210,10 @@ export async function saveRevision(
   });
 
   revalidatePath(`/admin/products/${productId}`);
-  redirect(`/admin/products/${productId}`);
+  redirect(`/admin/products/${productId}?tab=revisions`);
 }
 
-/**
- * Brisanje revizije. Kad revizije dobiju slike, specifikacije i dokumente,
- * brisanje će biti dozvoljeno samo za praznu reviziju (inače arhiviranje).
- */
+/** Brisanje revizije, zajedno sa redovima delova i vezama dokumenata koji važe samo za nju. */
 export async function deleteRevision(productId: string, revisionId: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const revision = await db.productRevision.findFirst({
@@ -228,9 +222,7 @@ export async function deleteRevision(productId: string, revisionId: string): Pro
   });
   if (!revision) redirect(`/admin/products/${productId}`);
 
-  const images = await db.productImage.findMany({ where: { productRevisionId: revisionId }, select: { fileId: true } });
   await db.productRevision.delete({ where: { id: revisionId } });
-  for (const image of images) await releaseFile(image.fileId);
   await writeAudit({
     action: "DELETE",
     entityType: "ProductRevision",
@@ -240,5 +232,5 @@ export async function deleteRevision(productId: string, revisionId: string): Pro
     ipAddress: await clientIp(),
   });
   revalidatePath(`/admin/products/${productId}`);
-  redirect(`/admin/products/${productId}`);
+  redirect(`/admin/products/${productId}?tab=revisions`);
 }

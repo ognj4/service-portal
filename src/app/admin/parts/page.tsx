@@ -1,0 +1,172 @@
+// Lista rezervnih delova: filter po statusu, pretraga po šifri, nazivu i OEM šifri.
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth/dal";
+import { cn } from "@/lib/utils";
+import { PART_STATUS_LABELS } from "@/lib/parts/parts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PartStatusBadge } from "@/components/admin/part-status-badge";
+import { PartStatus } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+
+export const metadata: Metadata = { title: "Parts · Admin · Service Portal" };
+
+const PAGE_SIZE = 50;
+
+export default function PartsPage(props: PageProps<"/admin/parts">) {
+  return (
+    <div className="grid gap-6">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Spare parts</h1>
+        <Button asChild>
+          <Link href="/admin/parts/new">New part</Link>
+        </Button>
+      </div>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <PartList searchParams={props.searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+
+async function PartList({ searchParams }: { searchParams: PageProps<"/admin/parts">["searchParams"] }) {
+  await requireAdmin();
+  const params = await searchParams;
+  const status = Object.values(PartStatus).find((s) => s === first(params.status));
+  const q = first(params.q).trim().slice(0, 100);
+  const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
+
+  const contains = { contains: q, mode: "insensitive" } as const;
+  const where: Prisma.SparePartWhereInput = {
+    ...(status ? { status } : {}),
+    ...(q ? { OR: [{ partNumber: contains }, { name: contains }, { oemPartNumber: contains }] } : {}),
+  };
+  const [total, parts] = await Promise.all([
+    db.sparePart.count({ where }),
+    db.sparePart.findMany({
+      where,
+      orderBy: { partNumber: "asc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        partNumber: true,
+        name: true,
+        oemPartNumber: true,
+        status: true,
+        replacedBy: { select: { id: true, partNumber: true } },
+        _count: { select: { productParts: true } },
+      },
+    }),
+  ]);
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const href = (changes: Record<string, string | number | undefined>) => {
+    const merged = { status, q: q || undefined, page: undefined, ...changes };
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(merged)) {
+      if (value !== undefined && value !== "" && !(key === "page" && String(value) === "1")) next.set(key, String(value));
+    }
+    const query = next.toString();
+    return query ? `/admin/parts?${query}` : "/admin/parts";
+  };
+  const pill = (active: boolean) =>
+    cn("rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent", active && "bg-accent");
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-1">
+          <Link href={href({ status: undefined })} className={pill(!status)}>
+            Any status
+          </Link>
+          {Object.values(PartStatus).map((s) => (
+            <Link key={s} href={href({ status: s })} className={pill(status === s)}>
+              {PART_STATUS_LABELS[s]}
+            </Link>
+          ))}
+        </div>
+        <form action="/admin/parts" className="flex gap-2">
+          {status && <input type="hidden" name="status" value={status} />}
+          <label htmlFor="q" className="sr-only">
+            Search parts
+          </label>
+          <Input id="q" name="q" type="search" defaultValue={q} placeholder="Part number, name, OEM no." className="sm:w-64" />
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+        </form>
+      </div>
+
+      {parts.length === 0 ? (
+        <p className="rounded-xl border p-8 text-center text-muted-foreground">No parts found.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3 font-medium">Part number</th>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">OEM no.</th>
+                <th className="px-4 py-3 font-medium">Used in</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {parts.map((part) => (
+                <tr key={part.id} className="align-top">
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <Link href={`/admin/parts/${part.id}`} className="font-medium hover:underline">
+                      {part.partNumber}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    {part.name}
+                    {part.replacedBy && (
+                      <div className="text-muted-foreground">
+                        Replaced by{" "}
+                        <Link href={`/admin/parts/${part.replacedBy.id}`} className="font-mono text-xs hover:underline">
+                          {part.replacedBy.partNumber}
+                        </Link>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs">{part.oemPartNumber ?? "—"}</td>
+                  <td className="px-4 py-3">{part._count.productParts}</td>
+                  <td className="px-4 py-3">
+                    <PartStatusBadge status={part.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {pageCount > 1 && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">
+            Page {page} of {pageCount} · {total} parts
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={href({ page: page - 1 })}>Previous</Link>
+              </Button>
+            )}
+            {page < pageCount && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={href({ page: page + 1 })}>Next</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
