@@ -20,7 +20,8 @@ model Country {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users User[]
+  users    User[]
+  webshops Webshop[]
 }
 
 // Tri uloge su obično polje (enum), ne posebna tabela: ima ih tačno tri i ne menjaju se.
@@ -478,6 +479,7 @@ model SparePart {
   updatedBy   User?   @relation("SparePartUpdatedBy", fields: [updatedById], references: [id])
 
   productParts ProductPart[]
+  webshopLinks PartWebshopLink[]
 
   @@index([name])
   @@index([oemPartNumber])
@@ -553,4 +555,37 @@ model RecentlyViewed {
 
   @@id([userId, productModelId])
   @@index([userId, viewedAt])
+}
+
+// Webshop jednog tržišta. Adresa dela se pravi iz šablona: {code} se menja šifrom dela na tom webshopu.
+// Korisnik vidi webshopove svoje zemlje.
+model Webshop {
+  id          String       @id @default(cuid())
+  name        String
+  urlTemplate String // npr. https://shop.example.rs/search?q={code}
+  status      RecordStatus @default(ACTIVE)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  countries Country[]
+  links     PartWebshopLink[]
+}
+
+// Deo na jednom webshopu: šifra na tom webshopu i, ako postoji, tačna adresa proizvoda.
+// Link postoji samo kad ga admin upiše; portal ne pogađa adrese.
+model PartWebshopLink {
+  articleCode String // šifra dela na webshopu (često ista kao naša)
+  url         String? // tačna adresa proizvoda; ako je prazna, koristi se šablon webshopa
+  externalId  String? // ID proizvoda na webshopu, ako je poznat
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  partId    String
+  part      SparePart @relation(fields: [partId], references: [id], onDelete: Cascade)
+  webshopId String
+  webshop   Webshop   @relation(fields: [webshopId], references: [id], onDelete: Cascade)
+
+  @@id([partId, webshopId])
+  @@index([webshopId])
 }

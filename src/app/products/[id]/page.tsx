@@ -12,6 +12,7 @@ import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { isFavorite, recordView } from "@/lib/catalog/personal";
+import { shopLinksForParts } from "@/lib/webshops/queries";
 import { requireUser } from "@/lib/auth/dal";
 import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/lib/catalog/attributes";
 import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
@@ -151,6 +152,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       },
     }),
   ]);
+
+  const shopLinks = await shopLinksForParts(user.countryId, [...new Set(partRows.map((r) => r.part.id))]);
 
   // SVG crteže ubacujemo direktno u stranicu (zbog klikabilnih pozicija).
   const drawings = await Promise.all(
@@ -303,6 +306,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         key={revision?.id ?? "all"}
         rows={rowsForRevision(partRows, revision?.id ?? null)}
         drawings={drawings}
+        shopLinks={shopLinks}
         showRevision={!revision}
       />
 

@@ -1,4 +1,4 @@
-// Stranica rezervnog dela u admin panelu: podaci, slika, zamene i gde se deo koristi.
+// Stranica rezervnog dela u admin panelu: podaci, slika, zamene, gde se deo koristi i linkovi ka webshopovima.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import { PartForm } from "@/components/admin/part-form";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
+import { PartWebshopLinks } from "@/components/admin/part-webshop-links";
 
 export const metadata: Metadata = { title: "Part · Admin · Service Portal" };
 
@@ -49,6 +50,14 @@ async function Part({ params }: { params: Props["params"] }) {
     },
   });
   if (!part) notFound();
+  const [webshops, links] = await Promise.all([
+    db.webshop.findMany({
+      orderBy: [{ status: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, urlTemplate: true, status: true, countries: { select: { code: true }, orderBy: { code: "asc" } } },
+    }),
+    db.partWebshopLink.findMany({ where: { partId: part.id }, select: { webshopId: true, articleCode: true, url: true, externalId: true } }),
+  ]);
+  const linkByShop = new Map(links.map((l) => [l.webshopId, l]));
 
   const uses = [...part.productParts].sort(
     (a, b) =>
@@ -121,6 +130,24 @@ async function Part({ params }: { params: Props["params"] }) {
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="text-lg font-semibold">Webshop links</h2>
+        {webshops.length === 0 ? (
+          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+            No webshops yet. Add them under <Link href="/admin/webshops" className="underline">Webshops</Link>.
+          </p>
+        ) : (
+          <PartWebshopLinks
+            partId={part.id}
+            partNumber={part.partNumber}
+            rows={webshops.map((w) => ({
+              webshop: { ...w, countries: w.countries.map((c) => c.code).join(", ") },
+              link: linkByShop.get(w.id) ?? null,
+            }))}
+          />
         )}
       </section>
 

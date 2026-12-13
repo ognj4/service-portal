@@ -1,4 +1,4 @@
-// Lista rezervnih delova: filter po statusu, pretraga po šifri, nazivu i OEM šifri.
+// Lista rezervnih delova: filter po statusu i po delovima bez linka ka webshopu, pretraga po šifri, nazivu i OEM šifri.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -40,11 +40,17 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
   const status = Object.values(PartStatus).find((s) => s === first(params.status));
   const q = first(params.q).trim().slice(0, 100);
   const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
+  const missing = first(params.links) === "missing";
+  const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
 
   const contains = { contains: q, mode: "insensitive" } as const;
   const where: Prisma.SparePartWhereInput = {
     ...(status ? { status } : {}),
     ...(q ? { OR: [{ partNumber: contains }, { name: contains }, { oemPartNumber: contains }] } : {}),
+    // Bez linka na bar jednom aktivnom webshopu.
+    ...(missing && shops.length > 0
+      ? { AND: [{ OR: shops.map((shop) => ({ webshopLinks: { none: { webshopId: shop.id } } })) }] }
+      : {}),
   };
   const [total, parts] = await Promise.all([
     db.sparePart.count({ where }),
@@ -61,13 +67,14 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
         status: true,
         replacedBy: { select: { id: true, partNumber: true } },
         _count: { select: { productParts: true } },
+        webshopLinks: { where: { webshop: { status: "ACTIVE" } }, select: { webshopId: true } },
       },
     }),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const href = (changes: Record<string, string | number | undefined>) => {
-    const merged = { status, q: q || undefined, page: undefined, ...changes };
+    const merged = { status, q: q || undefined, links: missing ? "missing" : undefined, page: undefined, ...changes };
     const next = new URLSearchParams();
     for (const [key, value] of Object.entries(merged)) {
       if (value !== undefined && value !== "" && !(key === "page" && String(value) === "1")) next.set(key, String(value));
@@ -90,9 +97,15 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
               {PART_STATUS_LABELS[s]}
             </Link>
           ))}
+          {shops.length > 0 && (
+            <Link href={href({ links: missing ? undefined : "missing" })} className={cn(pill(missing), "ml-2 border")}>
+              Missing webshop links
+            </Link>
+          )}
         </div>
         <form action="/admin/parts" className="flex gap-2">
           {status && <input type="hidden" name="status" value={status} />}
+          {missing && <input type="hidden" name="links" value="missing" />}
           <label htmlFor="q" className="sr-only">
             Search parts
           </label>
@@ -114,6 +127,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                 <th className="px-4 py-3 font-medium">Name</th>
                 <th className="px-4 py-3 font-medium">OEM no.</th>
                 <th className="px-4 py-3 font-medium">Used in</th>
+                {shops.length > 0 && <th className="px-4 py-3 font-medium">Webshops</th>}
                 <th className="px-4 py-3 font-medium">Status</th>
               </tr>
             </thead>
@@ -138,6 +152,11 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">{part.oemPartNumber ?? "—"}</td>
                   <td className="px-4 py-3">{part._count.productParts}</td>
+                  {shops.length > 0 && (
+                    <td className={cn("px-4 py-3", part.webshopLinks.length < shops.length && "text-amber-700")}>
+                      {part.webshopLinks.length} / {shops.length}
+                    </td>
+                  )}
                   <td className="px-4 py-3">
                     <PartStatusBadge status={part.status} />
                   </td>

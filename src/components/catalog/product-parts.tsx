@@ -4,13 +4,14 @@
 // Uz deo koji je zamenjen prikazujemo novi deo.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, Eye } from "lucide-react";
+import { Download, ExternalLink, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DrawingViewer } from "./drawing-viewer";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
 import { cn } from "@/lib/utils";
 import type { PartStatus } from "@/generated/prisma/enums";
+import type { ShopLink } from "@/lib/webshops/queries";
 
 type Part = {
   id: string;
@@ -58,10 +59,13 @@ function byPosition(a: ProductPartRow, b: ProductPartRow): number {
 export function ProductParts({
   rows,
   drawings,
+  shopLinks,
   showRevision,
 }: {
   rows: ProductPartRow[];
   drawings: ProductDrawing[];
+  /** Deo → linkovi ka webshopovima zemlje korisnika. */
+  shopLinks: Record<string, ShopLink[]>;
   showRevision: boolean;
 }) {
   // Prvi crtež je otvoren odmah; "All parts" prikazuje celu tabelu bez crteža.
@@ -87,6 +91,7 @@ export function ProductParts({
 
   if (rows.length === 0 && drawings.length === 0) return null;
   const revisionColumn = showRevision && visible.some((r) => r.productRevisionId !== null);
+  const shopColumn = Object.keys(shopLinks).length > 0;
 
   function choose(key: string) {
     setSelected(key);
@@ -152,6 +157,7 @@ export function ProductParts({
                 <th className="px-4 py-2 font-medium">Name</th>
                 <th className="w-16 px-4 py-2 font-medium">Qty</th>
                 {revisionColumn && <th className="w-28 px-4 py-2 font-medium">Revision</th>}
+                {shopColumn && <th className="w-40 px-4 py-2 font-medium">Webshop</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -190,6 +196,11 @@ export function ProductParts({
                     {revisionColumn && (
                       <td className="px-4 py-2 text-muted-foreground">{productRevision?.label ?? "All"}</td>
                     )}
+                    {shopColumn && (
+                      <td className="px-4 py-2">
+                        <ShopCell links={shopLinks[part.id] ?? []} />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -214,5 +225,31 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     >
       {children}
     </button>
+  );
+}
+
+/** Webshop u tabeli: oznake zemalja (RS, BA, SI...). Zemlja korisnika je istaknuta i ide prva. */
+function ShopCell({ links }: { links: ShopLink[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {links.map((link) => (
+        <a
+          key={link.webshop}
+          href={link.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Buy on ${link.webshop}`}
+          className={cn(
+            "inline-flex items-center gap-1 rounded border px-1.5 text-xs font-medium",
+            link.own
+              ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+              : "text-muted-foreground hover:border-primary hover:text-primary",
+          )}
+        >
+          {link.countries}
+          {link.own && <ExternalLink className="size-3" />}
+        </a>
+      ))}
+    </div>
   );
 }

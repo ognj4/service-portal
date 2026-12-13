@@ -1,4 +1,4 @@
-// Stranica rezervnog dela za korisnike: podaci, slika, zamenski deo i uređaji u kojima se koristi.
+// Stranica rezervnog dela za korisnike: podaci, slika, link ka webshopu, zamenski deo i uređaji u kojima se koristi.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,6 +10,8 @@ import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { requireUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { comparePositions } from "@/lib/parts/parts";
+import { shopLinksForParts } from "@/lib/webshops/queries";
+import { BuyLinks } from "@/components/catalog/buy-links";
 
 export const metadata: Metadata = { title: "Spare part · Service Portal" };
 
@@ -31,7 +33,7 @@ export default function PartPage(props: Props) {
 const visiblePart = { status: { not: "ARCHIVED" } } as const;
 
 async function Part({ params }: { params: Props["params"] }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   const part = await db.sparePart.findFirst({
     where: { id, ...visiblePart },
@@ -57,6 +59,7 @@ async function Part({ params }: { params: Props["params"] }) {
     },
   });
   if (!part) notFound();
+  const shopLinks = (await shopLinksForParts(user.countryId, [part.id]))[part.id] ?? [];
 
   const uses = [...part.productParts].sort(
     (a, b) =>
@@ -103,6 +106,7 @@ async function Part({ params }: { params: Props["params"] }) {
               </div>
             ))}
           </dl>
+          <BuyLinks links={shopLinks} />
           {part.description && <p className="whitespace-pre-line">{part.description}</p>}
           {part.replaces.length > 0 && (
             <p className="text-sm text-muted-foreground">

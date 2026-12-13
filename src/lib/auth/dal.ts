@@ -18,6 +18,7 @@ export type CurrentUser = {
   lastName: string;
   role: Role;
   mustChangePassword: boolean;
+  countryId: string; // tržište korisnika (npr. za webshop njegove zemlje)
 };
 
 /**
@@ -42,6 +43,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
           role: true,
           status: true,
           mustChangePassword: true,
+          countryId: true,
         },
       },
     },
@@ -51,8 +53,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     return null;
   }
 
-  const { id, username, firstName, lastName, role, mustChangePassword } = session.user;
-  return { id, username, firstName, lastName, role, mustChangePassword };
+  const { id, username, firstName, lastName, role, mustChangePassword, countryId } = session.user;
+  return { id, username, firstName, lastName, role, mustChangePassword, countryId };
 });
 
 /**

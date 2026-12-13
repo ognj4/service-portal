@@ -1,0 +1,39 @@
+// Linkovi ka webshopovima: veliko dugme "Buy" za zemlju korisnika, a pored mali linkovi
+// za druge zemlje sa oznakom zemlje (npr. BA, SI). Sve se otvara u novom tabu.
+import { ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ShopLink } from "@/lib/webshops/queries";
+
+export function BuyLinks({ links }: { links: ShopLink[] }) {
+  if (links.length === 0) return null;
+  const own = links.filter((l) => l.own);
+  const other = links.filter((l) => !l.own);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {own.map((link) => (
+        <Button key={link.webshop} asChild>
+          <a href={link.url} target="_blank" rel="noopener noreferrer">
+            Buy{own.length > 1 ? ` · ${link.webshop}` : ""} <ExternalLink />
+          </a>
+        </Button>
+      ))}
+      {other.length > 0 && (
+        <span className="flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-muted-foreground">{own.length > 0 ? "Other markets:" : "Buy in:"}</span>
+          {other.map((link) => (
+            <a
+              key={link.webshop}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={link.webshop}
+              className="rounded-md border px-2 py-0.5 text-xs font-medium hover:border-primary hover:text-primary"
+            >
+              {link.countries}
+            </a>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
