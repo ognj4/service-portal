@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-5xl content-start gap-10 px-4 py-12">
+      <main className="mx-auto grid w-full max-w-7xl content-start gap-10 px-4 py-12">
         <section className="grid gap-4">
           <h1 className="text-3xl font-semibold tracking-tight">Find a device</h1>
           <SearchForm />
@@ -38,7 +38,7 @@ async function Brands() {
     );
   }
   return (
-    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {brands.map((brand) => (
         <li key={brand.id}>
           <Tile href={`/brands/${brand.slug}`} title={brand.name} imageFileId={brand.logoFileId} />

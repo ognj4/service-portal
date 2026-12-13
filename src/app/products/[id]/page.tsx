@@ -23,7 +23,7 @@ export default function ProductPage(props: Props) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-8">
+      <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
           <Product params={props.params} searchParams={props.searchParams} />
         </Suspense>
@@ -150,53 +150,54 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         </nav>
       )}
 
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid gap-8 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <ImageGallery key={revision?.id} images={images} name={product.name} />
-        <dl className="grid h-fit grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          {details.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="grid content-start gap-8">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            {details.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <section className="grid gap-2">
+            <h2 className="text-lg font-semibold">Specifications</h2>
+            {!revision ? (
+              <p className="text-sm text-muted-foreground">No published revision yet.</p>
+            ) : specs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No specifications for this revision.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <tbody>
+                  {specs.map(({ definition, text }) => (
+                    <tr key={definition.id} className="border-b last:border-0">
+                      <th scope="row" className="w-2/5 py-2 pr-4 text-left font-normal text-muted-foreground">
+                        {definition.label}
+                      </th>
+                      <td className="py-2">{text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
       </div>
 
       {product.description && (
         <section className="grid gap-2">
           <h2 className="text-lg font-semibold">Description</h2>
-          <p className="max-w-3xl whitespace-pre-line">{product.description}</p>
+          <p className="max-w-4xl whitespace-pre-line">{product.description}</p>
         </section>
       )}
 
       {revision?.notes && (
         <section className="grid gap-2">
           <h2 className="text-lg font-semibold">Revision {revision.label} notes</h2>
-          <p className="max-w-3xl whitespace-pre-line">{revision.notes}</p>
+          <p className="max-w-4xl whitespace-pre-line">{revision.notes}</p>
         </section>
       )}
-
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">Specifications</h2>
-        {!revision ? (
-          <p className="text-sm text-muted-foreground">No published revision yet.</p>
-        ) : specs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No specifications for this revision.</p>
-        ) : (
-          <table className="w-full max-w-2xl text-sm">
-            <tbody>
-              {specs.map(({ definition, text }) => (
-                <tr key={definition.id} className="border-b last:border-0">
-                  <th scope="row" className="w-1/2 py-2 pr-4 text-left font-normal text-muted-foreground">
-                    {definition.label}
-                  </th>
-                  <td className="py-2">{text}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
     </>
   );
 }

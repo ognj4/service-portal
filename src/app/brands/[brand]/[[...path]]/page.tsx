@@ -20,7 +20,7 @@ export default function BrowsePage(props: Props) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-8">
+      <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
         <SearchForm />
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
           <Browse params={props.params} />
@@ -70,7 +70,7 @@ async function Browse({ params }: { params: Props["params"] }) {
       {children.length > 0 && (
         <section className="grid gap-3">
           {current && products.length > 0 && <h2 className="text-lg font-semibold">Subcategories</h2>}
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {children.map((child) => (
               <li key={child.id}>
                 <Tile

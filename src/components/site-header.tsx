@@ -10,7 +10,7 @@ import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
 export function SiteHeader() {
   return (
     <header className="border-b">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
         <Link href="/" className="flex items-center gap-2">
           <span className="size-3 rounded-sm bg-primary" aria-hidden />
           <span className="font-semibold">Service Portal</span>

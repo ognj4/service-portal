@@ -6,7 +6,7 @@ import type { ProductCardData } from "@/lib/catalog/queries";
 
 export function ProductList({ products, showBrand }: { products: ProductCardData[]; showBrand?: boolean }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => {
         const image = product.revisions[0]?.images[0];
         return (
