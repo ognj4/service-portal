@@ -40,6 +40,9 @@ async function UserMenu() {
         </Button>
       )}
       <Button variant="ghost" size="sm" asChild>
+        <Link href="/favorites">Favorites</Link>
+      </Button>
+      <Button variant="ghost" size="sm" asChild>
         <Link href="/change-password">Password</Link>
       </Button>
       <form action={logout}>

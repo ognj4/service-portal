@@ -12,7 +12,7 @@ export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
 };
 
 /** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
-const PRODUCT_CARD = {
+export const PRODUCT_CARD = {
   id: true,
   name: true,
   modelDesignation: true,

@@ -4,11 +4,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
+import { FavoriteButton } from "@/components/catalog/favorite-button";
+import { isFavorite, recordView } from "@/lib/catalog/personal";
 import { requireUser } from "@/lib/auth/dal";
 import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/lib/catalog/attributes";
 import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
@@ -38,7 +41,7 @@ export default function ProductPage(props: Props) {
 }
 
 async function Product({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  await requireUser();
+  const user = await requireUser();
   const [{ id }, { rev }] = await Promise.all([params, searchParams]);
 
   const product = await db.productModel.findFirst({
@@ -54,6 +57,9 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     },
   });
   if (!product) notFound();
+  // Istorija gledanja se beleži posle slanja stranice, da ne usporava prikaz.
+  after(() => recordView(user.id, product.id));
+  const favorite = await isFavorite(user.id, product.id);
 
   const revision = product.revisions.find((r) => r.id === rev) ?? null;
   const categoryIds = [...product.categoryLinks]
@@ -205,11 +211,14 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
-        <p className="text-muted-foreground">
-          {product.brand.name} · {product.modelDesignation}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
+          <p className="text-muted-foreground">
+            {product.brand.name} · {product.modelDesignation}
+          </p>
+        </div>
+        <FavoriteButton productId={product.id} initial={favorite} />
       </div>
 
       {product.revisions.length > 0 && (

@@ -72,6 +72,8 @@ model User {
   documentVersions DocumentVersion[]
   partsCreated     SparePart[]       @relation("SparePartCreatedBy")
   partsUpdated     SparePart[]       @relation("SparePartUpdatedBy")
+  favorites        Favorite[]
+  recentlyViewed   RecentlyViewed[]
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -218,6 +220,8 @@ model ProductModel {
   attributeValues AttributeValue[]
   parts           ProductPart[]
   drawings        Drawing[]
+  favorites       Favorite[]
+  viewedBy        RecentlyViewed[]
 
   @@index([brandId])
 }
@@ -524,4 +528,29 @@ model Drawing {
   parts             ProductPart[]
 
   @@index([productModelId])
+}
+
+// Omiljeni uređaji korisnika. Jedan uređaj je kod korisnika omiljen najviše jednom.
+model Favorite {
+  createdAt DateTime @default(now())
+
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productModelId])
+}
+
+// Nedavno gledani uređaji. Ponovno gledanje samo pomera vreme; čuvamo poslednjih 50 po korisniku.
+model RecentlyViewed {
+  viewedAt DateTime @default(now())
+
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productModelId])
+  @@index([userId, viewedAt])
 }
