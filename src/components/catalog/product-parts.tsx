@@ -1,6 +1,7 @@
 "use client";
 // Rezervni delovi na stranici uređaja: tabela, a ako uređaj ima crteže, iznad nje izbor crteža.
-// Klik na broj na crtežu označi red u tabeli, a klik na red označi broj na crtežu.
+// Crtež je levo, a tabela desno (na telefonu jedno ispod drugog). Crtež ostaje vidljiv dok se
+// tabela skroluje. Klik na broj na crtežu označi red u tabeli, a klik na red označi broj na crtežu.
 // Uz deo koji je zamenjen prikazujemo novi deo.
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -92,6 +93,9 @@ export function ProductParts({
   if (rows.length === 0 && drawings.length === 0) return null;
   const revisionColumn = showRevision && visible.some((r) => r.productRevisionId !== null);
   const shopColumn = Object.keys(shopLinks).length > 0;
+  // Pored crteža tabela je uža: šifra i naziv dela su u jednoj koloni.
+  const compact = !!drawing;
+  const pad = compact ? "px-3 py-2" : "px-4 py-2";
 
   function choose(key: string) {
     setSelected(key);
@@ -119,95 +123,107 @@ export function ProductParts({
         </nav>
       )}
 
-      {drawing && (
-        <div className="grid gap-2">
-          {drawing.svg ? (
-            <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
-          ) : (
-            <p className="rounded-xl border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-              This drawing is available as PDF.
-            </p>
-          )}
-          {drawing.pdfFileId && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <a href={`/api/files/${drawing.pdfFileId}`} target="_blank" rel="noreferrer">
-                  <Eye /> View PDF
-                </a>
-              </Button>
-              <Button variant="outline" size="sm" asChild>
-                <a href={`/api/files/${drawing.pdfFileId}?download`}>
-                  <Download /> Download PDF
-                </a>
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+      <div className={cn("grid gap-4", drawing && "items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
+        {drawing && (
+          <div className="grid gap-2 lg:sticky lg:top-4">
+            {drawing.svg ? (
+              <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
+            ) : (
+              <p className="rounded-xl border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+                This drawing is available as PDF.
+              </p>
+            )}
+            {drawing.pdfFileId && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`/api/files/${drawing.pdfFileId}`} target="_blank" rel="noreferrer">
+                    <Eye /> View PDF
+                  </a>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`/api/files/${drawing.pdfFileId}?download`}>
+                    <Download /> Download PDF
+                  </a>
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
-      {visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No spare parts listed yet.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="w-16 px-4 py-2 font-medium">Pos.</th>
-                <th className="px-4 py-2 font-medium">Part number</th>
-                <th className="px-4 py-2 font-medium">Name</th>
-                <th className="w-16 px-4 py-2 font-medium">Qty</th>
-                {revisionColumn && <th className="w-28 px-4 py-2 font-medium">Revision</th>}
-                {shopColumn && <th className="w-40 px-4 py-2 font-medium">Webshop</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {visible.map(({ id, position, quantity, notes, productRevision, part }) => {
-                const key = position ? positionKey(position) : null;
-                const active = key !== null && key === selected;
-                return (
-                  <tr
-                    key={id}
-                    data-row-key={key ?? undefined}
-                    aria-selected={drawing ? active : undefined}
-                    onClick={drawing?.svg && key && labels.has(key) ? () => setSelected(key) : undefined}
-                    className={cn(
-                      "align-top transition-colors",
-                      drawing?.svg && key && "cursor-pointer hover:bg-muted/50",
-                      active && "bg-primary/10 hover:bg-primary/15",
-                    )}
-                  >
-                    <td className={cn("px-4 py-2 font-medium", active && "text-primary")}>{position ?? "—"}</td>
-                    <td className="px-4 py-2">
-                      <PartLink part={part} />
-                      {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
-                        <div className="mt-1 text-xs">
-                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700">
-                            Replaced by
-                          </span>{" "}
-                          <PartLink part={part.replacedBy} />
-                        </div>
+        {visible.length === 0 ? (
+          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No spare parts listed yet.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-muted-foreground">
+                <tr>
+                  <th className={cn(pad, "w-14 font-medium")}>Pos.</th>
+                  {compact ? (
+                    <th className={cn(pad, "font-medium")}>Part</th>
+                  ) : (
+                    <>
+                      <th className={cn(pad, "font-medium")}>Part number</th>
+                      <th className={cn(pad, "font-medium")}>Name</th>
+                    </>
+                  )}
+                  <th className={cn(pad, "w-14 font-medium")}>Qty</th>
+                  {revisionColumn && <th className={cn(pad, "w-20 font-medium")}>Rev.</th>}
+                  {shopColumn && <th className={cn(pad, "font-medium", !compact && "w-40")}>Webshop</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {visible.map(({ id, position, quantity, notes, productRevision, part }) => {
+                  const key = position ? positionKey(position) : null;
+                  const active = key !== null && key === selected;
+                  return (
+                    <tr
+                      key={id}
+                      data-row-key={key ?? undefined}
+                      aria-selected={drawing ? active : undefined}
+                      onClick={drawing?.svg && key && labels.has(key) ? () => setSelected(key) : undefined}
+                      className={cn(
+                        "align-top transition-colors",
+                        drawing?.svg && key && "cursor-pointer hover:bg-muted/50",
+                        active && "bg-primary/10 hover:bg-primary/15",
                       )}
-                    </td>
-                    <td className="px-4 py-2">
-                      {part.name}
-                      {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
-                    </td>
-                    <td className="px-4 py-2">{quantity}</td>
-                    {revisionColumn && (
-                      <td className="px-4 py-2 text-muted-foreground">{productRevision?.label ?? "All"}</td>
-                    )}
-                    {shopColumn && (
-                      <td className="px-4 py-2">
-                        <ShopCell links={shopLinks[part.id] ?? []} />
+                    >
+                      <td className={cn(pad, "font-medium", active && "text-primary")}>{position ?? "—"}</td>
+                      <td className={pad}>
+                        <PartLink part={part} />
+                        {compact && <div>{part.name}</div>}
+                        {compact && notes && <div className="text-xs text-muted-foreground">{notes}</div>}
+                        {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
+                          <div className="mt-1 text-xs">
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700">
+                              Replaced by
+                            </span>{" "}
+                            <PartLink part={part.replacedBy} />
+                          </div>
+                        )}
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      {!compact && (
+                        <td className={pad}>
+                          {part.name}
+                          {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
+                        </td>
+                      )}
+                      <td className={pad}>{quantity}</td>
+                      {revisionColumn && (
+                        <td className={cn(pad, "text-muted-foreground")}>{productRevision?.label ?? "All"}</td>
+                      )}
+                      {shopColumn && (
+                        <td className={pad}>
+                          <ShopCell links={shopLinks[part.id] ?? []} />
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
