@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+import { detectKind, mapHeaders } from "./columns";
+import { buildPlan, canApply, parseSheets, type Sheet, type Snapshot } from "./plan";
+
+const sheet = (name: string, rows: string[][]): Sheet => ({ name, rows: rows.map((cells, i) => ({ row: i + 1, cells })) });
+
+const cat = { description: null, sortOrder: 0, status: "ACTIVE" as const };
+
+const snapshot = (): Snapshot => ({
+  brands: [
+    {
+      id: "b1",
+      name: "Villager",
+      slug: "villager",
+      description: null,
+      sortOrder: 0,
+      status: "ACTIVE",
+      categories: [
+        { id: "c1", name: "Garden tools", slug: "garden-tools", parentId: null, ...cat },
+        { id: "c2", name: "Cultivators", slug: "cultivators", parentId: "c1", ...cat },
+        { id: "c3", name: "Power tools", slug: "power-tools", parentId: null, ...cat },
+        { id: "c4", name: "Cultivators", slug: "cultivators-2", parentId: "c3", ...cat },
+      ],
+    },
+  ],
+  products: [
+    {
+      id: "p1",
+      articleNumber: "100",
+      name: "Cultivator",
+      modelDesignation: "VTB 850",
+      brandId: "b1",
+      description: null,
+      oemDesignation: null,
+      oemManufacturer: null,
+      ean: null,
+      lifecycleStatus: "ACTIVE",
+      categoryLinks: [{ categoryId: "c2", isPrimary: true }],
+      revisions: [{ id: "r1", label: "2022+" }],
+      parts: [
+        { id: "pp1", partNumber: "A-1", revisionId: null, position: "1", quantity: 1, notes: null, sortOrder: 0 },
+        { id: "pp2", partNumber: "A-2", revisionId: null, position: "2", quantity: 2, notes: null, sortOrder: 1 },
+      ],
+    },
+  ],
+  parts: [
+    { id: "s1", partNumber: "A-1", name: "Screw", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null },
+    { id: "s2", partNumber: "A-2", name: "Nut", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null },
+  ],
+  supersessions: [["A-2", "A-1"]],
+  webshops: [{ id: "w1", name: "Webshop SI" }],
+  webshopLinks: [{ partNumber: "A-1", webshopId: "w1", articleCode: "SI-1", url: null, externalId: null }],
+});
+
+const plan = (sheets: Sheet[], replaceLists = false) => {
+  const { parsed, issues } = parseSheets(sheets);
+  const result = buildPlan(parsed, snapshot(), { replaceLists });
+  result.issues.unshift(...issues);
+  return result;
+};
+
+describe("columns", () => {
+  it("maps Serbian and English headers", () => {
+    expect(mapHeaders("productParts", ["Šifra artikla", "Pozicija", "Šifra dela", "Količina", "Something"])).toEqual([
+      "articleNumber",
+      "position",
+      "partNumber",
+      "quantity",
+      null,
+    ]);
+  });
+
+  it("recognizes a sheet by name or by columns", () => {
+    expect(detectKind("Parts", [])).toBe("parts");
+    expect(detectKind("export", ["Part number", "Webshop", "Code"])).toBe("webshopCodes");
+    expect(detectKind("export", ["Article number", "Part number", "Qty"])).toBe("productParts");
+    expect(detectKind("export", ["Foo"])).toBeNull();
+  });
+});
+
+describe("buildPlan", () => {
+  it("creates brands, categories with missing path levels, and products in them", () => {
+    const result = plan([
+      sheet("Products", [
+        ["Article number", "Name", "Model designation", "Brand", "Category"],
+        ["500", "Saw", "S 1", "Nova", "Power tools > Saws"],
+      ]),
+      sheet("Categories", [
+        ["Brand", "Category", "Order"],
+        ["Nova", "Power tools > Saws", "2"],
+        ["Villager", "Garden tools > Cultivators", "5"],
+        ["Villager", "Garden tools > Mowers > Petrol", ""],
+        ["Villager", "Garden tools", ""],
+      ]),
+      sheet("Brands", [["Name", "Address"], ["Nova", ""], ["villager", ""]]),
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.operations.createBrands).toMatchObject([{ name: "Nova", slug: "nova", tempId: "new:brand:nova" }]);
+    expect(result.operations.updateBrands).toEqual([{ id: "b1", data: { name: "villager" } }]);
+    expect(result.operations.createCategories.map((c) => [c.name, c.slug, c.brandId, c.parentId, c.sortOrder])).toEqual([
+      ["Power tools", "power-tools", "new:brand:nova", null, 0],
+      ["Saws", "saws", "new:brand:nova", "new:category:new:brand:nova:power-tools", 2],
+      ["Mowers", "mowers", "b1", "c1", 0],
+      ["Petrol", "petrol", "b1", "new:category:b1:mowers", 0],
+    ]);
+    expect(result.operations.updateCategories).toEqual([{ id: "c2", data: { sortOrder: 5 } }]);
+    expect(result.operations.createProducts[0]).toMatchObject({ brandId: "new:brand:nova", categoryId: "new:category:new:brand:nova:saws" });
+    expect(result.sheets.map((s) => s.kind)).toEqual(["brands", "categories", "products"]);
+  });
+
+  it("rejects a brand address that is taken and an unknown brand", () => {
+    const result = plan([
+      sheet("Brands", [["Name", "Address"], ["Villager Pro", "villager"]]),
+      sheet("Categories", [["Brand", "Category"], ["Unknown", "X"]]),
+    ]);
+    expect(result.issues.map((i) => i.message)).toEqual([
+      'Address "villager" is already used by brand Villager.',
+      'Brand "Unknown" not found. Add it to the Brands sheet or the portal.',
+    ]);
+  });
+
+  it("creates and updates products, resolving the category path", () => {
+    const result = plan([
+      sheet("Products", [
+        ["Article number", "Name", "Model designation", "Brand", "Category", "EAN"],
+        ["200", "Tiller", "VT 1", "villager", "Garden tools > Cultivators", ""],
+        ["100", "Cultivator", "", "", "", "3830012345678"],
+      ]),
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.operations.createProducts[0]).toMatchObject({ articleNumber: "200", categoryId: "c2", brandId: "b1" });
+    expect(result.operations.updateProducts).toEqual([{ id: "p1", data: { ean: "3830012345678" }, primaryCategoryId: null }]);
+    expect(canApply(result)).toBe(true);
+  });
+
+  it("reports an ambiguous category and missing required fields", () => {
+    const result = plan([
+      sheet("Products", [
+        ["Article number", "Name", "Model designation", "Brand", "Category"],
+        ["300", "Tiller", "", "Villager", "Cultivators"],
+      ]),
+    ]);
+    const messages = result.issues.map((i) => i.message);
+    expect(messages.some((m) => m.includes("exists more than once"))).toBe(true);
+    expect(messages).toContain("Model designation is required for a new product.");
+    expect(canApply(result)).toBe(false);
+  });
+
+  it("does not change anything for identical rows and clears with a dash", () => {
+    const result = plan([
+      sheet("Parts", [
+        ["Part number", "Name", "Description", "Replaced by"],
+        ["a-1", "Screw", "", ""],
+        ["A-2", "Nut", "", "-"],
+      ]),
+    ]);
+    expect(result.sheets[0]).toMatchObject({ unchanged: 1, update: 1 });
+    expect(result.operations.setReplacements).toEqual([{ partNumber: "A-2", replacedByNumber: null }]);
+  });
+
+  it("finds replacement loops with existing replacements", () => {
+    const result = plan([sheet("Parts", [["Part number", "Name", "Replaced by"], ["A-1", "", "A-2"]])]);
+    expect(result.issues.some((i) => i.message.startsWith("Replacement loop"))).toBe(true);
+  });
+
+  it("adds parts list rows, creates new parts and revisions, and replaces lists", () => {
+    const result = plan(
+      [
+        sheet("Product parts", [
+          ["Article number", "Revision", "Position", "Part number", "Part name", "Quantity"],
+          ["100", "", "1", "A-1", "", "3"],
+          ["100", "2024", "5", "B-9", "Spring", ""],
+        ]),
+      ],
+      true,
+    );
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.createParts).toMatchObject([{ partNumber: "B-9", name: "Spring" }]);
+    expect(result.operations.createRevisions).toEqual([{ articleNumber: "100", label: "2024" }]);
+    expect(result.operations.updateProductParts).toEqual([{ id: "pp1", quantity: 3, notes: null, sortOrder: 0 }]);
+    expect(result.operations.createProductParts[0]).toMatchObject({ partNumber: "B-9", revisionLabel: "2024", quantity: 1, sortOrder: 1 });
+    expect(result.operations.deleteProductParts).toEqual(["pp2"]);
+  });
+
+  it("rejects unknown parts, products, duplicates and bad quantities", () => {
+    const result = plan([
+      sheet("Product parts", [
+        ["Article number", "Position", "Part number", "Quantity"],
+        ["999", "1", "A-1", "1"],
+        ["100", "1", "X-1", "1"],
+        ["100", "3", "A-1", "0"],
+        ["100", "4", "A-1", "1"],
+        ["100", "4", "a-1", "1"],
+      ]),
+    ]);
+    expect(result.issues.map((i) => i.row)).toEqual([2, 3, 4, 6]);
+  });
+
+  it("creates and updates webshop codes", () => {
+    const result = plan([
+      sheet("Webshop codes", [
+        ["Part number", "Webshop", "Code"],
+        ["A-1", "webshop si", "SI-100"],
+        ["A-2", "Webshop SI", "SI-2"],
+        ["A-2", "Webshop HR", "HR-2"],
+      ]),
+    ]);
+    expect(result.operations.upsertWebshopLinks.map((l) => [l.partNumber, l.articleCode, l.exists])).toEqual([
+      ["A-1", "SI-100", true],
+      ["A-2", "SI-2", false],
+    ]);
+    expect(result.issues[0].message).toContain('Webshop "Webshop HR" not found');
+  });
+});

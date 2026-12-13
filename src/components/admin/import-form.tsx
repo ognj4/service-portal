@@ -1,0 +1,235 @@
+"use client";
+// Forma za uvoz: izbor fajla → "Check file" (pregled) → "Import" (potvrda).
+// Fajl se čuva u stanju komponente i šalje i za pregled i za uvoz; forma se ne resetuje.
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import type { ImportState } from "@/app/admin/import/actions";
+import type { ImportPreview } from "@/lib/import/import";
+
+const KIND_LABELS: Record<string, string> = {
+  brands: "Brands",
+  categories: "Categories",
+  products: "Products",
+  parts: "Spare parts",
+  productParts: "Product parts lists",
+  webshopCodes: "Webshop codes",
+};
+
+const ACTION_LABELS = { create: "New", update: "Update", delete: "Remove" } as const;
+
+export function ImportForm({
+  check,
+  run,
+}: {
+  check: (formData: FormData) => Promise<ImportState>;
+  run: (formData: FormData) => Promise<ImportState>;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [replaceLists, setReplaceLists] = useState(false);
+  const [state, setState] = useState<ImportState>({});
+  const [inputKey, setInputKey] = useState(0);
+  const [pending, startTransition] = useTransition();
+
+  const send = (action: typeof check, sha256?: string) => {
+    if (!file) return;
+    const formData = new FormData();
+    formData.set("file", file);
+    if (replaceLists) formData.set("replaceLists", "on");
+    if (sha256) formData.set("sha256", sha256);
+    startTransition(async () => {
+      const result = await action(formData);
+      setState(result);
+      if (result.applied) {
+        setFile(null);
+        setInputKey((k) => k + 1);
+      }
+    });
+  };
+
+  const preview = state.applied ? undefined : state.preview;
+
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-4 rounded-xl border p-5">
+        <div className="grid gap-2">
+          <Label htmlFor="import-file">File (.xlsx or .csv, up to 10 MB)</Label>
+          <input
+            key={inputKey}
+            id="import-file"
+            type="file"
+            accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setState({});
+            }}
+            className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+          />
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={replaceLists}
+            onChange={(event) => {
+              setReplaceLists(event.target.checked);
+              setState((s) => (s.applied ? s : {}));
+            }}
+          />
+          <span>
+            Replace whole parts lists
+            <span className="block text-muted-foreground">
+              For each product in the Product parts sheet, rows that are not in the file are removed and the order follows
+              the file. Without this, rows are only added or updated.
+            </span>
+          </span>
+        </label>
+        <div>
+          <Button type="button" onClick={() => send(check)} disabled={!file || pending}>
+            {pending && !preview ? "Checking…" : "Check file"}
+          </Button>
+        </div>
+      </div>
+
+      {state.error && (
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.applied && state.message && (
+        <p role="status" className="rounded-md border border-green-600/40 bg-green-600/10 px-3 py-2 text-sm text-green-800 dark:text-green-300">
+          {state.message}
+        </p>
+      )}
+      {state.applied && state.preview && <SheetTable preview={state.preview} />}
+
+      {preview && (
+        <PreviewView
+          preview={preview}
+          pending={pending}
+          onImport={() => {
+            if (window.confirm(`Import ${preview.totalChanges} changes from ${preview.fileName}?`)) send(run, preview.sha256);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SheetTable({ preview }: { preview: ImportPreview }) {
+  if (preview.sheets.length === 0) return null;
+  return (
+    <div className="overflow-x-auto rounded-xl border">
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-left">
+          <tr>
+            <th className="px-3 py-2 font-medium">Sheet</th>
+            <th className="px-3 py-2 font-medium">Data</th>
+            <th className="px-3 py-2 text-right font-medium">Rows</th>
+            <th className="px-3 py-2 text-right font-medium">New</th>
+            <th className="px-3 py-2 text-right font-medium">Updated</th>
+            <th className="px-3 py-2 text-right font-medium">Unchanged</th>
+            <th className="px-3 py-2 text-right font-medium">Removed</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {preview.sheets.map((s) => (
+            <tr key={s.sheet}>
+              <td className="px-3 py-2">{s.sheet}</td>
+              <td className="px-3 py-2 text-muted-foreground">{KIND_LABELS[s.kind]}</td>
+              <td className="px-3 py-2 text-right">{s.rows}</td>
+              <td className="px-3 py-2 text-right">{s.create}</td>
+              <td className="px-3 py-2 text-right">{s.update}</td>
+              <td className="px-3 py-2 text-right">{s.unchanged}</td>
+              <td className="px-3 py-2 text-right">{s.delete}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; pending: boolean; onImport: () => void }) {
+  const errors = preview.issues.filter((i) => i.level === "error");
+  const warnings = preview.issues.filter((i) => i.level === "warning");
+  const where = (i: { sheet: string; row: number | null }) => [i.sheet, i.row ? `row ${i.row}` : ""].filter(Boolean).join(", ");
+
+  return (
+    <section className="grid gap-4">
+      <h2 className="text-lg font-semibold">Preview: {preview.fileName}</h2>
+      <SheetTable preview={preview} />
+
+      {errors.length > 0 && (
+        <div className="grid gap-2 rounded-xl border border-destructive/40 p-4">
+          <p className="font-medium text-destructive">
+            {errors.length} {errors.length === 1 ? "error" : "errors"}. Fix the file and check it again; nothing will be imported.
+          </p>
+          <IssueList items={errors} where={where} />
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <div className="grid gap-2 rounded-xl border border-amber-500/50 p-4">
+          <p className="font-medium text-amber-700 dark:text-amber-400">
+            {warnings.length} {warnings.length === 1 ? "warning" : "warnings"}
+          </p>
+          <IssueList items={warnings} where={where} />
+        </div>
+      )}
+      {preview.totalIssues > preview.issues.length && (
+        <p className="text-sm text-muted-foreground">Showing the first {preview.issues.length} of {preview.totalIssues} messages.</p>
+      )}
+
+      {preview.totalChanges === 0 ? (
+        errors.length === 0 && <p className="text-sm text-muted-foreground">No changes: the portal already has this data.</p>
+      ) : (
+        <div className="grid gap-2">
+          <h3 className="font-medium">Changes ({preview.totalChanges})</h3>
+          <ul className="max-h-96 divide-y overflow-y-auto rounded-xl border text-sm">
+            {preview.changes.map((c, i) => (
+              <li key={i} className="flex gap-3 px-3 py-1.5">
+                <span
+                  className={
+                    c.action === "delete"
+                      ? "w-16 shrink-0 text-destructive"
+                      : c.action === "create"
+                        ? "w-16 shrink-0 text-green-700 dark:text-green-400"
+                        : "w-16 shrink-0 text-muted-foreground"
+                  }
+                >
+                  {ACTION_LABELS[c.action]}
+                </span>
+                <span className="min-w-0 flex-1">{c.text}</span>
+                <span className="shrink-0 text-muted-foreground">{where(c)}</span>
+              </li>
+            ))}
+          </ul>
+          {preview.totalChanges > preview.changes.length && (
+            <p className="text-sm text-muted-foreground">Showing the first {preview.changes.length} of {preview.totalChanges} changes.</p>
+          )}
+        </div>
+      )}
+
+      {preview.canApply && (
+        <div>
+          <Button type="button" onClick={onImport} disabled={pending}>
+            {pending ? "Importing…" : `Import ${preview.totalChanges} changes`}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function IssueList({ items, where }: { items: { sheet: string; row: number | null; message: string }[]; where: (i: { sheet: string; row: number | null }) => string }) {
+  return (
+    <ul className="grid max-h-72 gap-1 overflow-y-auto text-sm">
+      {items.map((item, i) => (
+        <li key={i}>
+          {where(item) && <span className="text-muted-foreground">{where(item)}: </span>}
+          {item.message}
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -13,7 +13,8 @@ export type AuditAction =
   | "UPDATE"
   | "ARCHIVE"
   | "DELETE"
-  | "PUBLISH";
+  | "PUBLISH"
+  | "IMPORT";
 
 export async function writeAudit(entry: {
   action: AuditAction;

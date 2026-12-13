@@ -1,0 +1,188 @@
+// Vrste listova u fajlu za uvoz i njihove kolone. Kolone se prepoznaju po nazivu u prvom redu,
+// bez obzira na velika/mala slova, razmake i kvačice, a prihvataju se i srpski nazivi.
+// Čiste funkcije, bez baze.
+
+export type ImportKind = "brands" | "categories" | "products" | "parts" | "productParts" | "webshopCodes";
+
+export type ColumnDef = { key: string; label: string; aliases: string[]; required?: boolean; help: string };
+
+export type KindDef = { kind: ImportKind; sheetName: string; sheetAliases: string[]; title: string; columns: ColumnDef[] };
+
+const articleNumber: ColumnDef = {
+  key: "articleNumber",
+  label: "Article number",
+  aliases: ["article no", "article", "sifra artikla", "artikal", "product article number"],
+  required: true,
+  help: "Article number of the product (must be unique in the portal).",
+};
+
+const partNumber: ColumnDef = {
+  key: "partNumber",
+  label: "Part number",
+  aliases: ["part no", "part", "sifra dela", "deo"],
+  required: true,
+  help: "Our part number.",
+};
+
+const description: ColumnDef = { key: "description", label: "Description", aliases: ["opis"], help: "" };
+const order: ColumnDef = { key: "sortOrder", label: "Order", aliases: ["sort order", "redosled"], help: "Whole number; smaller is shown first. 0 if empty." };
+const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
+
+export const KINDS: KindDef[] = [
+  {
+    kind: "brands",
+    sheetName: "Brands",
+    sheetAliases: ["brands", "brendovi"],
+    title: "Brands",
+    columns: [
+      { key: "name", label: "Name", aliases: ["naziv", "brand", "brend"], required: true, help: "Brand name. An existing brand with this name is updated." },
+      { key: "slug", label: "Address", aliases: ["slug", "url", "adresa"], help: 'Part of the link, e.g. "villager". Made from the name if empty. Used only for new brands.' },
+      description,
+      order,
+      recordStatus,
+    ],
+  },
+  {
+    kind: "categories",
+    sheetName: "Categories",
+    sheetAliases: ["categories", "kategorije", "programs", "programi"],
+    title: "Categories",
+    columns: [
+      { key: "brand", label: "Brand", aliases: ["brend"], required: true, help: "Brand name (from the portal or the Brands sheet)." },
+      {
+        key: "category",
+        label: "Category",
+        aliases: ["kategorija", "category path", "path", "putanja"],
+        required: true,
+        help: 'Name, or path for a subcategory: "Garden tools > Cultivators". Missing levels of the path are created.',
+      },
+      { key: "slug", label: "Address", aliases: ["slug", "url", "adresa"], help: "Part of the link. Made from the name if empty. Used only for new categories." },
+      description,
+      order,
+      recordStatus,
+    ],
+  },
+  {
+    kind: "products",
+    sheetName: "Products",
+    sheetAliases: ["products", "proizvodi", "uredjaji", "modeli", "models"],
+    title: "Products",
+    columns: [
+      articleNumber,
+      { key: "name", label: "Name", aliases: ["naziv", "commercial name", "product name"], help: "Commercial name. Required for new products." },
+      { key: "modelDesignation", label: "Model designation", aliases: ["model", "oznaka modela"], help: "Required for new products." },
+      { key: "brand", label: "Brand", aliases: ["brend"], help: "Brand name. Required for new products." },
+      {
+        key: "category",
+        label: "Category",
+        aliases: ["kategorija", "category path", "vrsta proizvoda"],
+        help: 'Category of the brand, by name or path (e.g. "Garden tools > Cultivators"). Required for new products; for an existing product it becomes the main category.',
+      },
+      { key: "description", label: "Description", aliases: ["opis"], help: "" },
+      { key: "oemDesignation", label: "OEM designation", aliases: ["oem oznaka", "factory designation"], help: "" },
+      { key: "oemManufacturer", label: "OEM manufacturer", aliases: ["proizvodjac", "manufacturer"], help: "" },
+      { key: "ean", label: "EAN", aliases: ["barcode", "barkod"], help: "8, 12, 13 or 14 digits." },
+      { key: "lifecycleStatus", label: "Lifecycle status", aliases: ["lifecycle", "status"], help: "Active or Discontinued." },
+    ],
+  },
+  {
+    kind: "parts",
+    sheetName: "Parts",
+    sheetAliases: ["parts", "spare parts", "delovi", "rezervni delovi"],
+    title: "Spare parts",
+    columns: [
+      partNumber,
+      { key: "name", label: "Name", aliases: ["naziv", "part name", "naziv dela"], help: "Required for new parts." },
+      { key: "description", label: "Description", aliases: ["opis"], help: "" },
+      { key: "oemPartNumber", label: "OEM part number", aliases: ["oem number", "oem", "fabricka sifra"], help: "" },
+      { key: "status", label: "Status", aliases: [], help: "Active, Discontinued or Archived." },
+      { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },
+      { key: "supersessionNote", label: "Replacement note", aliases: ["supersession note", "napomena zamene"], help: "" },
+    ],
+  },
+  {
+    kind: "productParts",
+    sheetName: "Product parts",
+    sheetAliases: ["product parts", "parts lists", "parts list", "delovi uredjaja", "liste delova", "spisak delova"],
+    title: "Product parts lists",
+    columns: [
+      { ...articleNumber, help: "Article number of the product." },
+      { key: "revision", label: "Revision", aliases: ["revizija"], help: "Empty = all revisions. A revision that does not exist yet is created (as draft)." },
+      { key: "position", label: "Position", aliases: ["pos", "pozicija", "item"], help: 'Number from the drawing, e.g. "12" or "12a".' },
+      { ...partNumber, help: "Part number. A new part is created if Part name is filled in." },
+      { key: "partName", label: "Part name", aliases: ["naziv dela", "name", "naziv"], help: "Needed only for parts that do not exist yet." },
+      { key: "quantity", label: "Quantity", aliases: ["qty", "kolicina", "kom"], help: "Whole number, 1 if empty." },
+      { key: "notes", label: "Notes", aliases: ["note", "napomena"], help: "" },
+    ],
+  },
+  {
+    kind: "webshopCodes",
+    sheetName: "Webshop codes",
+    sheetAliases: ["webshop codes", "webshops", "webshop", "sifre webshop", "webshop sifre"],
+    title: "Webshop codes",
+    columns: [
+      partNumber,
+      { key: "webshop", label: "Webshop", aliases: ["shop", "prodavnica"], required: true, help: "Webshop name, exactly as in Admin > Webshops." },
+      { key: "code", label: "Code", aliases: ["webshop code", "article code", "sifra na webshopu", "sifra"], required: true, help: "Code of the part on that webshop." },
+      { key: "url", label: "URL", aliases: ["link"], help: "Exact link to the product. Empty = link from the webshop template." },
+      { key: "externalId", label: "External ID", aliases: ["id on webshop", "webshop id"], help: "" },
+    ],
+  },
+];
+
+export const KIND_BY_NAME = Object.fromEntries(KINDS.map((k) => [k.kind, k])) as Record<ImportKind, KindDef>;
+
+/** Listovi koji se uvek preskaču (uputstvo u šablonu). */
+const IGNORED_SHEETS = ["instructions", "uputstvo", "readme", "help"];
+
+/** "Šifra dela" → "sifradela": mala slova, bez kvačica, razmaka i znakova. */
+export function normalizeHeader(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/gi, "dj")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+export function isIgnoredSheet(name: string): boolean {
+  return IGNORED_SHEETS.includes(normalizeHeader(name));
+}
+
+/** Za svaku kolonu lista: ključ polja ili null ako kolona nije prepoznata. */
+export function mapHeaders(kind: ImportKind, headers: string[]): (string | null)[] {
+  const lookup = new Map<string, string>();
+  for (const column of KIND_BY_NAME[kind].columns) {
+    for (const name of [column.label, column.key, ...column.aliases]) {
+      const key = normalizeHeader(name);
+      if (!lookup.has(key)) lookup.set(key, column.key);
+    }
+  }
+  const used = new Set<string>();
+  return headers.map((header) => {
+    const key = lookup.get(normalizeHeader(header));
+    if (!key || used.has(key)) return null;
+    used.add(key);
+    return key;
+  });
+}
+
+/**
+ * Vrsta lista: prvo po nazivu lista (kao u šablonu), a ako naziv nije poznat, po kolonama.
+ * null: list nije prepoznat.
+ */
+export function detectKind(sheetName: string, headers: string[]): ImportKind | null {
+  const byName = KINDS.find((k) => k.sheetAliases.some((alias) => normalizeHeader(alias) === normalizeHeader(sheetName)));
+  if (byName) return byName.kind;
+
+  const has = (kind: ImportKind, ...keys: string[]) => {
+    const mapped = new Set(mapHeaders(kind, headers));
+    return keys.every((key) => mapped.has(key));
+  };
+  if (has("webshopCodes", "partNumber", "webshop", "code")) return "webshopCodes";
+  if (has("productParts", "articleNumber", "partNumber")) return "productParts";
+  if (has("products", "articleNumber", "modelDesignation") || has("products", "articleNumber", "brand")) return "products";
+  if (has("categories", "brand", "category")) return "categories";
+  if (has("parts", "partNumber", "name")) return "parts";
+  return null;
+}
