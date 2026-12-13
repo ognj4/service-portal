@@ -8,5 +8,4 @@ export const DrawingSchema = z.object({
 
 export const DRAWING_FIELDS = ["title", "revisionId"] as const;
 
-export const DRAWING_PDF_ACCEPT = ".pdf,application/pdf";
 export const DRAWING_SVG_ACCEPT = ".svg,image/svg+xml";

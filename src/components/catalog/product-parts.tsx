@@ -5,8 +5,7 @@
 // Uz deo koji je zamenjen prikazujemo novi deo.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, ExternalLink, Eye } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ExternalLink } from "lucide-react";
 import { DrawingViewer } from "./drawing-viewer";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
@@ -37,8 +36,7 @@ export type ProductDrawing = {
   id: string;
   title: string;
   revisionLabel: string | null;
-  pdfFileId: string | null;
-  svg: string | null;
+  svg: string;
 };
 
 function PartLink({ part }: { part: { id: string; partNumber: string; status: PartStatus } }) {
@@ -91,10 +89,11 @@ export function ProductParts({
   }, [visible]);
 
   if (rows.length === 0 && drawings.length === 0) return null;
-  const revisionColumn = showRevision && visible.some((r) => r.productRevisionId !== null);
+  const showRevisions = showRevision && visible.some((r) => r.productRevisionId !== null);
   const shopColumn = Object.keys(shopLinks).length > 0;
-  // Pored crteža tabela je uža: šifra i naziv dela su u jednoj koloni.
+  // Pored crteža tabela je uža: šifra, naziv i revizija dela su u jednoj koloni.
   const compact = !!drawing;
+  const revisionColumn = showRevisions && !compact;
   const pad = compact ? "px-3 py-2" : "px-4 py-2";
 
   function choose(key: string) {
@@ -123,30 +122,10 @@ export function ProductParts({
         </nav>
       )}
 
-      <div className={cn("grid gap-4", drawing && "items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
+      <div className={cn("grid gap-4", compact && "items-start lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]")}>
         {drawing && (
-          <div className="grid gap-2 lg:sticky lg:top-4">
-            {drawing.svg ? (
-              <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
-            ) : (
-              <p className="rounded-xl border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-                This drawing is available as PDF.
-              </p>
-            )}
-            {drawing.pdfFileId && (
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`/api/files/${drawing.pdfFileId}`} target="_blank" rel="noreferrer">
-                    <Eye /> View PDF
-                  </a>
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`/api/files/${drawing.pdfFileId}?download`}>
-                    <Download /> Download PDF
-                  </a>
-                </Button>
-              </div>
-            )}
+          <div className="lg:sticky lg:top-4">
+            <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
           </div>
         )}
 
@@ -157,7 +136,7 @@ export function ProductParts({
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
-                  <th className={cn(pad, "w-14 font-medium")}>Pos.</th>
+                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>Pos.</th>
                   {compact ? (
                     <th className={cn(pad, "font-medium")}>Part</th>
                   ) : (
@@ -166,7 +145,7 @@ export function ProductParts({
                       <th className={cn(pad, "font-medium")}>Name</th>
                     </>
                   )}
-                  <th className={cn(pad, "w-14 font-medium")}>Qty</th>
+                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>Qty</th>
                   {revisionColumn && <th className={cn(pad, "w-20 font-medium")}>Rev.</th>}
                   {shopColumn && <th className={cn(pad, "font-medium", !compact && "w-40")}>Webshop</th>}
                 </tr>
@@ -180,17 +159,26 @@ export function ProductParts({
                       key={id}
                       data-row-key={key ?? undefined}
                       aria-selected={drawing ? active : undefined}
-                      onClick={drawing?.svg && key && labels.has(key) ? () => setSelected(key) : undefined}
+                      onClick={drawing && key && labels.has(key) ? () => setSelected(key) : undefined}
                       className={cn(
                         "align-top transition-colors",
-                        drawing?.svg && key && "cursor-pointer hover:bg-muted/50",
+                        drawing && key && "cursor-pointer hover:bg-muted/50",
                         active && "bg-primary/10 hover:bg-primary/15",
                       )}
                     >
                       <td className={cn(pad, "font-medium", active && "text-primary")}>{position ?? "—"}</td>
                       <td className={pad}>
                         <PartLink part={part} />
-                        {compact && <div>{part.name}</div>}
+                        {compact && (
+                          <div className="break-words">
+                            {part.name}
+                            {showRevisions && productRevision && (
+                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
+                                Rev. {productRevision.label}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {compact && notes && <div className="text-xs text-muted-foreground">{notes}</div>}
                         {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
                           <div className="mt-1 text-xs">
@@ -202,7 +190,7 @@ export function ProductParts({
                         )}
                       </td>
                       {!compact && (
-                        <td className={pad}>
+                        <td className={cn(pad, "break-words")}>
                           {part.name}
                           {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
                         </td>

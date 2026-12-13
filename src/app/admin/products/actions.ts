@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
-import { releaseDrawingFiles, releaseFile } from "@/lib/storage/files";
+import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import {
   PRODUCT_FIELDS,
@@ -142,11 +142,11 @@ export async function deleteProduct(id: string): Promise<DeleteState> {
   // Slike se brišu zajedno sa uređajem; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
   const [images, drawings] = await Promise.all([
     db.productImage.findMany({ where: { productModelId: id }, select: { fileId: true } }),
-    db.drawing.findMany({ where: { productModelId: id }, select: { pdfFileId: true, svgFileId: true } }),
+    db.drawing.findMany({ where: { productModelId: id }, select: { svgFileId: true } }),
   ]);
   await db.productModel.delete({ where: { id } });
   for (const image of images) await releaseFile(image.fileId);
-  for (const drawing of drawings) await releaseDrawingFiles(drawing);
+  for (const drawing of drawings) await releaseFile(drawing.svgFileId);
   if (coverFileId) await releaseFile(coverFileId);
   await writeAudit({
     action: "DELETE",

@@ -146,7 +146,6 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       select: {
         id: true,
         title: true,
-        pdfFileId: true,
         productRevision: { select: { label: true } },
         svgFile: { select: { storageKey: true } },
       },
@@ -161,8 +160,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       id: d.id,
       title: d.title,
       revisionLabel: revision ? null : (d.productRevision?.label ?? null),
-      pdfFileId: d.pdfFileId,
-      svg: d.svgFile ? (await getObjectBytes(d.svgFile.storageKey)).toString("utf8") : null,
+      svg: (await getObjectBytes(d.svgFile.storageKey)).toString("utf8"),
     })),
   );
 

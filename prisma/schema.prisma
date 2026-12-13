@@ -292,7 +292,6 @@ model StoredFile {
   documentVersions DocumentVersion[]
   productCovers    ProductModel[]    @relation("ProductCover")
   partImages       SparePart[]       @relation("SparePartImage")
-  drawingPdfs      Drawing[]         @relation("DrawingPdf")
   drawingSvgs      Drawing[]         @relation("DrawingSvg")
 
   @@index([sha256])
@@ -509,7 +508,8 @@ model ProductPart {
   @@index([partId])
 }
 
-// Crtež (exploded view) uređaja: PDF, SVG ili oba. SVG je očišćen pri uploadu.
+// Interaktivni crtež (exploded view) uređaja u SVG-u, očišćen pri uploadu. PDF crteži idu u
+// dokumente (vrsta Exploded view).
 // Brojevi na SVG crtežu se povezuju sa pozicijama delova (ProductPart.position).
 model Drawing {
   id        String   @id @default(cuid())
@@ -522,10 +522,8 @@ model Drawing {
   productModel      ProductModel     @relation(fields: [productModelId], references: [id], onDelete: Cascade)
   productRevisionId String? // samo za jednu reviziju; prazno = sve revizije (i kad se revizija obriše)
   productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: SetNull)
-  pdfFileId         String?
-  pdfFile           StoredFile?      @relation("DrawingPdf", fields: [pdfFileId], references: [id])
-  svgFileId         String?
-  svgFile           StoredFile?      @relation("DrawingSvg", fields: [svgFileId], references: [id])
+  svgFileId         String
+  svgFile           StoredFile       @relation("DrawingSvg", fields: [svgFileId], references: [id])
   svgPositions      String[]         @default([]) // brojevi pronađeni na SVG crtežu (pri uploadu)
   parts             ProductPart[]
 

@@ -1,11 +1,11 @@
 "use client";
-// Forma crteža: naziv, revizija i fajlovi (PDF, SVG ili oba). Ista forma za novi crtež i za izmenu.
+// Forma crteža: naziv, revizija i SVG fajl. Ista forma za novi crtež i za izmenu.
 import { useActionState, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
-import { DRAWING_PDF_ACCEPT, DRAWING_SVG_ACCEPT } from "@/lib/drawings/drawings";
+import { DRAWING_SVG_ACCEPT } from "@/lib/drawings/drawings";
 import type { FormState } from "@/lib/auth/validation";
 
 type State = FormState & { attempt?: number };
@@ -19,14 +19,12 @@ export function DrawingForm({
   action: serverAction,
   initial,
   revisions,
-  hasPdf,
   hasSvg,
   submitLabel,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: { title: string; revisionId: string };
   revisions: { id: string; label: string }[];
-  hasPdf?: boolean;
   hasSvg?: boolean;
   submitLabel: string;
 }) {
@@ -72,21 +70,14 @@ export function DrawingForm({
           {errors.revisionId && <p className="text-sm text-destructive">{errors.revisionId.join(" ")}</p>}
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid content-start gap-2">
-          <Label htmlFor={`${id}-pdf`}>{hasPdf ? "Replace PDF" : "PDF (optional)"}</Label>
-          <input id={`${id}-pdf`} name="pdf" type="file" accept={DRAWING_PDF_ACCEPT} className={fileClass} />
-          <p className="text-xs text-muted-foreground">For viewing and download. Up to 50 MB.</p>
-          {errors.pdf && <p className="text-sm text-destructive">{errors.pdf.join(" ")}</p>}
-        </div>
-        <div className="grid content-start gap-2">
-          <Label htmlFor={`${id}-svg`}>{hasSvg ? "Replace SVG" : "SVG (optional)"}</Label>
-          <input id={`${id}-svg`} name="svg" type="file" accept={DRAWING_SVG_ACCEPT} className={fileClass} />
-          <p className="text-xs text-muted-foreground">
-            Interactive drawing. Numbers on it are matched to the Pos. column. Up to 20 MB.
-          </p>
-          {errors.svg && <p className="text-sm text-destructive">{errors.svg.join(" ")}</p>}
-        </div>
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`${id}-svg`}>{hasSvg ? "Replace SVG (optional)" : "SVG file"}</Label>
+        <input id={`${id}-svg`} name="svg" type="file" accept={DRAWING_SVG_ACCEPT} required={!hasSvg} className={fileClass} />
+        <p className="text-xs text-muted-foreground">
+          Numbers on the drawing are matched to the Pos. column of the spare parts table. Up to 20 MB. PDF drawings go to
+          Documents, type Exploded view.
+        </p>
+        {errors.svg && <p className="text-sm text-destructive">{errors.svg.join(" ")}</p>}
       </div>
       <div>
         <Button type="submit" disabled={pending}>

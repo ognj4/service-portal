@@ -13,7 +13,7 @@ import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
 import { mappingReport } from "@/lib/drawings/positions";
 import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
-import { createDrawing, deleteDrawing, removeDrawingFile, updateDrawing } from "../drawing-actions";
+import { createDrawing, deleteDrawing, updateDrawing } from "../drawing-actions";
 import { saveProductSpecs } from "@/app/admin/specifications/actions";
 import { productSpecContext } from "@/app/admin/specifications/context";
 import { Button } from "@/components/ui/button";
@@ -333,11 +333,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
     db.drawing.findMany({
       where: { productModelId: productId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      include: {
-        productRevision: { select: { label: true } },
-        pdfFile: { select: { id: true, originalName: true } },
-        svgFile: { select: { id: true, originalName: true } },
-      },
+      include: { productRevision: { select: { label: true } } },
     }),
     db.productPart.findMany({
       where: { productModelId: productId },
@@ -347,9 +343,13 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
   return (
     <section className="grid gap-6">
       <p className="text-sm text-muted-foreground">
-        Exploded views of the product. Upload a PDF, an SVG or both. On an SVG, numbers that match the Pos. column of the
-        spare parts table become clickable for users. With more than one drawing, choose each part&apos;s drawing in the
-        spare parts table.
+        Interactive exploded views (SVG). Numbers on the drawing that match the Pos. column of the spare parts table
+        become clickable for users. With more than one drawing, choose each part&apos;s drawing in the spare parts table.
+        PDF drawings go to{" "}
+        <Link href={`/admin/products/${productId}?tab=documents`} className="underline">
+          Documents
+        </Link>{" "}
+        as type Exploded view.
       </p>
       {drawings.map((drawing) => {
         // Delovi ovog crteža (i revizije crteža, ako je crtež samo za jednu reviziju).
@@ -359,12 +359,10 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
         const report = mappingReport(drawing.svgPositions, own.map((r) => r.position));
         const positioned = new Set(own.map((r) => r.position?.trim().toLowerCase()).filter(Boolean)).size;
         const indicators: [string, boolean, string][] = [
-          ["PDF", !!drawing.pdfFile, drawing.pdfFile ? "Available" : "Missing"],
-          ["SVG", !!drawing.svgFile, drawing.svgFile ? "Available" : "Missing"],
           [
             "Interactive mapping",
-            !!drawing.svgFile && positioned > 0 && report.missing.length === 0,
-            drawing.svgFile ? `${positioned - report.missing.length} of ${positioned} positions found` : "Needs an SVG",
+            positioned > 0 && report.missing.length === 0,
+            `${positioned - report.missing.length} of ${positioned} positions found`,
           ],
           ["Spare parts list", own.length > 0, own.length === 1 ? "1 part" : `${own.length} parts`],
         ];
@@ -382,7 +380,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
               </form>
             </div>
 
-            <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
               {indicators.map(([label, ok, text]) => (
                 <li key={label} className={cn("rounded-lg border px-3 py-2", ok ? "border-green-600/30 bg-green-600/5" : "bg-muted/40")}>
                   <div className="font-medium">
@@ -393,7 +391,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
               ))}
             </ul>
 
-            {drawing.svgFile && (report.missing.length > 0 || report.unused.length > 0) && (
+            {(report.missing.length > 0 || report.unused.length > 0) && (
               <div className="grid gap-1 rounded-lg bg-amber-500/10 px-4 py-3 text-sm">
                 {report.missing.length > 0 && (
                   <p>
@@ -409,35 +407,8 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
             )}
 
             <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
-              <div className="grid content-start gap-2 text-sm">
-                {drawing.svgFile ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- crtež sa zaštićene adrese, bez optimizacije
-                  <img src={`/api/files/${drawing.svgFile.id}`} alt={drawing.title} className="aspect-[4/3] w-full rounded-lg border bg-white object-contain" />
-                ) : (
-                  <div className="grid aspect-[4/3] place-items-center rounded-lg border bg-muted/40 text-muted-foreground">PDF only</div>
-                )}
-                {drawing.pdfFile && (
-                  <div className="flex flex-wrap items-center gap-x-3">
-                    <a href={`/api/files/${drawing.pdfFile.id}`} target="_blank" rel="noreferrer" className="hover:underline">
-                      View PDF
-                    </a>
-                    {drawing.svgFile && (
-                      <form action={removeDrawingFile.bind(null, drawing.id, "pdf")}>
-                        <ConfirmButton variant="link" size="sm" className="h-auto p-0 text-muted-foreground" confirmText="Remove the PDF from this drawing?">
-                          Remove PDF
-                        </ConfirmButton>
-                      </form>
-                    )}
-                  </div>
-                )}
-                {drawing.svgFile && drawing.pdfFile && (
-                  <form action={removeDrawingFile.bind(null, drawing.id, "svg")}>
-                    <ConfirmButton variant="link" size="sm" className="h-auto p-0 text-muted-foreground" confirmText="Remove the SVG from this drawing?">
-                      Remove SVG
-                    </ConfirmButton>
-                  </form>
-                )}
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element -- crtež sa zaštićene adrese, bez optimizacije */}
+              <img src={`/api/files/${drawing.svgFileId}`} alt={drawing.title} className="aspect-[4/3] w-full rounded-lg border bg-white object-contain" />
               <details className="self-start rounded-lg border px-4 py-3">
                 <summary className="cursor-pointer text-sm font-medium">Edit drawing</summary>
                 <div className="pt-4">
@@ -445,8 +416,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
                     action={updateDrawing.bind(null, drawing.id)}
                     initial={{ title: drawing.title, revisionId: drawing.productRevisionId ?? "" }}
                     revisions={revisions}
-                    hasPdf={!!drawing.pdfFile}
-                    hasSvg={!!drawing.svgFile}
+                    hasSvg
                     submitLabel="Save"
                   />
                 </div>

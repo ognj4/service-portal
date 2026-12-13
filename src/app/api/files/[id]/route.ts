@@ -24,7 +24,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       productCovers: { where: { publishStatus: "PUBLISHED" }, select: { id: true }, take: 1 },
       partImages: { where: { status: { not: "ARCHIVED" } }, select: { id: true }, take: 1 },
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
-      drawingPdfs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       drawingSvgs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       documentVersions: {
         where: { document: { publishStatus: "PUBLISHED" } },
@@ -43,7 +42,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         file.categoryImages,
         file.productCovers,
         file.partImages,
-        file.drawingPdfs,
         file.drawingSvgs,
       ].some(
         (uses) => uses.length > 0,
