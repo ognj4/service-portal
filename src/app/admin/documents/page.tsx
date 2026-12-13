@@ -25,6 +25,9 @@ export default function DocumentsPage(props: PageProps<"/admin/documents">) {
           <Button variant="outline" asChild>
             <Link href="/admin/document-types">Document types</Link>
           </Button>
+          <Button variant="outline" asChild>
+            <Link href="/admin/documents/bulk">Bulk upload</Link>
+          </Button>
           <Button asChild>
             <Link href="/admin/documents/new">New document</Link>
           </Button>
