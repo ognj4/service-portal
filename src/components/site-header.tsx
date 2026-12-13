@@ -6,6 +6,8 @@ import { logout } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
+import { unreadNotificationCount } from "@/lib/notifications/notifications";
+import { Bell } from "lucide-react";
 
 export function SiteHeader() {
   return (
@@ -28,6 +30,7 @@ export function SiteHeader() {
 async function UserMenu() {
   const user = await getCurrentUser();
   if (!user) return null;
+  const unread = await unreadNotificationCount(user.id);
   return (
     <>
       <span className="hidden text-sm text-muted-foreground sm:inline">
@@ -44,6 +47,16 @@ async function UserMenu() {
       </Button>
       <Button variant="ghost" size="sm" asChild>
         <Link href="/favorites">Favorites</Link>
+      </Button>
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="/notifications" prefetch={false} aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"} className="relative">
+          <Bell className="size-4" aria-hidden />
+          {unread > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </Link>
       </Button>
       <Button variant="ghost" size="sm" asChild>
         <Link href="/change-password">Password</Link>

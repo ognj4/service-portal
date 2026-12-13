@@ -23,6 +23,8 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import { DocumentForm, VersionUploadForm } from "@/components/admin/document-form";
 import { DocumentLinkForm } from "@/components/admin/document-link-form";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
+import { NotificationPanel } from "@/components/admin/notification-panel";
+import { notifyDocumentVersion } from "@/app/admin/notifications/actions";
 import type { PublishStatus } from "@/generated/prisma/enums";
 
 export const metadata: Metadata = { title: "Document · Admin · Service Portal" };
@@ -57,6 +59,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
           include: {
             file: { select: { id: true, originalName: true, sizeBytes: true, mimeType: true } },
             uploadedBy: { select: { username: true } },
+            notification: { select: { id: true } },
           },
         },
         links: {
@@ -225,6 +228,18 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
             </tbody>
           </table>
         </div>
+        {current && (
+          <div className="grid gap-2 rounded-xl border p-4">
+            <h3 className="text-sm font-medium">Notify users about version {current.versionLabel}</h3>
+            <NotificationPanel
+              notificationId={current.notification?.id ?? null}
+              published={document.publishStatus === "PUBLISHED"}
+              notifyAction={notifyDocumentVersion.bind(null, document.id)}
+              path={`/admin/documents/${document.id}`}
+              what={document.versions.length === 1 ? "this document" : `version ${current.versionLabel}`}
+            />
+          </div>
+        )}
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer text-sm font-medium">Upload a new version</summary>
           <div className="pt-4">

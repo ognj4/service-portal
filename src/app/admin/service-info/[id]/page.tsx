@@ -22,6 +22,8 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import { DocumentLinkForm } from "@/components/admin/document-link-form";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import { ServiceInfoForm } from "@/components/admin/service-info-form";
+import { NotificationPanel } from "@/components/admin/notification-panel";
+import { notifyServiceInfo } from "@/app/admin/notifications/actions";
 import type { PublishStatus } from "@/generated/prisma/enums";
 
 export const metadata: Metadata = { title: "Service info · Admin · Service Portal" };
@@ -49,6 +51,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
       where: { id },
       include: {
         brand: { select: { name: true } },
+        notification: { select: { id: true } },
         file: { select: { id: true, originalName: true, sizeBytes: true, mimeType: true } },
         links: {
           orderBy: { createdAt: "asc" },
@@ -134,6 +137,17 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
         ) : (
           <p className="text-sm text-muted-foreground">No file. Add one in the details below.</p>
         )}
+      </section>
+
+      <section className="grid gap-3 border-t pt-6">
+        <h2 className="text-lg font-semibold">Notification</h2>
+        <NotificationPanel
+          notificationId={info.notification?.id ?? null}
+          published={info.publishStatus === "PUBLISHED"}
+          notifyAction={notifyServiceInfo.bind(null, info.id)}
+          path={`/admin/service-info/${info.id}`}
+          what="this service info"
+        />
       </section>
 
       <section className="grid gap-3 border-t pt-6">

@@ -41,21 +41,22 @@ enum UserStatus {
 }
 
 model User {
-  id                 String     @id @default(cuid())
-  username           String     @unique // čuva se malim slovima, prijava ne zavisi od velikih/malih slova
-  email              String     @unique // čuva se malim slovima; služi samo za obaveštenja
-  passwordHash       String // nikad sama lozinka, samo njen hash (src/lib/auth/password.ts)
-  firstName          String
-  lastName           String
-  companyName        String
-  role               Role       @default(USER)
-  status             UserStatus @default(PENDING)
-  mustChangePassword Boolean    @default(false) // true posle privremene lozinke koju je dao admin
-  emailNotifications Boolean    @default(true)
-  approvedAt         DateTime?
-  lastLoginAt        DateTime?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  id                  String     @id @default(cuid())
+  username            String     @unique // čuva se malim slovima, prijava ne zavisi od velikih/malih slova
+  email               String     @unique // čuva se malim slovima; služi samo za obaveštenja
+  passwordHash        String // nikad sama lozinka, samo njen hash (src/lib/auth/password.ts)
+  firstName           String
+  lastName            String
+  companyName         String
+  role                Role       @default(USER)
+  status              UserStatus @default(PENDING)
+  mustChangePassword  Boolean    @default(false) // true posle privremene lozinke koju je dao admin
+  emailNotifications  Boolean    @default(true)
+  notificationsSeenAt DateTime? // kada je korisnik poslednji put otvorio Notifications (sve starije su pročitane)
+  approvedAt          DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   countryId    String
   country      Country    @relation(fields: [countryId], references: [id])
@@ -65,18 +66,20 @@ model User {
   sessions     Session[]
   auditLogs    AuditLog[]
 
-  uploadedFiles       StoredFile[]
-  productsCreated     ProductModel[]    @relation("ProductCreatedBy")
-  productsUpdated     ProductModel[]    @relation("ProductUpdatedBy")
-  documentsCreated    Document[]        @relation("DocumentCreatedBy")
-  documentsUpdated    Document[]        @relation("DocumentUpdatedBy")
-  documentVersions    DocumentVersion[]
-  partsCreated        SparePart[]       @relation("SparePartCreatedBy")
-  partsUpdated        SparePart[]       @relation("SparePartUpdatedBy")
-  favorites           Favorite[]
-  recentlyViewed      RecentlyViewed[]
-  serviceInfosCreated ServiceInfo[]     @relation("ServiceInfoCreatedBy")
-  serviceInfosUpdated ServiceInfo[]     @relation("ServiceInfoUpdatedBy")
+  uploadedFiles        StoredFile[]
+  productsCreated      ProductModel[]    @relation("ProductCreatedBy")
+  productsUpdated      ProductModel[]    @relation("ProductUpdatedBy")
+  documentsCreated     Document[]        @relation("DocumentCreatedBy")
+  documentsUpdated     Document[]        @relation("DocumentUpdatedBy")
+  documentVersions     DocumentVersion[]
+  partsCreated         SparePart[]       @relation("SparePartCreatedBy")
+  partsUpdated         SparePart[]       @relation("SparePartUpdatedBy")
+  favorites            Favorite[]
+  recentlyViewed       RecentlyViewed[]
+  serviceInfosCreated  ServiceInfo[]     @relation("ServiceInfoCreatedBy")
+  serviceInfosUpdated  ServiceInfo[]     @relation("ServiceInfoUpdatedBy")
+  notificationsCreated Notification[]
+  emailDeliveries      EmailDelivery[]
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -426,6 +429,8 @@ model DocumentVersion {
   uploadedById String?
   uploadedBy   User?   @relation(fields: [uploadedById], references: [id])
 
+  notification Notification?
+
   @@index([documentId, createdAt])
 }
 
@@ -631,7 +636,8 @@ model ServiceInfo {
   updatedById String?
   updatedBy   User?       @relation("ServiceInfoUpdatedBy", fields: [updatedById], references: [id])
 
-  links ServiceInfoLink[]
+  links        ServiceInfoLink[]
+  notification Notification?
 
   @@index([publishStatus, issueDate])
 }
@@ -650,4 +656,57 @@ model ServiceInfoLink {
 
   @@unique([serviceInfoId, productModelId, productRevisionId])
   @@index([productModelId])
+}
+
+enum NotificationKind {
+  SERVICE_INFO
+  DOCUMENT_VERSION
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Obaveštenje za sve korisnike: u portalu i mejlom. Najviše jedno po servisnoj informaciji
+// i po verziji dokumenta (@unique), pa nema duplih obaveštenja za isti događaj.
+model Notification {
+  id        String           @id @default(cuid())
+  kind      NotificationKind
+  title     String
+  message   String?
+  url       String // putanja u portalu, npr. /service-info/<id>
+  createdAt DateTime         @default(now())
+
+  serviceInfoId     String?          @unique
+  serviceInfo       ServiceInfo?     @relation(fields: [serviceInfoId], references: [id], onDelete: Cascade)
+  documentVersionId String?          @unique
+  documentVersion   DocumentVersion? @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  createdById       String?
+  createdBy         User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  emails EmailDelivery[]
+
+  @@index([createdAt])
+}
+
+// Jedan mejl jednom korisniku za jedno obaveštenje: status, broj pokušaja i poslednja greška.
+model EmailDelivery {
+  id        String      @id @default(cuid())
+  email     String
+  status    EmailStatus @default(PENDING)
+  attempts  Int         @default(0)
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([notificationId, status])
 }
