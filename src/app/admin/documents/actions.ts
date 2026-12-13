@@ -217,12 +217,22 @@ export async function removeDocumentLink(linkId: string): Promise<void> {
 
 /** Brisanje dokumenta sa svim verzijama. Fajlovi se brišu ako ih ništa drugo ne koristi. */
 export async function deleteDocument(id: string): Promise<{ error?: string }> {
+  await removeDocument(id);
+  redirect("/admin/documents");
+}
+
+/** Brisanje iz liste dokumenata: lista ostaje otvorena (sa filterima). */
+export async function deleteDocumentFromList(id: string): Promise<{ error?: string }> {
+  return removeDocument(id);
+}
+
+async function removeDocument(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
   const document = await db.document.findUnique({
     where: { id },
     select: { title: true, versions: { select: { fileId: true } } },
   });
-  if (!document) redirect("/admin/documents");
+  if (!document) return {};
 
   await db.document.delete({ where: { id } });
   for (const fileId of new Set(document.versions.map((v) => v.fileId))) await releaseFile(fileId);
@@ -235,5 +245,5 @@ export async function deleteDocument(id: string): Promise<{ error?: string }> {
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/documents");
-  redirect("/admin/documents");
+  return {};
 }

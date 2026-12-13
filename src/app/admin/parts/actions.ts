@@ -86,12 +86,23 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
 
 /** Brisanje dela koji nije ni na jednoj poziciji. Deo koji se koristi se arhivira. */
 export async function deletePart(id: string): Promise<{ error?: string }> {
+  const result = await removePart(id);
+  if (result.error) return result;
+  redirect("/admin/parts");
+}
+
+/** Brisanje iz liste delova: lista ostaje otvorena (sa filterima). */
+export async function deletePartFromList(id: string): Promise<{ error?: string }> {
+  return removePart(id);
+}
+
+async function removePart(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
   const part = await db.sparePart.findUnique({
     where: { id },
     select: { partNumber: true, name: true, imageFileId: true, _count: { select: { productParts: true } } },
   });
-  if (!part) redirect("/admin/parts");
+  if (!part) return {};
   if (part._count.productParts > 0) {
     return { error: `${part.partNumber} is used in ${part._count.productParts} products. Remove it from their spare part lists first, or archive it.` };
   }
@@ -106,5 +117,5 @@ export async function deletePart(id: string): Promise<{ error?: string }> {
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/parts");
-  redirect("/admin/parts");
+  return {};
 }

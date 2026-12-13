@@ -9,6 +9,8 @@ import { PART_STATUS_LABELS } from "@/lib/parts/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
+import { RowActions } from "@/components/admin/row-actions";
+import { deletePartFromList } from "./actions";
 import { PartStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -129,6 +131,9 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                 <th className="px-4 py-3 font-medium">Used in</th>
                 {shops.length > 0 && <th className="px-4 py-3 font-medium">Webshops</th>}
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -159,6 +164,14 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                   )}
                   <td className="px-4 py-3">
                     <PartStatusBadge status={part.status} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <RowActions
+                      editHref={`/admin/parts/${part.id}`}
+                      deleteAction={deletePartFromList.bind(null, part.id)}
+                      confirmText={`Delete ${part.partNumber} permanently? This cannot be undone.`}
+                      label={`part ${part.partNumber}`}
+                    />
                   </td>
                 </tr>
               ))}

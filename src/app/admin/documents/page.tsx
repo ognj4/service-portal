@@ -9,6 +9,8 @@ import { currentVersion, languageNames } from "@/lib/documents/documents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
+import { RowActions } from "@/components/admin/row-actions";
+import { deleteDocumentFromList } from "./actions";
 import { PublishStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -146,6 +148,9 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/admin/
                 <th className="px-4 py-3 font-medium">Version</th>
                 <th className="px-4 py-3 font-medium">Devices</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -162,6 +167,14 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/admin/
                   <td className="px-4 py-3">{document._count.links}</td>
                   <td className="px-4 py-3">
                     <PublishStatusBadge status={document.publishStatus} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <RowActions
+                      editHref={`/admin/documents/${document.id}`}
+                      deleteAction={deleteDocumentFromList.bind(null, document.id)}
+                      confirmText={`Delete "${document.title}" with all its versions permanently? This cannot be undone.`}
+                      label={`document ${document.title}`}
+                    />
                   </td>
                 </tr>
               ))}

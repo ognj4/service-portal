@@ -9,6 +9,8 @@ import { categoryPaths } from "./options";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
+import { RowActions } from "@/components/admin/row-actions";
+import { deleteProductFromList } from "./actions";
 import { PublishStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -144,6 +146,9 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
                 <th className="px-4 py-3 font-medium">Main category</th>
                 <th className="px-4 py-3 font-medium">Revisions</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -165,6 +170,14 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
                   <td className="px-4 py-3">{product._count.revisions}</td>
                   <td className="px-4 py-3">
                     <PublishStatusBadge status={product.publishStatus} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <RowActions
+                      editHref={`/admin/products/${product.id}/edit`}
+                      deleteAction={deleteProductFromList.bind(null, product.id)}
+                      confirmText={`Delete ${product.name} with all its revisions, images, drawings and parts list permanently? Documents stay. This cannot be undone.`}
+                      label={`product ${product.name}`}
+                    />
                   </td>
                 </tr>
               ))}

@@ -131,12 +131,22 @@ export async function setProductStatus(id: string, status: PublishStatus): Promi
  * Sami dokumenti ostaju (mogu biti vezani i za druge uređaje).
  */
 export async function deleteProduct(id: string): Promise<DeleteState> {
+  await removeProduct(id);
+  redirect("/admin/products");
+}
+
+/** Brisanje iz liste uređaja: lista ostaje otvorena (sa filterima). */
+export async function deleteProductFromList(id: string): Promise<DeleteState> {
+  return removeProduct(id);
+}
+
+async function removeProduct(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const product = await db.productModel.findUnique({
     where: { id },
     select: { name: true, articleNumber: true, brandId: true, coverFileId: true },
   });
-  if (!product) redirect("/admin/products");
+  if (!product) return {};
   const { coverFileId, ...before } = product;
 
   // Slike se brišu zajedno sa uređajem; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
@@ -157,7 +167,7 @@ export async function deleteProduct(id: string): Promise<DeleteState> {
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/products");
-  redirect("/admin/products");
+  return {};
 }
 
 // ---------------------------------------------------------------------------

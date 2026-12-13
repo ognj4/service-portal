@@ -173,12 +173,22 @@ export async function removeServiceInfoLink(linkId: string): Promise<void> {
 }
 
 export async function deleteServiceInfo(id: string): Promise<{ error?: string }> {
+  await removeServiceInfo(id);
+  redirect(listPath);
+}
+
+/** Brisanje iz liste: lista ostaje otvorena (sa filterima). */
+export async function deleteServiceInfoFromList(id: string): Promise<{ error?: string }> {
+  return removeServiceInfo(id);
+}
+
+async function removeServiceInfo(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
   const info = await db.serviceInfo.findUnique({ where: { id }, select: { number: true, title: true, fileId: true } });
-  if (!info) redirect(listPath);
+  if (!info) return {};
   await db.serviceInfo.delete({ where: { id } });
   if (info.fileId) await releaseFile(info.fileId);
   await writeAudit({ action: "DELETE", entityType: "ServiceInfo", entityId: id, actorId: actor.id, before: { number: info.number, title: info.title }, ipAddress: await clientIp() });
   revalidatePath(listPath);
-  redirect(listPath);
+  return {};
 }

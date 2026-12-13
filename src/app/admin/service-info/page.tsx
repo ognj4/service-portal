@@ -10,6 +10,8 @@ import { SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
+import { RowActions } from "@/components/admin/row-actions";
+import { deleteServiceInfoFromList } from "./actions";
 import { PublishStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -144,6 +146,9 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
                 <th className="px-4 py-3 font-medium">Issue date</th>
                 <th className="px-4 py-3 font-medium">Devices</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -161,6 +166,14 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
                   <td className="px-4 py-3">{item._count.links}</td>
                   <td className="px-4 py-3">
                     <PublishStatusBadge status={item.publishStatus} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <RowActions
+                      editHref={`/admin/service-info/${item.id}`}
+                      deleteAction={deleteServiceInfoFromList.bind(null, item.id)}
+                      confirmText={`Delete ${item.number} permanently? This cannot be undone.`}
+                      label={`service info ${item.number}`}
+                    />
                   </td>
                 </tr>
               ))}
