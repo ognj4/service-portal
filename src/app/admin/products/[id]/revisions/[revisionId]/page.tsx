@@ -8,6 +8,11 @@ import { deleteRevision, saveRevision } from "../../../actions";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RevisionForm } from "@/components/admin/revision-form";
 import { RevisionImages } from "@/components/admin/revision-images";
+import { CopyRevisionForm } from "@/components/admin/copy-revision-form";
+import { RevisionSpecsForm, type SpecField } from "@/components/admin/revision-specs-form";
+import { copyRevision, saveRevisionSpecs } from "@/app/admin/specifications/actions";
+import { revisionSpecContext } from "@/app/admin/specifications/context";
+import { attributeInputValue } from "@/lib/catalog/attributes";
 
 export const metadata: Metadata = { title: "Edit revision · Admin · Service Portal" };
 
@@ -30,6 +35,7 @@ async function EditRevision({ params }: { params: Props["params"] }) {
     where: { id: revisionId, productModelId: id },
     include: {
       productModel: { select: { id: true, name: true } },
+      attributeValues: true,
       images: {
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         select: { id: true, fileId: true, alt: true, isPrimary: true },
@@ -38,6 +44,18 @@ async function EditRevision({ params }: { params: Props["params"] }) {
   });
   if (!revision) notFound();
   const product = revision.productModel;
+  const definitions = (await revisionSpecContext(product.id)) ?? [];
+  const valueByDefinition = new Map(revision.attributeValues.map((v) => [v.attributeDefinitionId, v]));
+  const specFields: SpecField[] = definitions.map((d) => ({
+    id: d.id,
+    label: d.label,
+    dataType: d.dataType,
+    unit: d.unit,
+    options: d.options,
+    required: d.required,
+    categoryName: d.category.name,
+    value: attributeInputValue(d, valueByDefinition.get(d.id)),
+  }));
 
   return (
     <>
@@ -54,7 +72,34 @@ async function EditRevision({ params }: { params: Props["params"] }) {
         initial={revision}
         cancelHref={`/admin/products/${product.id}`}
       />
+      <section className="grid gap-4 border-t pt-6">
+        <div>
+          <h2 className="text-lg font-semibold">Specifications</h2>
+          <p className="text-sm text-muted-foreground">
+            Fields come from the product&apos;s categories. Add or change fields on the category page.
+          </p>
+        </div>
+        {specFields.length === 0 ? (
+          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+            The product&apos;s categories have no specification fields yet.
+          </p>
+        ) : (
+          <RevisionSpecsForm
+            key={revision.id}
+            action={saveRevisionSpecs.bind(null, product.id, revision.id)}
+            fields={specFields}
+          />
+        )}
+      </section>
       <RevisionImages productId={product.id} revisionId={revision.id} images={revision.images} />
+      <section className="grid max-w-xl gap-2 border-t pt-6">
+        <h2 className="font-medium">Copy to a new revision</h2>
+        <p className="text-sm text-muted-foreground">
+          Creates a new draft revision with the same years, notes, specifications and images. Then change only what
+          is different.
+        </p>
+        <CopyRevisionForm key={revision.id} action={copyRevision.bind(null, product.id, revision.id)} />
+      </section>
       <section className="grid max-w-xl gap-2 border-t pt-6">
         <h2 className="font-medium">Delete revision</h2>
         <p className="text-sm text-muted-foreground">

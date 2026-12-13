@@ -158,6 +158,7 @@ model Category {
   image       StoredFile? @relation("CategoryImage", fields: [imageFileId], references: [id])
 
   productLinks ProductCategoryLink[]
+  attributes   AttributeDefinition[]
 
   @@unique([brandId, slug])
   @@index([parentId])
@@ -239,7 +240,8 @@ model ProductRevision {
   productModelId String
   productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
 
-  images ProductImage[]
+  images          ProductImage[]
+  attributeValues AttributeValue[]
 
   @@unique([productModelId, label])
 }
@@ -284,4 +286,55 @@ model ProductImage {
   file              StoredFile      @relation(fields: [fileId], references: [id])
 
   @@index([productRevisionId])
+}
+
+// ---------------------------------------------------------------------------
+// Specifikacije
+// ---------------------------------------------------------------------------
+
+enum AttributeDataType {
+  TEXT // slobodan tekst, npr. "Briggs & Stratton"
+  NUMBER // broj, sa jedinicom ili bez, npr. snaga 2.2 kW (može kasnije da se filtrira)
+  BOOLEAN // da/ne, npr. "Električni start"
+  SELECT // izbor iz liste koju admin zada, npr. "2-takt", "4-takt"
+}
+
+// Polje specifikacije koje admin definiše za kategoriju, npr. za "Kultivator": snaga, radna širina.
+// Podkategorija nasleđuje polja svih kategorija iznad sebe (src/lib/catalog/attributes.ts).
+model AttributeDefinition {
+  id         String            @id @default(cuid())
+  key        String // interni naziv, npr. "power"; jedinstven u kategoriji
+  label      String // naziv koji korisnik vidi, npr. "Power"
+  dataType   AttributeDataType
+  unit       String? // npr. "kW", "cm", "kg"
+  options    String[] // samo za SELECT: ponuđene vrednosti
+  required   Boolean           @default(false)
+  filterable Boolean           @default(false) // kasnije: filter u pregledu uređaja
+  sortOrder  Int               @default(0)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  categoryId String
+  category   Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  values     AttributeValue[]
+
+  @@unique([categoryId, key])
+}
+
+// Vrednost jednog polja za jednu reviziju. Popunjena je tačno jedna od tri kolone,
+// zavisno od tipa polja; brojevi se čuvaju kao brojevi da bi kasnije moglo filtriranje.
+model AttributeValue {
+  id           String   @id @default(cuid())
+  valueText    String? // TEXT i SELECT
+  valueNumber  Float? // NUMBER
+  valueBoolean Boolean? // BOOLEAN
+  updatedAt    DateTime @updatedAt
+
+  productRevisionId     String
+  productRevision       ProductRevision     @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
+  attributeDefinitionId String
+  attributeDefinition   AttributeDefinition @relation(fields: [attributeDefinitionId], references: [id])
+
+  @@unique([productRevisionId, attributeDefinitionId])
+  @@index([attributeDefinitionId])
 }
