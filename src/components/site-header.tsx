@@ -13,12 +13,12 @@ import { FeedbackLink } from "@/components/feedback/feedback-link";
 
 export function SiteHeader() {
   return (
-    <header className="border-b">
+    <header className="surface-dark border-b border-black/40">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
-        <Link href="/">
+        <Link href="/" className="shrink-0">
           <Logo />
         </Link>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex min-w-0 items-center gap-3 overflow-x-auto">
           <Suspense>
             <UserMenu />
           </Suspense>
@@ -34,22 +34,22 @@ async function UserMenu() {
   const unread = await unreadNotificationCount(user.id);
   return (
     <>
-      <span className="hidden text-sm text-muted-foreground sm:inline">
+      <span className="hidden text-sm text-stone-400 sm:inline">
         {user.firstName} {user.lastName}
         {user.role !== "USER" && ` · ${ROLE_LABELS[user.role]}`}
       </span>
       {canAccessAdmin(user.role) && (
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
           <Link href="/admin">Admin</Link>
         </Button>
       )}
-      <Button variant="ghost" size="sm" asChild>
+      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
         <Link href="/service-info">Service info</Link>
       </Button>
-      <Button variant="ghost" size="sm" asChild>
+      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
         <Link href="/favorites">Favorites</Link>
       </Button>
-      <Button variant="ghost" size="sm" asChild>
+      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
         <Link href="/notifications" prefetch={false} aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"} className="relative">
           <Bell className="size-4" aria-hidden />
           {unread > 0 && (
@@ -62,11 +62,11 @@ async function UserMenu() {
       <Suspense>
         <FeedbackLink />
       </Suspense>
-      <Button variant="ghost" size="sm" asChild>
+      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
         <Link href="/change-password">Password</Link>
       </Button>
       <form action={logout}>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" size="sm" className="border-stone-600 bg-transparent text-stone-100 hover:bg-primary hover:text-primary-foreground">
           Sign out
         </Button>
       </form>

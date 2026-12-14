@@ -9,7 +9,7 @@ import type { BulkRow, RowCheck } from "@/lib/documents/bulk";
 
 type Upload = { state: "uploading" | "done" | "error"; documentId?: string; error?: string };
 
-const cell = "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring";
+const cell = "h-8 w-full rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring";
 
 async function sha256(file: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -131,7 +131,7 @@ export function BulkDocuments({
               setFiles([...(event.target.files ?? [])]);
               reset();
             }}
-            className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+            className="text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm"
           />
           {files.length > 0 && (
             <p className="text-xs text-muted-foreground">
@@ -149,7 +149,7 @@ export function BulkDocuments({
               setTable(event.target.files?.[0] ?? null);
               reset();
             }}
-            className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+            className="text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm"
           />
         </div>
         <div>

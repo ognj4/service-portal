@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ProductList } from "@/components/catalog/product-list";
 import { SearchForm } from "@/components/catalog/search-form";
+import { cn } from "@/lib/utils";
+import { tileGradient } from "@/lib/tile-color";
 import { Tile } from "@/components/catalog/tile";
 import { requireUser } from "@/lib/auth/dal";
 import { resolveCategoryPath, visibleChildren } from "@/lib/catalog/browse";
@@ -62,9 +64,20 @@ async function Browse({ params }: { params: Props["params"] }) {
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{current?.name ?? brand.name}</h1>
-        {description && <p className="max-w-2xl text-muted-foreground">{description}</p>}
+      <div className="flex items-center gap-4">
+        <span
+          className={cn(
+            "flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xl font-bold text-white shadow-sm",
+            tileGradient(current?.name ?? brand.name),
+          )}
+          aria-hidden
+        >
+          {(current?.name ?? brand.name).slice(0, 1).toUpperCase()}
+        </span>
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{current?.name ?? brand.name}</h1>
+          {description && <p className="max-w-2xl text-muted-foreground">{description}</p>}
+        </div>
       </div>
 
       {children.length > 0 && (

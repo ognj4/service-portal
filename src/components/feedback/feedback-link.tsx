@@ -11,7 +11,7 @@ export function FeedbackLink() {
   const from = pathname === "/feedback" ? null : search ? `${pathname}?${search}` : pathname;
   const href = from ? `/feedback?from=${encodeURIComponent(from)}` : "/feedback";
   return (
-    <Button variant="ghost" size="sm" asChild>
+    <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
       <Link href={href} prefetch={false}>
         <MessageSquare className="size-4" aria-hidden />
         <span className="hidden md:inline">Feedback</span>

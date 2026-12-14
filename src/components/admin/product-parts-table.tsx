@@ -29,7 +29,7 @@ type Revision = { id: string; label: string };
 type Drawing = { id: string; title: string };
 type State = FormState & { attempt?: number };
 
-const cell = "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
+const cell = "h-8 w-full rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
 
 function useRowAction(serverAction: (prev: FormState, formData: FormData) => Promise<FormState>) {
   return useActionState(

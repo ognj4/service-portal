@@ -1,6 +1,7 @@
 // Lista uređaja (kartice) za kategoriju i pretragu.
 import { FramedImage } from "@/components/framed-image";
 import Link from "next/link";
+import { Package } from "lucide-react";
 import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
 import type { ProductCardData } from "@/lib/catalog/queries";
 
@@ -15,13 +16,14 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
           <li key={product.id}>
             <Link
               href={`/products/${product.id}`}
-              className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition hover:border-primary hover:shadow-sm"
+              className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
             >
               {image ? (
                 <FramedImage fileId={image.fileId} alt={image.alt ?? product.name} />
               ) : (
-                <div className="flex aspect-[4/3] items-center justify-center bg-muted/30">
-                  <span className="text-sm text-muted-foreground">No image</span>
+                <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-gradient-to-br from-stone-100 to-stone-200 text-stone-400">
+                  <Package className="size-10" aria-hidden />
+                  <span className="text-xs">No image</span>
                 </div>
               )}
               <div className="grid gap-1 border-t p-3">

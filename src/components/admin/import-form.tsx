@@ -63,7 +63,7 @@ export function ImportForm({
               setFile(event.target.files?.[0] ?? null);
               setState({});
             }}
-            className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+            className="text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm"
           />
         </div>
         <label className="flex items-start gap-2 text-sm">

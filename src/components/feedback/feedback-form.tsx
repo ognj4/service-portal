@@ -54,7 +54,7 @@ export function FeedbackForm({ page }: { page: string | null }) {
           maxLength={FEEDBACK_MAX_LENGTH}
           placeholder="What happened, what did you expect, which product or part…"
           aria-invalid={errors.message ? true : undefined}
-          className="rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md border bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {errors.message && <p className="text-sm text-destructive">{errors.message.join(" ")}</p>}
       </div>

@@ -5,9 +5,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { AlignLeft, History, Info, ListChecks } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
+import { SectionTitle } from "@/components/catalog/section-title";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
 import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
@@ -276,7 +278,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <ImageGallery images={gallery} name={product.name} />
-        <div className="grid content-start gap-8">
+        <div className="grid content-start gap-6 rounded-xl border p-5 shadow-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             {details.map(([label, value]) => (
               <div key={label} className="contents">
@@ -285,8 +287,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
               </div>
             ))}
           </dl>
-          <section className="grid gap-2">
-            <h2 className="text-lg font-semibold">Specifications</h2>
+          <section className="grid gap-3 border-t pt-5">
+            <SectionTitle icon={ListChecks} color="violet">Specifications</SectionTitle>
             {specs.length === 0 ? (
               <p className="text-sm text-muted-foreground">No specifications.</p>
             ) : (
@@ -316,7 +318,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
 
       {serviceInfos.length > 0 && (
         <section className="grid gap-3">
-          <h2 className="text-lg font-semibold">Service information</h2>
+          <SectionTitle icon={Info} color="blue">Service information</SectionTitle>
           <ServiceInfoList items={serviceInfos} />
         </section>
       )}
@@ -331,14 +333,14 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
 
       {product.description && (
         <section className="grid gap-2">
-          <h2 className="text-lg font-semibold">Description</h2>
+          <SectionTitle icon={AlignLeft} color="stone">Description</SectionTitle>
           <p className="max-w-4xl whitespace-pre-line">{product.description}</p>
         </section>
       )}
 
       {revision?.notes && (
         <section className="grid gap-2">
-          <h2 className="text-lg font-semibold">Revision {revision.label} notes</h2>
+          <SectionTitle icon={History} color="stone">Revision {revision.label} notes</SectionTitle>
           <p className="max-w-4xl whitespace-pre-line">{revision.notes}</p>
         </section>
       )}

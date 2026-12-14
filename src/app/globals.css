@@ -8,7 +8,7 @@
 */
 :root {
   --radius: 0.5rem;
-  --background: #ffffff;
+  --background: #f5f5f4; /* topla svetlosiva podloga; kartice i tabele su bele (--card) */
   --foreground: #1f2328;
   --card: #ffffff;
   --card-foreground: #1f2328;
@@ -16,15 +16,15 @@
   --popover-foreground: #1f2328;
   --primary: rgb(244 128 33);
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
+  --secondary: #efeeec;
   --secondary-foreground: #1f2328;
-  --muted: #f4f4f5;
+  --muted: #efeeec;
   --muted-foreground: #6b7280;
   --accent: #fff3e8;
   --accent-foreground: #1f2328;
   --destructive: #dc2626;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
+  --border: #e4e2df;
+  --input: #dcd9d5;
   --ring: rgb(244 128 33);
 }
 
@@ -62,4 +62,16 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Uokvireni blokovi (liste, tabele, kartice) su beli na sivoj podlozi,
+     osim ako komponenta sama zada boju (utility klase imaju prednost nad base slojem). */
+  .rounded-xl.border,
+  .rounded-lg.border {
+    background-color: var(--card);
+  }
+}
+
+/* Tamna površina: zaglavlje i uvodni deo početne strane. */
+@utility surface-dark {
+  background-color: #1c1917;
+  color: #f5f5f4;
 }

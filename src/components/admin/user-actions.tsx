@@ -99,7 +99,7 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
               id="role"
               value={newRole}
               onChange={(event) => setNewRole(event.target.value as Role)}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
+              className="h-9 rounded-md border border-input bg-card px-3 text-sm shadow-xs"
             >
               {ROLE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

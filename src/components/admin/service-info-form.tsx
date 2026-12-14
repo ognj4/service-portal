@@ -168,7 +168,7 @@ export function ServiceInfoForm({
           type="file"
           accept={DOCUMENT_ACCEPT}
           aria-invalid={errors.file ? true : undefined}
-          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
         />
         <p className="text-xs text-muted-foreground">PDF or Word (DOCX), up to 50 MB.</p>
         {errors.file && <p className="text-sm text-destructive">{errors.file.join(" ")}</p>}

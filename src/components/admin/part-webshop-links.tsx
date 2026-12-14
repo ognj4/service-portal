@@ -16,7 +16,7 @@ export type WebshopLinkRow = {
 };
 
 const cell =
-  "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
+  "h-8 w-full rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive";
 
 function Row({ partId, partNumber, row }: { partId: string; partNumber: string; row: WebshopLinkRow }) {
   const [state, action, pending] = useActionState(

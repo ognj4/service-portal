@@ -1,6 +1,7 @@
 // Dokumenti na stranici uređaja, grupisani po vrsti: naziv, jezici, verzija, veličina,
 // dugmad za pregled (PDF u novom tabu) i preuzimanje, i starije verzije označene kao zastarele.
 import { Download, Eye, FileText } from "lucide-react";
+import { SectionTitle } from "./section-title";
 import { formatIssueDate, languageNames } from "@/lib/documents/documents";
 import { formatBytes } from "@/lib/storage/file-type";
 
@@ -64,7 +65,7 @@ export function ProductDocuments({ documents }: { documents: ProductDocument[] }
 
   return (
     <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">Documents</h2>
+      <SectionTitle icon={FileText} color="green">Documents</SectionTitle>
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents for this device yet.</p>
       ) : (

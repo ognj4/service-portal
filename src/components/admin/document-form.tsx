@@ -10,7 +10,7 @@ import { DOCUMENT_ACCEPT } from "@/lib/storage/file-type";
 import type { FormState } from "@/lib/auth/validation";
 
 export const inputClass =
-  "w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
+  "w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
 
 type Initial = {
   title?: string;
@@ -175,7 +175,7 @@ function VersionFields({
           accept={DOCUMENT_ACCEPT}
           required
           aria-invalid={errors.file ? true : undefined}
-          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
         />
         <p className="text-xs text-muted-foreground">PDF or Word (DOCX), up to 50 MB.</p>
         {errors.file && <p className="text-sm text-destructive">{errors.file.join(" ")}</p>}

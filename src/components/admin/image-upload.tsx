@@ -31,7 +31,7 @@ export function ImageUpload({
           accept={ACCEPT}
           multiple={multiple}
           required
-          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+          className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
         />
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Uploading…" : "Upload"}

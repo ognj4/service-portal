@@ -5,7 +5,8 @@
 // Uz deo koji je zamenjen prikazujemo novi deo.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Wrench } from "lucide-react";
+import { SectionTitle } from "./section-title";
 import { DrawingViewer } from "./drawing-viewer";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
@@ -104,9 +105,9 @@ export function ProductParts({
 
   return (
     <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">
+      <SectionTitle icon={Wrench} color="orange">
         Spare parts <span className="text-sm font-normal text-muted-foreground">({rows.length})</span>
-      </h2>
+      </SectionTitle>
 
       {drawings.length > 0 && (
         <nav aria-label="Drawings" className="flex flex-wrap items-center gap-2">
