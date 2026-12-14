@@ -1,0 +1,41 @@
+# Dnevni backup produkcione baze (pg_dump) kao GitHub artefakt, čuva se 30 dana.
+# Potrebna je tajna BACKUP_DATABASE_URL (Neon URL bez -pooler) u
+# Settings > Secrets and variables > Actions. Ručno pokretanje: Actions > Backup > Run workflow.
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 2 * * *" # svaki dan u 02:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Provera tajne
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ]; then
+            echo "::error::Nedostaje tajna BACKUP_DATABASE_URL"
+            exit 1
+          fi
+
+      - name: pg_dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          mkdir backup
+          docker run --rm -e URL="$BACKUP_DATABASE_URL" -v "$PWD/backup:/backup" postgres:18 \
+            sh -c 'pg_dump "$URL" --format=custom --no-owner --no-privileges --file=/backup/servisni-portal.dump'
+          ls -lh backup
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup/servisni-portal.dump
+          retention-days: 30
