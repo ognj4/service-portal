@@ -10,10 +10,11 @@ import {
   generateSessionToken,
   hashSessionToken,
 } from "./token";
+import { ipFromHeaders } from "./limits";
 
 export async function clientIp(): Promise<string | null> {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || null;
+  const requestHeaders = await headers();
+  return ipFromHeaders((name) => requestHeaders.get(name));
 }
 
 export async function createSession(userId: string): Promise<void> {

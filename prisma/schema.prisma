@@ -114,6 +114,8 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([action, entityId, createdAt]) // ograničenje pokušaja prijave po nalogu
+  @@index([action, ipAddress, createdAt]) // ograničenje po IP adresi
 }
 
 // ---------------------------------------------------------------------------

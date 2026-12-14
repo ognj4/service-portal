@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { getCurrentUser, requireUser } from "@/lib/auth/dal";
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "@/lib/auth/password";
+import { loginBlocked, registerBlocked } from "@/lib/auth/rate-limit";
 import {
   clientIp,
   createSession,
@@ -36,14 +37,17 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     where: { username },
     select: { id: true, passwordHash: true, status: true, mustChangePassword: true },
   });
+  const ipAddress = await clientIp();
+  // Previše pogrešnih pokušaja za ovaj nalog ili sa ove adrese: čeka se, lozinka se i ne proverava.
+  if (await loginBlocked(user?.id ?? null, ipAddress)) {
+    return { message: "Too many failed sign-in attempts. Try again in 15 minutes.", values };
+  }
   // Proveravamo lozinku i kad korisnik ne postoji, da odgovor traje isto.
   const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
-  const ipAddress = await clientIp();
 
   if (!user || !passwordOk) {
-    if (user) {
-      await writeAudit({ action: "LOGIN_FAILED", entityType: "User", entityId: user.id, ipAddress });
-    }
+    // Beležimo i nepostojeća imena (bez ID-ja), da bi se brojali pokušaji sa iste adrese.
+    await writeAudit({ action: "LOGIN_FAILED", entityType: "User", entityId: user?.id ?? null, ipAddress });
     // Ista poruka za pogrešno ime i pogrešnu lozinku: ne otkrivamo koja imena postoje.
     return { message: "Invalid username or password.", values };
   }
@@ -72,6 +76,9 @@ const REGISTER_FIELDS = [
 
 export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData, REGISTER_FIELDS);
+  if (await registerBlocked(await clientIp())) {
+    return { message: "Too many registrations from your network. Try again in an hour.", values };
+  }
   const parsed = RegisterSchema.safeParse({
     ...values,
     password: formData.get("password"),
