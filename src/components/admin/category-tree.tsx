@@ -22,8 +22,19 @@ export type CategoryTreeRow = {
   moveDown?: () => Promise<void>;
 };
 
-export function CategoryTree({ rows }: { rows: CategoryTreeRow[] }) {
+export function CategoryTree({
+  brandName,
+  brandArchived,
+  newCategoryHref,
+  rows,
+}: {
+  brandName: string;
+  brandArchived: boolean;
+  newCategoryHref: string;
+  rows: CategoryTreeRow[];
+}) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [brandOpen, setBrandOpen] = useState(true);
   const parentOf = new Map(rows.map((r) => [r.id, r.parentId]));
   const withChildren = rows.filter((r) => r.childCount > 0).map((r) => r.id);
 
@@ -45,76 +56,172 @@ export function CategoryTree({ rows }: { rows: CategoryTreeRow[] }) {
     });
 
   return (
-    <div className="grid gap-2">
-      {withChildren.length > 0 && (
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(new Set(withChildren))}>
-            Expand all
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>
-            Collapse all
-          </Button>
-        </div>
-      )}
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Address</th>
-              <th className="px-4 py-3 font-medium">Order</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.filter(isVisible).map((row) => {
-              const open = expanded.has(row.id);
-              return (
-                <tr key={row.id} className={row.status === "ARCHIVED" ? "text-muted-foreground" : undefined}>
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-1" style={{ paddingLeft: `${row.depth * 1.5}rem` }}>
-                      {row.childCount > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => toggle(row.id)}
-                          aria-expanded={open}
-                          aria-label={`${open ? "Collapse" : "Expand"} ${row.name}`}
-                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                        >
-                          <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
-                        </button>
-                      ) : (
-                        <span className="w-6" aria-hidden />
-                      )}
-                      <Link href={`/admin/categories/${row.id}`} className={row.depth === 0 ? "font-semibold hover:underline" : "hover:underline"}>
-                        {row.name}
-                      </Link>
-                      {row.childCount > 0 && !open && <span className="text-xs text-muted-foreground">({row.childCount})</span>}
-                      {row.productCount > 0 && <span className="text-xs text-muted-foreground">· {row.productCount} devices</span>}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs">{row.slug}</td>
-                  <td className="px-4 py-2">
-                    <MoveButtons up={row.moveUp} down={row.moveDown} label={row.name} />
-                  </td>
-                  <td className="px-4 py-2">
-                    <RecordStatusBadge status={row.status} />
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Link
-                      href={`/admin/categories/${row.id}/new`}
-                      className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      + Subcategory
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <section className="grid gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={() => setBrandOpen((open) => !open)}
+          aria-expanded={brandOpen}
+          className="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-accent"
+        >
+          <ChevronRight
+            className={cn(
+              "size-5 transition-transform",
+              brandOpen && "rotate-90",
+            )}
+          />
+          <h2 className="text-lg font-semibold">{brandName}</h2>
+          {brandArchived && <RecordStatusBadge status="ARCHIVED" />}
+          {!brandOpen && (
+            <span className="text-sm text-muted-foreground">
+              ({rows.length} categories)
+            </span>
+          )}
+        </button>
+        <Button variant="outline" size="sm" asChild>
+          <Link href={newCategoryHref}>+ Category</Link>
+        </Button>
       </div>
-    </div>
+      {brandOpen && rows.length === 0 && (
+        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+          No categories for {brandName} yet.
+        </p>
+      )}
+      {brandOpen && rows.length > 0 && (
+        <>
+          {withChildren.length > 1 && (
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setExpanded(new Set(withChildren))}
+              >
+                Expand all
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setExpanded(new Set())}
+              >
+                Collapse all
+              </Button>
+            </div>
+          )}
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Name</th>
+                  <th className="px-4 py-3 font-medium">Address</th>
+                  <th className="px-4 py-3 font-medium">Order</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {rows.filter(isVisible).map((row) => {
+                  const open = expanded.has(row.id);
+                  return (
+                    <tr
+                      key={row.id}
+                      className={cn(
+                        row.status === "ARCHIVED" && "text-muted-foreground",
+                        row.childCount > 0 &&
+                          "cursor-pointer hover:bg-muted/30",
+                      )}
+                      // Klik bilo gde u redu (osim linkova i dugmadi) otvara ili zatvara samo tu kategoriju.
+                      onClick={(event) => {
+                        if (
+                          row.childCount > 0 &&
+                          !(event.target as HTMLElement).closest(
+                            "a, button, form",
+                          )
+                        )
+                          toggle(row.id);
+                      }}
+                    >
+                      <td className="px-4 py-2">
+                        <div
+                          className="flex items-center gap-1"
+                          style={{ paddingLeft: `${row.depth * 1.5}rem` }}
+                        >
+                          {row.childCount > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => toggle(row.id)}
+                              aria-expanded={open}
+                              aria-label={`${open ? "Collapse" : "Expand"} ${row.name}`}
+                              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                            >
+                              <ChevronRight
+                                className={cn(
+                                  "size-4 transition-transform",
+                                  open && "rotate-90",
+                                )}
+                              />
+                            </button>
+                          ) : (
+                            <span className="w-6" aria-hidden />
+                          )}
+                          <Link
+                            href={`/admin/categories/${row.id}`}
+                            className={
+                              row.depth === 0
+                                ? "font-semibold hover:underline"
+                                : "hover:underline"
+                            }
+                          >
+                            {row.name}
+                          </Link>
+                          {row.childCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggle(row.id)}
+                              className="rounded px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                            >
+                              {open
+                                ? "hide"
+                                : `${row.childCount} ${row.childCount === 1 ? "subcategory" : "subcategories"}`}
+                            </button>
+                          )}
+                          {row.productCount > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                              · {row.productCount} devices
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs">
+                        {row.slug}
+                      </td>
+                      <td className="px-4 py-2">
+                        <MoveButtons
+                          up={row.moveUp}
+                          down={row.moveDown}
+                          label={row.name}
+                        />
+                      </td>
+                      <td className="px-4 py-2">
+                        <RecordStatusBadge status={row.status} />
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        <Link
+                          href={`/admin/categories/${row.id}/new`}
+                          className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          + Subcategory
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
