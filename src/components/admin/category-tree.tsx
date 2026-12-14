@@ -1,0 +1,120 @@
+"use client";
+// Stablo kategorija jednog brenda u adminu. Kategorije sa podkategorijama se skupljaju i
+// proširuju klikom; na početku se vide samo kategorije prvog nivoa.
+import { useState } from "react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { MoveButtons } from "@/components/admin/move-buttons";
+import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+
+export type CategoryTreeRow = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  slug: string;
+  depth: number;
+  status: "ACTIVE" | "ARCHIVED";
+  childCount: number;
+  productCount: number;
+  moveUp?: () => Promise<void>;
+  moveDown?: () => Promise<void>;
+};
+
+export function CategoryTree({ rows }: { rows: CategoryTreeRow[] }) {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const parentOf = new Map(rows.map((r) => [r.id, r.parentId]));
+  const withChildren = rows.filter((r) => r.childCount > 0).map((r) => r.id);
+
+  // Red se vidi kad su svi njegovi roditelji prošireni.
+  const isVisible = (row: CategoryTreeRow) => {
+    let parent = row.parentId;
+    while (parent) {
+      if (!expanded.has(parent)) return false;
+      parent = parentOf.get(parent) ?? null;
+    }
+    return true;
+  };
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <div className="grid gap-2">
+      {withChildren.length > 0 && (
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(new Set(withChildren))}>
+            Expand all
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>
+            Collapse all
+          </Button>
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50 text-left text-muted-foreground">
+            <tr>
+              <th className="px-4 py-3 font-medium">Name</th>
+              <th className="px-4 py-3 font-medium">Address</th>
+              <th className="px-4 py-3 font-medium">Order</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.filter(isVisible).map((row) => {
+              const open = expanded.has(row.id);
+              return (
+                <tr key={row.id} className={row.status === "ARCHIVED" ? "text-muted-foreground" : undefined}>
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-1" style={{ paddingLeft: `${row.depth * 1.5}rem` }}>
+                      {row.childCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(row.id)}
+                          aria-expanded={open}
+                          aria-label={`${open ? "Collapse" : "Expand"} ${row.name}`}
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
+                        </button>
+                      ) : (
+                        <span className="w-6" aria-hidden />
+                      )}
+                      <Link href={`/admin/categories/${row.id}`} className={row.depth === 0 ? "font-semibold hover:underline" : "hover:underline"}>
+                        {row.name}
+                      </Link>
+                      {row.childCount > 0 && !open && <span className="text-xs text-muted-foreground">({row.childCount})</span>}
+                      {row.productCount > 0 && <span className="text-xs text-muted-foreground">· {row.productCount} devices</span>}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 font-mono text-xs">{row.slug}</td>
+                  <td className="px-4 py-2">
+                    <MoveButtons up={row.moveUp} down={row.moveDown} label={row.name} />
+                  </td>
+                  <td className="px-4 py-2">
+                    <RecordStatusBadge status={row.status} />
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <Link
+                      href={`/admin/categories/${row.id}/new`}
+                      className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      + Subcategory
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

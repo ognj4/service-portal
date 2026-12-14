@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
-import { deleteCategory, saveCategory, setCategoryStatus } from "../actions";
+import { deleteCategory, moveProductInCategory, saveCategory, setCategoryStatus } from "../actions";
 import { brandOptions, parentOptions } from "../parent-options";
 import { Button } from "@/components/ui/button";
 import { CatalogForm } from "@/components/admin/catalog-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { MoveButtons } from "@/components/admin/move-buttons";
+import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { SpecFields } from "./spec-fields";
 
@@ -62,6 +64,7 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
         cancelHref="/admin/categories"
         slugPrefix="/brands/villager/"
       />
+      <ProductOrder categoryId={category.id} />
       <SpecFields categoryId={category.id} />
       <SingleImageField owner={{ kind: "Category", id: category.id }} fileId={category.imageFileId} title="Image" />
       <section className="grid max-w-xl gap-2 border-t pt-6">
@@ -93,5 +96,41 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
         />
       </section>
     </>
+  );
+}
+
+/** Uređaji direktno u kategoriji, redom kojim ih korisnici vide; strelice menjaju redosled. */
+async function ProductOrder({ categoryId }: { categoryId: string }) {
+  const links = await db.productCategoryLink.findMany({
+    where: { categoryId },
+    orderBy: [{ sortOrder: "asc" }, { productModel: { name: "asc" } }],
+    select: {
+      productModel: { select: { id: true, name: true, articleNumber: true, modelDesignation: true, publishStatus: true } },
+    },
+  });
+  if (links.length === 0) return null;
+  return (
+    <section className="grid gap-3 border-t pt-6">
+      <div>
+        <h2 className="font-medium">Devices in this category</h2>
+        <p className="text-sm text-muted-foreground">Users see the devices in this order. Use the arrows to change it.</p>
+      </div>
+      <ul className="divide-y rounded-xl border text-sm">
+        {links.map(({ productModel: product }, index) => (
+          <li key={product.id} className="flex items-center gap-3 px-3 py-1.5">
+            <MoveButtons
+              label={product.name}
+              up={index > 0 ? moveProductInCategory.bind(null, categoryId, product.id, "up") : undefined}
+              down={index < links.length - 1 ? moveProductInCategory.bind(null, categoryId, product.id, "down") : undefined}
+            />
+            <Link href={`/admin/products/${product.id}`} className="min-w-0 flex-1 hover:underline">
+              {product.name} <span className="text-muted-foreground">· {product.modelDesignation}</span>
+            </Link>
+            <span className="font-mono text-xs text-muted-foreground">{product.articleNumber}</span>
+            <PublishStatusBadge status={product.publishStatus} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

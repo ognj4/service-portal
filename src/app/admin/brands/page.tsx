@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { Button } from "@/components/ui/button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { MoveButtons } from "@/components/admin/move-buttons";
+import { moveBrand } from "./actions";
 
 export const metadata: Metadata = { title: "Brands · Admin · Service Portal" };
 
@@ -51,7 +53,7 @@ async function BrandList() {
           </tr>
         </thead>
         <tbody className="divide-y">
-          {brands.map((brand) => (
+          {brands.map((brand, index) => (
             <tr key={brand.id} className={brand.status === "ARCHIVED" ? "text-muted-foreground" : undefined}>
               <td className="px-4 py-3">
                 <Link href={`/admin/brands/${brand.id}`} className="font-medium hover:underline">
@@ -59,7 +61,17 @@ async function BrandList() {
                 </Link>
               </td>
               <td className="px-4 py-3 font-mono text-xs">{brand.slug}</td>
-              <td className="px-4 py-3">{brand.sortOrder}</td>
+              <td className="px-4 py-2">
+                <MoveButtons
+                  label={brand.name}
+                  up={index > 0 && brands[index - 1].status === brand.status ? moveBrand.bind(null, brand.id, "up") : undefined}
+                  down={
+                    index < brands.length - 1 && brands[index + 1].status === brand.status
+                      ? moveBrand.bind(null, brand.id, "down")
+                      : undefined
+                  }
+                />
+              </td>
               <td className="px-4 py-3">
                 <RecordStatusBadge status={brand.status} />
               </td>

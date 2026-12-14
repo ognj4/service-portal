@@ -7,6 +7,8 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { flattenTree } from "@/lib/catalog/category-tree";
 import { Button } from "@/components/ui/button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { CategoryTree, type CategoryTreeRow } from "@/components/admin/category-tree";
+import { moveCategory } from "./actions";
 
 export const metadata: Metadata = { title: "Categories · Admin · Service Portal" };
 
@@ -34,7 +36,16 @@ async function CategoriesByBrand() {
       select: { id: true, name: true, status: true },
     }),
     db.category.findMany({
-      select: { id: true, parentId: true, brandId: true, name: true, slug: true, sortOrder: true, status: true },
+      select: {
+        id: true,
+        parentId: true,
+        brandId: true,
+        name: true,
+        slug: true,
+        sortOrder: true,
+        status: true,
+        _count: { select: { children: true, productLinks: true } },
+      },
     }),
   ]);
 
@@ -72,57 +83,41 @@ async function CategoriesByBrand() {
                 No categories for {brand.name} yet.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50 text-left text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Name</th>
-                      <th className="px-4 py-3 font-medium">Address</th>
-                      <th className="px-4 py-3 font-medium">Order</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {rows.map((row) => (
-                      <tr key={row.id} className={row.status === "ARCHIVED" ? "text-muted-foreground" : undefined}>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2" style={{ paddingLeft: `${row.depth * 1.5}rem` }}>
-                            {row.depth > 0 && (
-                              <span className="text-muted-foreground" aria-hidden>
-                                └
-                              </span>
-                            )}
-                            <Link
-                              href={`/admin/categories/${row.id}`}
-                              className={row.depth === 0 ? "font-semibold hover:underline" : "hover:underline"}
-                            >
-                              {row.name}
-                            </Link>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs">{row.slug}</td>
-                        <td className="px-4 py-3">{row.sortOrder}</td>
-                        <td className="px-4 py-3">
-                          <RecordStatusBadge status={row.status} />
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Link
-                            href={`/admin/categories/${row.id}/new`}
-                            className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
-                          >
-                            + Subcategory
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <CategoryTree rows={treeRows(rows)} />
             )}
           </section>
         );
       })}
     </div>
   );
+}
+
+type Row = ReturnType<typeof flattenTree<{
+  id: string;
+  parentId: string | null;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  status: "ACTIVE" | "ARCHIVED";
+  _count: { children: number; productLinks: number };
+}>>[number];
+
+/** Redovi za stablo, sa strelicama: prva stavka među braćom ne ide gore, poslednja ne ide dole. */
+function treeRows(rows: Row[]): CategoryTreeRow[] {
+  return rows.map((row) => {
+    const siblings = rows.filter((r) => r.parentId === row.parentId);
+    const index = siblings.findIndex((r) => r.id === row.id);
+    return {
+      id: row.id,
+      parentId: row.parentId,
+      name: row.name,
+      slug: row.slug,
+      depth: row.depth,
+      status: row.status,
+      childCount: row._count.children,
+      productCount: row._count.productLinks,
+      moveUp: index > 0 ? moveCategory.bind(null, row.id, "up") : undefined,
+      moveDown: index < siblings.length - 1 ? moveCategory.bind(null, row.id, "down") : undefined,
+    };
+  });
 }

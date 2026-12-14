@@ -74,14 +74,24 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     const saved = id
       ? await tx.productModel.update({ where: { id }, data: { ...data, updatedById: actor.id } })
       : await tx.productModel.create({ data: { ...data, createdById: actor.id, updatedById: actor.id } });
-    await tx.productCategoryLink.deleteMany({ where: { productModelId: saved.id } });
-    await tx.productCategoryLink.createMany({
-      data: categoryIds.map((categoryId) => ({
-        productModelId: saved.id,
-        categoryId,
-        isPrimary: categoryId === primaryCategoryId,
-      })),
-    });
+    // Postojeće veze ostaju (čuvaju redosled uređaja u kategoriji); nove idu na kraj kategorije.
+    const existing = await tx.productCategoryLink.findMany({ where: { productModelId: saved.id }, select: { categoryId: true } });
+    const kept = new Set(existing.map((l) => l.categoryId));
+    await tx.productCategoryLink.deleteMany({ where: { productModelId: saved.id, categoryId: { notIn: categoryIds } } });
+    for (const categoryId of categoryIds) {
+      const isPrimary = categoryId === primaryCategoryId;
+      if (kept.has(categoryId)) {
+        await tx.productCategoryLink.update({
+          where: { productModelId_categoryId: { productModelId: saved.id, categoryId } },
+          data: { isPrimary },
+        });
+      } else {
+        const last = await tx.productCategoryLink.aggregate({ where: { categoryId }, _max: { sortOrder: true } });
+        await tx.productCategoryLink.create({
+          data: { productModelId: saved.id, categoryId, isPrimary, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+        });
+      }
+    }
     return saved;
   });
 

@@ -10,6 +10,7 @@ import { clientIp } from "@/lib/auth/session";
 import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { BrandSchema, CATALOG_FIELDS } from "@/lib/catalog/validation";
+import { byOrderThenName, moveInList, orderUpdates, type MoveDirection } from "@/lib/catalog/ordering";
 import type { RecordStatus } from "@/generated/prisma/enums";
 
 export async function saveBrand(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -100,4 +101,18 @@ export async function deleteBrand(id: string): Promise<DeleteState> {
   });
   revalidatePath("/admin/brands");
   redirect("/admin/brands");
+}
+
+/** Pomera brend za jedno mesto gore ili dole (među brendovima istog statusa). */
+export async function moveBrand(id: string, direction: MoveDirection): Promise<void> {
+  const actor = await requireAdmin();
+  const brand = await db.brand.findUnique({ where: { id }, select: { status: true } });
+  if (!brand) return;
+  const siblings = (await db.brand.findMany({ where: { status: brand.status }, select: { id: true, name: true, sortOrder: true } })).sort(byOrderThenName);
+  const ids = moveInList(siblings.map((b) => b.id), id, direction);
+  if (!ids) return;
+  await db.$transaction(orderUpdates(siblings, ids).map(([brandId, sortOrder]) => db.brand.update({ where: { id: brandId }, data: { sortOrder } })));
+  await writeAudit({ action: "UPDATE", entityType: "Brand", entityId: id, actorId: actor.id, after: { move: direction }, ipAddress: await clientIp() });
+  revalidatePath("/admin/brands");
+  revalidatePath("/", "layout");
 }

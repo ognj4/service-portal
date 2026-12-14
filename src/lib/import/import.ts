@@ -182,6 +182,10 @@ async function execute(plan: Plan, actorId: string) {
         return real;
       };
 
+      // Novi uređaj ide na kraj liste kategorije.
+      const nextOrder = async (categoryId: string) =>
+        ((await tx.productCategoryLink.aggregate({ where: { categoryId }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
+
       // 0. Brendovi i kategorije (roditelj pre podkategorije).
       for (const { tempId, ...data } of ops.createBrands) {
         const brand = await tx.brand.create({ data, select: { id: true } });
@@ -240,7 +244,7 @@ async function execute(plan: Plan, actorId: string) {
             brandId: realId(brandId),
             createdById: actorId,
             updatedById: actorId,
-            categoryLinks: { create: { categoryId: realId(categoryId), isPrimary: true } },
+            categoryLinks: { create: { categoryId: realId(categoryId), isPrimary: true, sortOrder: await nextOrder(realId(categoryId)) } },
           },
           select: { id: true },
         });
@@ -252,7 +256,7 @@ async function execute(plan: Plan, actorId: string) {
           await tx.productCategoryLink.updateMany({ where: { productModelId: u.id }, data: { isPrimary: false } });
           await tx.productCategoryLink.upsert({
             where: { productModelId_categoryId: { productModelId: u.id, categoryId: realId(u.primaryCategoryId) } },
-            create: { productModelId: u.id, categoryId: realId(u.primaryCategoryId), isPrimary: true },
+            create: { productModelId: u.id, categoryId: realId(u.primaryCategoryId), isPrimary: true, sortOrder: await nextOrder(realId(u.primaryCategoryId)) },
             update: { isPrimary: true },
           });
         }

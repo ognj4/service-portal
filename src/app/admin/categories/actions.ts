@@ -10,6 +10,7 @@ import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { canMoveCategory, descendantIds } from "@/lib/catalog/category-tree";
 import { CATALOG_FIELDS, CategorySchema } from "@/lib/catalog/validation";
+import { byOrderThenName, moveInList, orderUpdates, type MoveDirection } from "@/lib/catalog/ordering";
 import type { RecordStatus } from "@/generated/prisma/enums";
 
 export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -185,4 +186,44 @@ export async function deleteCategory(id: string): Promise<DeleteState> {
   });
   revalidatePath("/admin/categories");
   redirect("/admin/categories");
+}
+
+/** Pomera kategoriju za jedno mesto gore ili dole među kategorijama sa istim roditeljem. */
+export async function moveCategory(id: string, direction: MoveDirection): Promise<void> {
+  const actor = await requireAdmin();
+  const category = await db.category.findUnique({ where: { id }, select: { brandId: true, parentId: true } });
+  if (!category) return;
+  const siblings = (
+    await db.category.findMany({
+      where: { brandId: category.brandId, parentId: category.parentId },
+      select: { id: true, name: true, sortOrder: true },
+    })
+  ).sort(byOrderThenName);
+  const ids = moveInList(siblings.map((c) => c.id), id, direction);
+  if (!ids) return;
+  await db.$transaction(orderUpdates(siblings, ids).map(([categoryId, sortOrder]) => db.category.update({ where: { id: categoryId }, data: { sortOrder } })));
+  await writeAudit({ action: "UPDATE", entityType: "Category", entityId: id, actorId: actor.id, after: { move: direction }, ipAddress: await clientIp() });
+  revalidatePath("/admin/categories");
+  revalidatePath("/", "layout");
+}
+
+/** Pomera uređaj za jedno mesto gore ili dole u listi uređaja jedne kategorije. */
+export async function moveProductInCategory(categoryId: string, productId: string, direction: MoveDirection): Promise<void> {
+  const actor = await requireAdmin();
+  const links = (
+    await db.productCategoryLink.findMany({
+      where: { categoryId },
+      select: { id: true, sortOrder: true, productModelId: true, productModel: { select: { name: true } } },
+    })
+  )
+    .map((l) => ({ id: l.id, sortOrder: l.sortOrder, name: l.productModel.name, productId: l.productModelId }))
+    .sort(byOrderThenName);
+  const link = links.find((l) => l.productId === productId);
+  if (!link) return;
+  const ids = moveInList(links.map((l) => l.id), link.id, direction);
+  if (!ids) return;
+  await db.$transaction(orderUpdates(links, ids).map(([linkId, sortOrder]) => db.productCategoryLink.update({ where: { id: linkId }, data: { sortOrder } })));
+  await writeAudit({ action: "UPDATE", entityType: "ProductCategoryLink", entityId: link.id, actorId: actor.id, after: { categoryId, productId, move: direction }, ipAddress: await clientIp() });
+  revalidatePath(`/admin/categories/${categoryId}`);
+  revalidatePath("/", "layout");
 }

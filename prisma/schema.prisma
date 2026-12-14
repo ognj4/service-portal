@@ -236,9 +236,11 @@ model ProductModel {
 
 // Veza uređaja i kategorije. Uređaj može biti u više kategorija; tačno jedna veza je glavna
 // (isPrimary) i određuje putanju na stranici uređaja. To pravilo čuva saveProduct.
+// sortOrder je redosled uređaja u toj kategoriji (admin ga menja strelicama na stranici kategorije).
 model ProductCategoryLink {
   id        String  @id @default(cuid())
   isPrimary Boolean @default(false)
+  sortOrder Int     @default(0)
 
   productModelId String
   productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
@@ -246,7 +248,7 @@ model ProductCategoryLink {
   category       Category     @relation(fields: [categoryId], references: [id])
 
   @@unique([productModelId, categoryId])
-  @@index([categoryId])
+  @@index([categoryId, sortOrder])
 }
 
 // Revizija uređaja: oznaka tehničke verzije, npr. "A", "2022+" ili "do 2022".

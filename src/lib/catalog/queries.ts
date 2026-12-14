@@ -68,13 +68,14 @@ export async function brandCatalog(slug: string) {
   return { brand, categories, visible };
 }
 
-/** Objavljeni uređaji direktno u kategoriji. */
-export function productsInCategory(categoryId: string) {
-  return db.productModel.findMany({
-    where: { ...PUBLIC_PRODUCT, categoryLinks: { some: { categoryId } } },
-    orderBy: { name: "asc" },
-    select: PRODUCT_CARD,
+/** Objavljeni uređaji direktno u kategoriji, redom koji je admin zadao (pa po nazivu). */
+export async function productsInCategory(categoryId: string) {
+  const links = await db.productCategoryLink.findMany({
+    where: { categoryId, productModel: PUBLIC_PRODUCT },
+    orderBy: [{ sortOrder: "asc" }, { productModel: { name: "asc" } }],
+    select: { productModel: { select: PRODUCT_CARD } },
   });
+  return links.map((l) => l.productModel);
 }
 
 /** Pretraga po nazivu, oznaci modela, šifri artikla i EAN kodu. Tačna šifra prva. */
