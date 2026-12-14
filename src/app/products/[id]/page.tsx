@@ -287,6 +287,12 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
               </div>
             ))}
           </dl>
+          {product.description && (
+            <section className="grid gap-3 border-t pt-5">
+              <SectionTitle icon={AlignLeft} color="stone">Description</SectionTitle>
+              <p className="text-sm whitespace-pre-line">{product.description}</p>
+            </section>
+          )}
           <section className="grid gap-3 border-t pt-5">
             <SectionTitle icon={ListChecks} color="violet">Specifications</SectionTitle>
             {specs.length === 0 ? (
@@ -330,13 +336,6 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         shopLinks={shopLinks}
         showRevision={!revision}
       />
-
-      {product.description && (
-        <section className="grid gap-2">
-          <SectionTitle icon={AlignLeft} color="stone">Description</SectionTitle>
-          <p className="max-w-4xl whitespace-pre-line">{product.description}</p>
-        </section>
-      )}
 
       {revision?.notes && (
         <section className="grid gap-2">
