@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth/dal";
 import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { Bell } from "lucide-react";
+import { FeedbackLink } from "@/components/feedback/feedback-link";
 
 export function SiteHeader() {
   return (
@@ -58,6 +59,9 @@ async function UserMenu() {
           )}
         </Link>
       </Button>
+      <Suspense>
+        <FeedbackLink />
+      </Suspense>
       <Button variant="ghost" size="sm" asChild>
         <Link href="/change-password">Password</Link>
       </Button>

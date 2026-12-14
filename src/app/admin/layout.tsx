@@ -36,6 +36,7 @@ async function AdminNav() {
     { href: "/admin/webshops", label: "Webshops" },
     { href: "/admin/import", label: "Import" },
     { href: "/admin/data-quality", label: "Data quality" },
+    { href: "/admin/feedback", label: "Feedback" },
     { href: "/admin/users", label: "Users" },
   ] as const;
   return (

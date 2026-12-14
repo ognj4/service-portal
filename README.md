@@ -84,3 +84,8 @@ render.yaml            opis Render servisa
 | `DATABASE_URL` | lokalni Postgres ili Neon dev grana | Neon URL sa `-pooler` |
 | `DIRECT_URL` | nije potreban | Neon URL bez `-pooler` (za migracije) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | opciono (bez njih fajlovi idu u `.storage/`) | obavezno, Cloudflare R2 |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | opciono | potrebno za mejlove |
+| `APP_URL` | opciono | javna adresa portala, npr. `https://portal.example.com` |
+| `FEEDBACK_EMAIL` | opciono | adresa na koju stižu povratne informacije |
+
+Puštanje u produkciju, backup i povratak baze: [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md).

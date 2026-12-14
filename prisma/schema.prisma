@@ -80,6 +80,8 @@ model User {
   serviceInfosUpdated  ServiceInfo[]     @relation("ServiceInfoUpdatedBy")
   notificationsCreated Notification[]
   emailDeliveries      EmailDelivery[]
+  feedback             Feedback[]        @relation("FeedbackAuthor")
+  feedbackResolved     Feedback[]        @relation("FeedbackResolvedBy")
 }
 
 // Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
@@ -713,4 +715,36 @@ model EmailDelivery {
 
   @@unique([notificationId, userId])
   @@index([notificationId, status])
+}
+
+enum FeedbackKind {
+  BUG
+  DATA_ERROR
+  IDEA
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  DONE
+}
+
+// Povratna informacija korisnika (pilot): greška, pogrešan podatak ili predlog.
+// Admin je vidi u /admin/feedback i označava kao rešenu.
+model Feedback {
+  id         String         @id @default(cuid())
+  kind       FeedbackKind
+  message    String
+  pageUrl    String? // putanja u portalu sa koje je poslato, npr. /products/abc
+  status     FeedbackStatus @default(NEW)
+  createdAt  DateTime       @default(now())
+  resolvedAt DateTime?
+
+  userId       String
+  user         User    @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  resolvedById String?
+  resolvedBy   User?   @relation("FeedbackResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }

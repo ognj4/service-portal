@@ -29,6 +29,22 @@ export function emailConfigured(): boolean {
   return smtpConfig() !== null;
 }
 
+/** Jedan običan mejl (npr. adminu za novu povratnu informaciju). Bez SMTP-a ne radi ništa. */
+export async function sendPlainEmail(to: string, subject: string, text: string): Promise<boolean> {
+  const config = smtpConfig();
+  if (!config) return false;
+  const transporter = nodemailer.createTransport(config.transport);
+  try {
+    await transporter.sendMail({ from: config.from, to, subject, text });
+    return true;
+  } catch (e) {
+    console.error("Sending email failed", e);
+    return false;
+  } finally {
+    transporter.close();
+  }
+}
+
 /** Adresa portala za linkove u mejlu: APP_URL iz .env, a bez nje adresa iz trenutnog zahteva. */
 export async function portalBaseUrl(): Promise<string> {
   if (process.env.APP_URL) return process.env.APP_URL;

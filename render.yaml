@@ -9,7 +9,7 @@ services:
     branch: main
     autoDeployTrigger: checksPass
     # Na besplatnom planu nema "pre-deploy" koraka, zato migracije idu u build.
-    buildCommand: pnpm install --frozen-lockfile && pnpm db:deploy && pnpm build
+    buildCommand: pnpm install --frozen-lockfile && pnpm db:deploy && pnpm db:seed && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/health
     envVars:
@@ -27,4 +27,21 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
       - key: R2_BUCKET
+        sync: false
+      # Mejlovi (obaveštenja i povratne informacije). Bez njih portal radi, samo ne šalje mejlove.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      # Javna adresa portala za linkove u mejlu, npr. https://portal.example.com
+      - key: APP_URL
+        sync: false
+      # Na koju adresu stiže mejl kad korisnik pošalje povratnu informaciju (opciono).
+      - key: FEEDBACK_EMAIL
         sync: false
