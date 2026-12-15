@@ -107,7 +107,7 @@ export function ProductParts({
 
   return (
     <section className="grid gap-3">
-      <SectionTitle icon={Wrench} color="orange">
+      <SectionTitle icon={Wrench}>
         Spare parts <span className="text-sm font-normal text-muted-foreground">({rows.length})</span>
       </SectionTitle>
 

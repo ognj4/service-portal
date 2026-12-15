@@ -1,13 +1,11 @@
-// Boja pločice bez slike: uvek ista za isti naziv, da se brendovi i kategorije lako razlikuju.
+// Boja pločice bez slike: uvek ista za isti naziv. Sve nijanse su u narandžastom tonu portala,
+// a malo se razlikuju da susedne pločice ne izgledaju potpuno isto.
 const GRADIENTS = [
-  "from-orange-500 to-amber-600",
-  "from-sky-500 to-blue-700",
-  "from-emerald-500 to-teal-600",
-  "from-violet-500 to-purple-700",
-  "from-rose-500 to-red-600",
-  "from-amber-400 to-lime-600",
-  "from-cyan-500 to-sky-700",
-  "from-fuchsia-500 to-pink-600",
+  "from-orange-400 to-orange-600",
+  "from-orange-500 to-orange-700",
+  "from-amber-500 to-orange-600",
+  "from-orange-600 to-stone-800",
+  "from-orange-500 to-stone-700",
 ] as const;
 
 export function tileGradient(title: string): string {

@@ -18,7 +18,7 @@ export function CompatiblePartsList({
   if (parts.length === 0) return null;
   return (
     <section className="grid gap-3">
-      <SectionTitle icon={Puzzle} color="violet">
+      <SectionTitle icon={Puzzle}>
         Other compatible parts
       </SectionTitle>
       <p className="text-sm text-muted-foreground">Parts that also fit this device but are not shown on its drawings.</p>

@@ -65,7 +65,7 @@ export function ProductDocuments({ documents }: { documents: ProductDocument[] }
 
   return (
     <section id="documents" className="grid scroll-mt-4 gap-3">
-      <SectionTitle icon={FileText} color="green">Documents</SectionTitle>
+      <SectionTitle icon={FileText}>Documents</SectionTitle>
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents for this device yet.</p>
       ) : (
