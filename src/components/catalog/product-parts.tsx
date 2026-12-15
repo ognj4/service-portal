@@ -2,12 +2,14 @@
 // Rezervni delovi na stranici uređaja: tabela, a ako uređaj ima crteže, iznad nje izbor crteža.
 // Crtež je levo, a tabela desno (na telefonu jedno ispod drugog). Crtež ostaje vidljiv dok se
 // tabela skroluje. Klik na broj na crtežu označi red u tabeli, a klik na red označi broj na crtežu.
-// Uz deo koji je zamenjen prikazujemo novi deo.
+// Prelazak mišem preko reda označi broj na crtežu (pregled). Pretraga filtrira listu po poziciji,
+// šifri i nazivu. Uz deo koji je zamenjen prikazujemo novi deo.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Wrench } from "lucide-react";
+import { Search, Wrench } from "lucide-react";
 import { SectionTitle } from "./section-title";
 import { DrawingViewer } from "./drawing-viewer";
+import { BuyButton } from "./buy-button";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
 import { partPath } from "@/lib/catalog/links";
@@ -42,13 +44,32 @@ export type ProductDrawing = {
   svg: string;
 };
 
-function PartLink({ part }: { part: { slug: string; partNumber: string; name: string; status: PartStatus } }) {
+function PartLink({
+  part,
+  className,
+}: {
+  part: { slug: string; partNumber: string; name: string; status: PartStatus };
+  className?: string;
+}) {
   // Arhivirani delovi nemaju svoju stranicu za korisnike.
-  if (part.status === "ARCHIVED") return <span className="font-mono">{part.partNumber}</span>;
+  if (part.status === "ARCHIVED") return <span className={cn("font-mono", className)}>{part.partNumber}</span>;
   return (
-    <Link href={partPath(part)} className="font-mono font-medium hover:text-primary hover:underline">
+    <Link
+      href={partPath(part)}
+      onClick={(e) => e.stopPropagation()}
+      className={cn("font-mono hover:text-primary hover:underline", className)}
+    >
       {part.partNumber}
     </Link>
+  );
+}
+
+/** Da li red odgovara pretrazi (pozicija, šifra, naziv, novi deo). */
+function matches(row: ProductPartRow, query: string): boolean {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [row.position, row.part.partNumber, row.part.name, row.part.replacedBy?.partNumber, row.notes].some((v) =>
+    v?.toLowerCase().includes(q),
   );
 }
 
@@ -59,11 +80,13 @@ function byPosition(a: ProductPartRow, b: ProductPartRow): number {
 }
 
 export function ProductParts({
+  id,
   rows,
   drawings,
   shopLinks,
   showRevision,
 }: {
+  id?: string;
   rows: ProductPartRow[];
   drawings: ProductDrawing[];
   /** Deo → linkovi ka webshopovima zemlje korisnika. */
@@ -73,6 +96,8 @@ export function ProductParts({
   // Prvi crtež je otvoren odmah; "All parts" prikazuje celu tabelu bez crteža.
   const [drawingId, setDrawingId] = useState<string | null>(drawings[0]?.id ?? null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const drawing = drawings.find((d) => d.id === drawingId) ?? null;
 
   const visible = useMemo(
@@ -91,28 +116,35 @@ export function ProductParts({
     return map;
   }, [visible]);
 
+  const shown = visible.filter((row) => matches(row, query.trim()));
+
   if (rows.length === 0 && drawings.length === 0) return null;
   const showRevisions = showRevision && visible.some((r) => r.productRevisionId !== null);
   const shopColumn = Object.keys(shopLinks).length > 0;
   // Pored crteža tabela je uža: šifra, naziv i revizija dela su u jednoj koloni.
   const compact = !!drawing;
   const revisionColumn = showRevisions && !compact;
-  const pad = compact ? "px-3 py-2" : "px-4 py-2";
+  const pad = compact ? "px-3 py-2.5" : "px-4 py-2.5";
 
   function choose(key: string) {
     setSelected(key);
+    // Ako pretraga sakriva izabrani deo, poništavamo je.
+    if (!shown.some((r) => r.position && positionKey(r.position) === key)) setQuery("");
     // Red izabran na crtežu dovodimo u vidno polje.
-    document.querySelector(`[data-row-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-row-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
   }
 
   return (
-    <section className="grid gap-3">
-      <SectionTitle icon={Wrench}>
-        Spare parts <span className="text-sm font-normal text-muted-foreground">({rows.length})</span>
+    <section id={id} className="grid scroll-mt-20 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <SectionTitle icon={Wrench} count={rows.length}>
+        {drawings.length > 0 ? "Exploded view & spare parts" : "Spare parts"}
       </SectionTitle>
 
       {drawings.length > 0 && (
-        <nav aria-label="Drawings" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Drawings" className="flex flex-wrap items-center gap-1.5">
           {drawings.map((d) => (
             <Chip key={d.id} active={d.id === drawingId} onClick={() => { setDrawingId(d.id); setSelected(null); }}>
               {d.title}
@@ -124,18 +156,43 @@ export function ProductParts({
           </Chip>
         </nav>
       )}
+      </div>
 
       <div className={cn("grid gap-4", compact && "items-start lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]")}>
         {drawing && (
-          <div className="lg:sticky lg:top-4">
-            <DrawingViewer svg={drawing.svg} title={drawing.title} labels={labels} selected={selected} onSelect={choose} />
+          <div className="lg:sticky lg:top-16">
+            <DrawingViewer
+              svg={drawing.svg}
+              title={drawing.title}
+              labels={labels}
+              selected={selected}
+              hovered={hovered}
+              onSelect={choose}
+            />
           </div>
         )}
 
         {visible.length === 0 ? (
           <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No spare parts listed yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-hidden rounded-xl border">
+            <div className="border-b p-2.5">
+              <label className="flex h-9 items-center gap-2 rounded-lg border border-input px-3 focus-within:border-primary">
+                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={drawing ? "Search in this drawing: position, number or name" : "Search position, number or name"}
+                  aria-label="Search spare parts"
+                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                />
+              </label>
+            </div>
+            {shown.length === 0 ? (
+              <p className="p-6 text-center text-sm text-muted-foreground">No parts match “{query.trim()}”.</p>
+            ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
@@ -150,42 +207,60 @@ export function ProductParts({
                   )}
                   <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>Qty</th>
                   {revisionColumn && <th className={cn(pad, "w-20 font-medium")}>Rev.</th>}
-                  {shopColumn && <th className={cn(pad, "font-medium", !compact && "w-40")}>Webshop</th>}
+                  {shopColumn && <th className={cn(pad, "text-right font-medium", !compact && "w-40")}>Webshop</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {visible.map(({ id, position, quantity, notes, productRevision, part }) => {
+                {shown.map(({ id, position, quantity, notes, productRevision, part }) => {
                   const key = position ? positionKey(position) : null;
                   const active = key !== null && key === selected;
+                  const onDrawing = !!drawing && key !== null && labels.has(key);
                   return (
                     <tr
                       key={id}
                       data-row-key={key ?? undefined}
                       aria-selected={drawing ? active : undefined}
-                      onClick={drawing && key && labels.has(key) ? () => setSelected(key) : undefined}
+                      onClick={onDrawing ? () => setSelected(active ? null : key) : undefined}
+                      onMouseEnter={onDrawing ? () => setHovered(key) : undefined}
+                      onMouseLeave={onDrawing ? () => setHovered(null) : undefined}
                       className={cn(
                         "align-top transition-colors",
-                        drawing && key && "cursor-pointer hover:bg-muted/50",
-                        active && "bg-primary/10 hover:bg-primary/15",
+                        onDrawing && "cursor-pointer hover:bg-muted/50",
+                        active && "bg-accent shadow-[inset_3px_0_0_var(--primary)] hover:bg-accent",
                       )}
                     >
-                      <td className={cn(pad, "font-medium", active && "text-primary")}>{position ?? "—"}</td>
                       <td className={pad}>
-                        <PartLink part={part} />
-                        {compact && (
-                          <div className="break-words">
-                            {part.name}
-                            {showRevisions && productRevision && (
-                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
-                                Rev. {productRevision.label}
-                              </span>
+                        {position ? (
+                          <span
+                            className={cn(
+                              "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold",
+                              active ? "bg-primary text-primary-foreground" : "bg-foreground text-background",
                             )}
-                          </div>
+                          >
+                            {position}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className={pad}>
+                        {compact ? (
+                          <>
+                            <div className="font-medium break-words">{part.name}</div>
+                            <PartLink part={part} className="text-xs text-muted-foreground" />
+                          </>
+                        ) : (
+                          <PartLink part={part} className="font-medium" />
+                        )}
+                        {compact && showRevisions && productRevision && (
+                          <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
+                            Rev. {productRevision.label}
+                          </span>
                         )}
                         {compact && notes && <div className="text-xs text-muted-foreground">{notes}</div>}
                         {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
                           <div className="mt-1 text-xs">
-                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700">
+                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-orange-700">
                               Replaced by
                             </span>{" "}
                             <PartLink part={part.replacedBy} />
@@ -203,8 +278,8 @@ export function ProductParts({
                         <td className={cn(pad, "text-muted-foreground")}>{productRevision?.label ?? "All"}</td>
                       )}
                       {shopColumn && (
-                        <td className={pad}>
-                          <ShopCell links={shopLinks[part.id] ?? []} />
+                        <td className={cn(pad, "text-right")}>
+                          <BuyButton links={shopLinks[part.id] ?? []} />
                         </td>
                       )}
                     </tr>
@@ -212,6 +287,8 @@ export function ProductParts({
                 })}
               </tbody>
             </table>
+            </div>
+            )}
           </div>
         )}
       </div>
@@ -227,36 +304,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       className={cn(
         "rounded-full border px-3 py-1 text-sm transition",
-        active ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary",
+        active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary",
       )}
     >
       {children}
     </button>
-  );
-}
-
-/** Webshop u tabeli: oznake zemalja (RS, BA, SI...). Zemlja korisnika je istaknuta i ide prva. */
-function ShopCell({ links }: { links: ShopLink[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      {links.map((link) => (
-        <a
-          key={link.webshop}
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`Buy on ${link.webshop}`}
-          className={cn(
-            "inline-flex items-center gap-1 rounded border px-1.5 text-xs font-medium",
-            link.own
-              ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-              : "text-muted-foreground hover:border-primary hover:text-primary",
-          )}
-        >
-          {link.countries}
-          {link.own && <ExternalLink className="size-3" />}
-        </a>
-      ))}
-    </div>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 // Interaktivni SVG crtež: zum (točkić, dugmad), pomeranje prevlačenjem, a brojevi koji postoje
-// u tabeli delova su klikabilni. Izabrana pozicija se označi na crtežu i u tabeli.
+// u tabeli delova su klikabilni. Izabrana pozicija se označi na crtežu i u tabeli, a pozicija
+// reda preko kog je miš u tabeli se blago označi (pregled). Crtež može i preko celog ekrana.
 // SVG je očišćen pri uploadu (vidi lib/drawings/svg.ts), pa ga ubacujemo direktno.
 import { useEffect, useRef, useState } from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Expand, Maximize, Minus, Plus, Shrink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { findPositionElements } from "@/lib/drawings/positions";
 
@@ -34,6 +35,7 @@ export function DrawingViewer({
   title,
   labels,
   selected,
+  hovered = null,
   onSelect,
 }: {
   svg: string;
@@ -41,9 +43,13 @@ export function DrawingViewer({
   /** Pozicija (ključ) → kratak opis za oblačić, npr. "P-100 Spark plug". Samo ove pozicije su klikabilne. */
   labels: Map<string, string>;
   selected: string | null;
+  /** Pozicija reda preko kog je miš u tabeli (blaže označena). */
+  hovered?: string | null;
   onSelect: (key: string) => void;
 }) {
+  const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const viewRef = useRef<View | null>(null);
   const [tooltip, setTooltip] = useState<{ key: string; x: number; y: number } | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -168,24 +174,39 @@ export function DrawingViewer({
     };
   }, [svg, title, labels]);
 
-  // Označavanje izabrane pozicije.
+  // Označavanje izabrane pozicije i pozicije reda preko kog je miš.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     for (const el of host.querySelectorAll(".sp-hit")) {
-      el.classList.toggle("sp-active", el.getAttribute("data-sp-key") === selected);
+      const key = el.getAttribute("data-sp-key");
+      el.classList.toggle("sp-active", key === selected);
+      el.classList.toggle("sp-hover", key === hovered && key !== selected);
     }
-  }, [selected, svg, labels]);
+  }, [selected, hovered, svg, labels]);
+
+  // Ceo ekran: prati i izlazak tasterom Esc.
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frameRef.current?.requestFullscreen?.();
+  };
 
   return (
-    <div className="drawing-viewer relative overflow-hidden rounded-xl border bg-white">
+    <div ref={frameRef} className="drawing-viewer relative overflow-hidden rounded-xl border bg-white">
       <style>{`
         .drawing-viewer .sp-hit { fill: transparent; stroke: color-mix(in oklab, var(--primary) 45%, transparent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; cursor: pointer; }
         .drawing-viewer .sp-hit:hover { fill: color-mix(in oklab, var(--primary) 18%, transparent); }
+        .drawing-viewer .sp-hit.sp-hover { fill: color-mix(in oklab, var(--primary) 22%, transparent); stroke: var(--primary); }
+        .drawing-viewer:fullscreen .dv-host { height: 100vh; }
         .drawing-viewer .sp-hit.sp-active { fill: color-mix(in oklab, var(--primary) 35%, transparent); stroke: var(--primary); stroke-width: 2.5px; }
         .drawing-viewer [data-sp-key]:not(.sp-hit) { pointer-events: none; }
       `}</style>
-      <div ref={hostRef} className="h-[28rem] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[36rem]" />
+      <div ref={hostRef} className="dv-host h-[28rem] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[36rem]" />
       {tooltip && labels.get(tooltip.key) && (
         <div
           className="pointer-events-none absolute z-10 max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow"
@@ -194,7 +215,10 @@ export function DrawingViewer({
           <span className="font-semibold">Pos. {tooltip.key}</span> · {labels.get(tooltip.key)}
         </div>
       )}
-      <div className="absolute top-2 right-2 flex gap-1">
+      <p className="pointer-events-none absolute bottom-2 left-3 hidden text-xs text-muted-foreground sm:block">
+        Scroll to zoom · drag to move · click a number to find the part
+      </p>
+      <div className="absolute top-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="outline" aria-label="Zoom in" onClick={() => zoom(1 / 1.4)}>
           <Plus />
         </Button>
@@ -209,6 +233,15 @@ export function DrawingViewer({
           onClick={() => viewRef.current && apply(viewRef.current.base)}
         >
           <Maximize />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+          onClick={toggleFullscreen}
+        >
+          {fullscreen ? <Shrink /> : <Expand />}
         </Button>
       </div>
     </div>

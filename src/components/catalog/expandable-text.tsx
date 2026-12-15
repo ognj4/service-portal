@@ -1,0 +1,28 @@
+"use client";
+// Duži tekst skraćen na nekoliko redova, sa "More" / "Less" kad ne staje.
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+
+export function ExpandableText({ children, className }: { children: string; className?: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el) setOverflows(el.scrollHeight > el.clientHeight + 1);
+  }, [children]);
+
+  return (
+    <div className={className}>
+      <p ref={ref} className={cn("text-sm leading-relaxed whitespace-pre-line", !open && "line-clamp-3")}>
+        {children}
+      </p>
+      {(overflows || open) && (
+        <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-sm font-medium text-primary hover:underline">
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </div>
+  );
+}

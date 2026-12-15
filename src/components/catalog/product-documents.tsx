@@ -1,9 +1,13 @@
-// Dokumenti na stranici uređaja, grupisani po vrsti: naziv, jezici, verzija, veličina,
+"use client";
+// Dokumenti na stranici uređaja kao kartice u dve kolone: vrsta, naziv, jezici, verzija, veličina,
 // dugmad za pregled (PDF u novom tabu) i preuzimanje, i starije verzije označene kao zastarele.
+// Ako ima više vrsta dokumenata, iznad je filter po vrsti.
+import { useState } from "react";
 import { Download, Eye, FileText } from "lucide-react";
 import { SectionTitle } from "./section-title";
-import { formatIssueDate, languageNames } from "@/lib/documents/documents";
-import { formatBytes } from "@/lib/storage/file-type";
+import { formatIssueDate, LANGUAGES, isLanguageCode } from "@/lib/documents/documents";
+import { fileMeta, sortDocuments } from "@/lib/documents/main-document";
+import { cn } from "@/lib/utils";
 
 type Version = {
   id: string;
@@ -24,20 +28,26 @@ export type ProductDocument = {
   previous: Version[];
 };
 
+const isPdf = (file: Version["file"]) => file.mimeType === "application/pdf";
+
 const buttonClass =
-  "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary";
+  "inline-flex h-8 items-center gap-1.5 rounded-md border bg-card px-2.5 text-sm font-medium shadow-xs hover:border-primary";
 
 function FileButtons({ file, small }: { file: Version["file"]; small?: boolean }) {
-  const isPdf = file.mimeType === "application/pdf";
-  const cls = small ? buttonClass.replace("px-3 py-1.5", "px-2 py-1") : buttonClass;
   return (
-    <div className="flex gap-2">
-      {isPdf && (
-        <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" className={cls}>
+    <div className="flex shrink-0 gap-1.5">
+      {isPdf(file) && (
+        <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" className={cn(buttonClass, small && "h-7 px-2")}>
           <Eye className="size-4" aria-hidden /> View
         </a>
       )}
-      <a href={`/api/files/${file.id}?download`} className={cls}>
+      <a
+        href={`/api/files/${file.id}?download`}
+        className={cn(
+          buttonClass,
+          small ? "h-7 px-2" : "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+        )}
+      >
         <Download className="size-4" aria-hidden /> Download
       </a>
     </div>
@@ -45,79 +55,108 @@ function FileButtons({ file, small }: { file: Version["file"]; small?: boolean }
 }
 
 function versionMeta(version: Version): string {
-  const isPdf = version.file.mimeType === "application/pdf";
-  return [
-    `Version ${version.versionLabel}`,
-    version.issueDate && formatIssueDate(version.issueDate),
-    `${isPdf ? "PDF" : "DOCX"}, ${formatBytes(version.file.sizeBytes)}`,
-  ]
+  return [`v${version.versionLabel}`, version.issueDate && formatIssueDate(version.issueDate), fileMeta(version.file)]
     .filter(Boolean)
     .join(" · ");
 }
 
-export function ProductDocuments({ documents }: { documents: ProductDocument[] }) {
-  const groups = new Map<string, ProductDocument[]>();
-  for (const document of [...documents].sort(
-    (a, b) => a.type.sortOrder - b.type.sortOrder || a.type.name.localeCompare(b.type.name) || a.title.localeCompare(b.title),
-  )) {
-    groups.set(document.type.name, [...(groups.get(document.type.name) ?? []), document]);
-  }
+/** Oznake jezika (SR, EN...) redom kao u listi jezika; naziv jezika je u oblačiću. */
+function LanguageTags({ codes }: { codes: string[] }) {
+  const known = (Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).filter((c) => codes.includes(c));
+  const unknown = codes.filter((c) => !isLanguageCode(c));
+  return [...known, ...unknown].map((code) => (
+    <span
+      key={code}
+      title={isLanguageCode(code) ? LANGUAGES[code] : code}
+      className="rounded border px-1 text-[11px] font-medium text-muted-foreground uppercase"
+    >
+      {code}
+    </span>
+  ));
+}
+
+function DocumentCard({ document }: { document: ProductDocument }) {
+  return (
+    <li className="grid content-start gap-2 rounded-xl border p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <span
+          className="flex h-11 w-9 shrink-0 items-end justify-center rounded-md bg-accent pb-1.5 text-[10px] font-semibold text-primary"
+          aria-hidden
+        >
+          {isPdf(document.version.file) ? "PDF" : "DOCX"}
+        </span>
+        <div className="grid min-w-0 flex-1 basis-56 gap-1">
+          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{document.type.name}</span>
+          <span className="leading-snug font-semibold">{document.title}</span>
+          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <LanguageTags codes={document.languages} />
+            <span className="ml-0.5">{versionMeta(document.version)}</span>
+          </div>
+          {document.description && <p className="text-sm text-muted-foreground">{document.description}</p>}
+        </div>
+        <div className="ml-12 sm:ml-0">
+          <FileButtons file={document.version.file} />
+        </div>
+      </div>
+      {document.previous.length > 0 && (
+        <details className="ml-12 text-sm">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            Previous versions ({document.previous.length})
+          </summary>
+          <ul className="mt-2 grid gap-1.5">
+            {document.previous.map((version) => (
+              <li key={version.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted/50 px-3 py-1.5">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Outdated</span>
+                <span className="flex-1 text-muted-foreground">{versionMeta(version)}</span>
+                <FileButtons file={version.file} small />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+export function ProductDocuments({ id, documents }: { id?: string; documents: ProductDocument[] }) {
+  const [type, setType] = useState<string | null>(null);
+  const sorted = sortDocuments(documents);
+  const types = [...new Set(sorted.map((d) => d.type.name))];
+  const shown = type ? sorted.filter((d) => d.type.name === type) : sorted;
 
   return (
-    <section id="documents" className="grid scroll-mt-4 gap-3">
-      <SectionTitle icon={FileText}>Documents</SectionTitle>
+    <section id={id} className="grid scroll-mt-20 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SectionTitle icon={FileText} count={documents.length}>
+          Documents
+        </SectionTitle>
+        {types.length > 1 && (
+          <div role="group" aria-label="Filter by type" className="flex flex-wrap gap-1.5">
+            {[null, ...types].map((t) => (
+              <button
+                key={t ?? "all"}
+                type="button"
+                aria-pressed={type === t}
+                onClick={() => setType(t)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm transition",
+                  type === t ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary",
+                )}
+              >
+                {t ?? "All"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents for this device yet.</p>
       ) : (
-        <div className="grid gap-4">
-          {[...groups].map(([typeName, items]) => (
-            <div key={typeName} className="grid gap-2">
-              <h3 className="text-sm font-medium text-muted-foreground">{typeName}</h3>
-              <ul className="divide-y rounded-xl border">
-                {items.map((document) => {
-                  const languages = languageNames(document.languages);
-                  return (
-                    <li key={document.id} className="grid gap-3 px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <FileText className="size-5 shrink-0 text-primary" aria-hidden />
-                        <div className="grid min-w-0 flex-1 gap-0.5">
-                          <span className="font-medium">{document.title}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {languages && `${languages} · `}
-                            {versionMeta(document.version)}
-                          </span>
-                          {document.description && <span className="text-sm">{document.description}</span>}
-                        </div>
-                        <FileButtons file={document.version.file} />
-                      </div>
-                      {document.previous.length > 0 && (
-                        <details className="ml-9 text-sm">
-                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                            Previous versions ({document.previous.length})
-                          </summary>
-                          <ul className="mt-2 grid gap-2">
-                            {document.previous.map((version) => (
-                              <li
-                                key={version.id}
-                                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted/40 px-3 py-2"
-                              >
-                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">
-                                  Outdated
-                                </span>
-                                <span className="flex-1 text-muted-foreground">{versionMeta(version)}</span>
-                                <FileButtons file={version.file} small />
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {shown.map((document) => (
+            <DocumentCard key={document.id} document={document} />
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );

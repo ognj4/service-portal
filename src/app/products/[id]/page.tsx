@@ -1,4 +1,5 @@
-// Stranica uređaja za korisnike: podaci, slike, specifikacije, dokumenti i rezervni delovi.
+// Stranica uređaja za korisnike: gore slike, osnovni podaci, specifikacije i glavna dugmad,
+// a ispod traka sa odeljcima (dokumenti, servisne informacije, crteži i delovi, kompatibilni delovi).
 // Revizija je samo oznaka: izborom revizije (?rev=...) filtriraju se delovi, crteži i dokumenti.
 // Link je čitljiv (/products/<brend>-<šifra>-<naziv>); stari linkovi preusmeravaju na trenutni.
 import type { Metadata } from "next";
@@ -6,11 +7,18 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { AlignLeft, History, Info, ListChecks } from "lucide-react";
+import { Download, Info, Wrench } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
 import { SectionTitle } from "@/components/catalog/section-title";
+import { DetailHero } from "@/components/catalog/detail-hero";
+import { InfoGrid, type InfoItem } from "@/components/catalog/info-grid";
+import { SpecList } from "@/components/catalog/spec-list";
+import { StatusPill } from "@/components/catalog/status-pill";
+import { ExpandableText } from "@/components/catalog/expandable-text";
+import { SectionNav, type SectionNavItem } from "@/components/catalog/section-nav";
+import { Button } from "@/components/ui/button";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
 import { CompatiblePartsList } from "@/components/catalog/compatible-parts";
@@ -27,6 +35,7 @@ import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { findProductByLink, redirectToCurrentLink } from "@/lib/catalog/link-lookup";
 import { productPath } from "@/lib/catalog/links";
 import { linksForRevision } from "@/lib/documents/documents";
+import { countryLanguage, fileMeta, pickMainDocument } from "@/lib/documents/main-document";
 import { rowsForRevision } from "@/lib/parts/parts";
 import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 import { db } from "@/lib/db";
@@ -94,7 +103,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .map((l) => l.categoryId);
 
   const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
-  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, compatibleRows] = await Promise.all([
+  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, compatibleRows, country] = await Promise.all([
     db.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -193,6 +202,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       orderBy: { part: { partNumber: "asc" } },
       select: { part: { select: { id: true, slug: true, partNumber: true, name: true, status: true } } },
     }),
+    // Zemlja korisnika: za izbor jezika glavnog dokumenta.
+    db.country.findUnique({ where: { id: user.countryId }, select: { code: true } }),
   ]);
   // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
   const serviceInfos = [...new Map(serviceInfoLinks.map((l) => [l.serviceInfo.id, l.serviceInfo])).values()];
@@ -230,8 +241,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   const valueByDefinition = new Map(values.map((v) => [v.attributeDefinitionId, v]));
   // Prikazujemo samo popunjena polja.
   const specs = definitions
-    .map((d) => ({ definition: d, text: formatAttributeValue(d, valueByDefinition.get(d.id)) }))
-    .filter((s) => s.text !== "—");
+    .map((d) => ({ id: d.id, label: d.label, value: formatAttributeValue(d, valueByDefinition.get(d.id)) }))
+    .filter((s) => s.value !== "—");
 
   // Putanja: glavna kategorija, ako se vidi korisniku.
   const visible = visibleCategoryIds(categories, categoryIds);
@@ -248,135 +259,144 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   ];
 
   const lifecycle = revision?.lifecycleStatus === "DISCONTINUED" ? "DISCONTINUED" : product.lifecycleStatus;
-  const details: [string, React.ReactNode][] = [
-    ["Brand", product.brand.name],
-    ["Model", product.modelDesignation],
-    ["Article number", <span key="a" className="font-mono">{product.articleNumber}</span>],
+  const details: InfoItem[] = [
+    { label: "Brand", value: product.brand.name },
+    { label: "Model", value: product.modelDesignation },
+    { label: "Article number", value: product.articleNumber, mono: true },
   ];
-  if (product.ean) details.push(["EAN", <span key="e" className="font-mono">{product.ean}</span>]);
-  if (product.oemDesignation) details.push(["OEM designation", product.oemDesignation]);
-  details.push(["Status", LIFECYCLE_LABELS[lifecycle]]);
+  if (product.ean) details.push({ label: "EAN", value: product.ean, mono: true });
+  if (product.oemDesignation) details.push({ label: "OEM designation", value: product.oemDesignation });
+
+  const documents = linksForRevision(documentLinks, revision?.id).flatMap(({ document }) => {
+    const [version, ...previous] = document.versions;
+    return version ? [{ ...document, version, previous }] : [];
+  });
+  const mainDocument = pickMainDocument(documents, countryLanguage(country?.code));
+  const parts = rowsForRevision(partRows, revision?.id ?? null);
+  const hasParts = parts.length > 0 || drawings.length > 0;
+
+  // Traka sa odeljcima: samo odeljci koji postoje na stranici.
+  const sections: SectionNavItem[] = [{ id: "documents", label: "Documents", count: documents.length }];
+  if (serviceInfos.length > 0) sections.push({ id: "service-info", label: "Service info", count: serviceInfos.length });
+  if (hasParts) {
+    sections.push({
+      id: "parts",
+      label: drawings.length > 0 ? "Exploded view & parts" : "Spare parts",
+      count: parts.length,
+    });
+  }
+  if (compatibleParts.length > 0) {
+    sections.push({ id: "compatible-parts", label: "Compatible parts", count: compatibleParts.length });
+  }
+
+  const primaryCategory = primaryId ? byId.get(primaryId)?.name : null;
 
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
-          <p className="text-muted-foreground">
-            {product.brand.name} · {product.modelDesignation}
-          </p>
-        </div>
-        <FavoriteButton productId={product.id} initial={favorite} />
-      </div>
 
-      {product.revisions.length > 0 && (
-        <nav aria-label="Revisions" className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Revision:</span>
-          <Link
-            href={path}
-            replace
-            scroll={false}
-            aria-current={!revision ? "page" : undefined}
-            className={cn(
-              "rounded-full border px-3 py-1 text-sm transition",
-              !revision ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary",
+      <DetailHero
+        media={<ImageGallery images={gallery} name={product.name} />}
+        eyebrow={
+          <>
+            {primaryCategory && <span>{primaryCategory}</span>}
+            <StatusPill active={lifecycle === "ACTIVE"}>{LIFECYCLE_LABELS[lifecycle]}</StatusPill>
+          </>
+        }
+        title={product.name}
+        subtitle={`${product.brand.name} · ${product.modelDesignation}`}
+      >
+        <InfoGrid items={details} />
+        <SpecList items={specs} />
+        {product.description && <ExpandableText>{product.description}</ExpandableText>}
+
+        {product.revisions.length > 0 && (
+          <div className="grid gap-2">
+            <nav aria-label="Revisions" className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-sm text-muted-foreground">Revision:</span>
+              <RevisionChip href={path} active={!revision}>
+                All
+              </RevisionChip>
+              {product.revisions.map((r) => {
+                const years = yearRange(r.yearFrom, r.yearTo);
+                const active = r.id === revision?.id;
+                return (
+                  <RevisionChip key={r.id} href={`${path}?rev=${r.id}`} active={active}>
+                    {r.label}
+                    {years && <span className={cn("ml-1", !active && "text-muted-foreground")}>({years})</span>}
+                  </RevisionChip>
+                );
+              })}
+            </nav>
+            {revision?.notes && (
+              <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm whitespace-pre-line text-muted-foreground">
+                <span className="font-medium text-foreground">Revision {revision.label}:</span> {revision.notes}
+              </p>
             )}
-          >
-            All revisions
-          </Link>
-          {product.revisions.map((r) => {
-            const years = yearRange(r.yearFrom, r.yearTo);
-            const active = r.id === revision?.id;
-            return (
-              <Link
-                key={r.id}
-                href={`${path}?rev=${r.id}`}
-                replace
-                scroll={false}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm transition",
-                  active ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary",
-                )}
-              >
-                {r.label}
-                {years && <span className={cn("ml-1", !active && "text-muted-foreground")}>({years})</span>}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+          </div>
+        )}
 
-      <div className="grid gap-8 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
-        <ImageGallery images={gallery} name={product.name} />
-        <div className="grid content-start gap-6 rounded-xl border p-5 shadow-sm">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            {details.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {product.description && (
-            <section className="grid gap-3 border-t pt-5">
-              <SectionTitle icon={AlignLeft}>Description</SectionTitle>
-              <p className="text-sm whitespace-pre-line">{product.description}</p>
-            </section>
+        <div className="flex flex-wrap items-center gap-2">
+          {mainDocument && (
+            <Button asChild>
+              <a href={`/api/files/${mainDocument.version.file.id}?download`} title={mainDocument.title}>
+                <Download /> {mainDocument.type.name}
+                <span className="text-xs font-normal opacity-80">{fileMeta(mainDocument.version.file)}</span>
+              </a>
+            </Button>
           )}
-          <section className="grid gap-3 border-t pt-5">
-            <SectionTitle icon={ListChecks}>Specifications</SectionTitle>
-            {specs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No specifications.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <tbody>
-                  {specs.map(({ definition, text }) => (
-                    <tr key={definition.id} className="border-b last:border-0">
-                      <th scope="row" className="w-2/5 py-2 pr-4 text-left font-normal text-muted-foreground">
-                        {definition.label}
-                      </th>
-                      <td className="py-2">{text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+          {hasParts && (
+            <Button variant="outline" asChild>
+              <a href="#parts">
+                <Wrench /> Spare parts
+                <span className="text-xs font-normal text-muted-foreground">{parts.length}</span>
+              </a>
+            </Button>
+          )}
+          <FavoriteButton productId={product.id} initial={favorite} size="default" />
         </div>
-      </div>
+      </DetailHero>
 
-      <ProductDocuments
-        documents={linksForRevision(documentLinks, revision?.id).flatMap(({ document }) => {
-          const [version, ...previous] = document.versions;
-          return version ? [{ ...document, version, previous }] : [];
-        })}
-      />
+      <SectionNav items={sections} />
+
+      <ProductDocuments id="documents" documents={documents} />
 
       {serviceInfos.length > 0 && (
-        <section className="grid gap-3">
-          <SectionTitle icon={Info}>Service information</SectionTitle>
+        <section id="service-info" className="grid scroll-mt-20 gap-3">
+          <SectionTitle icon={Info} count={serviceInfos.length}>
+            Service information
+          </SectionTitle>
           <ServiceInfoList items={serviceInfos} />
         </section>
       )}
 
       <ProductParts
         key={revision?.id ?? "all"}
-        rows={rowsForRevision(partRows, revision?.id ?? null)}
+        id="parts"
+        rows={parts}
         drawings={drawings}
         shopLinks={shopLinks}
         showRevision={!revision}
       />
 
-      <CompatiblePartsList parts={compatibleParts} shopLinks={shopLinks} />
-
-      {revision?.notes && (
-        <section className="grid gap-2">
-          <SectionTitle icon={History}>Revision {revision.label} notes</SectionTitle>
-          <p className="max-w-4xl whitespace-pre-line">{revision.notes}</p>
-        </section>
-      )}
+      <CompatiblePartsList id="compatible-parts" parts={compatibleParts} shopLinks={shopLinks} />
     </>
+  );
+}
+
+function RevisionChip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      replace
+      scroll={false}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "rounded-full border px-3 py-1 text-sm transition",
+        active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary",
+      )}
+    >
+      {children}
+    </Link>
   );
 }
