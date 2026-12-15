@@ -12,6 +12,7 @@ import { ImageGallery } from "@/components/catalog/image-gallery";
 import { SectionTitle } from "@/components/catalog/section-title";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
+import { CompatiblePartsList } from "@/components/catalog/compatible-parts";
 import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
@@ -84,7 +85,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .map((l) => l.categoryId);
 
   const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
-  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks] = await Promise.all([
+  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, compatibleRows] = await Promise.all([
     db.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -176,11 +177,20 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
       select: { serviceInfo: { select: SERVICE_INFO_ITEM_SELECT } },
     }),
+    // Ručno kompatibilni delovi (bez arhiviranih).
+    db.partCompatibility.findMany({
+      where: { productModelId: product.id, part: { status: { not: "ARCHIVED" } } },
+      orderBy: { part: { partNumber: "asc" } },
+      select: { part: { select: { id: true, partNumber: true, name: true, status: true } } },
+    }),
   ]);
   // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
   const serviceInfos = [...new Map(serviceInfoLinks.map((l) => [l.serviceInfo.id, l.serviceInfo])).values()];
 
-  const shopLinks = await shopLinksForParts(user.countryId, [...new Set(partRows.map((r) => r.part.id))]);
+  // Deo koji je već u listi delova ne ponavljamo među kompatibilnim.
+  const listedPartIds = new Set(partRows.map((r) => r.part.id));
+  const compatibleParts = compatibleRows.map((c) => c.part).filter((p) => !listedPartIds.has(p.id));
+  const shopLinks = await shopLinksForParts(user.countryId, [...listedPartIds, ...compatibleParts.map((p) => p.id)]);
 
   // SVG crteže ubacujemo direktno u stranicu (zbog klikabilnih pozicija).
   const drawings = await Promise.all(
@@ -348,6 +358,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         shopLinks={shopLinks}
         showRevision={!revision}
       />
+
+      <CompatiblePartsList parts={compatibleParts} shopLinks={shopLinks} />
 
       {revision?.notes && (
         <section className="grid gap-2">

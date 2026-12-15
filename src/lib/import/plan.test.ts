@@ -44,8 +44,8 @@ const snapshot = (): Snapshot => ({
     },
   ],
   parts: [
-    { id: "s1", partNumber: "A-1", name: "Screw", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null },
-    { id: "s2", partNumber: "A-2", name: "Nut", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null },
+    { id: "s1", partNumber: "A-1", name: "Screw", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
+    { id: "s2", partNumber: "A-2", name: "Nut", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
   ],
   supersessions: [["A-2", "A-1"]],
   webshops: [{ id: "w1", name: "Webshop SI" }],
@@ -156,6 +156,39 @@ describe("buildPlan", () => {
     ]);
     expect(result.sheets[0]).toMatchObject({ unchanged: 1, update: 1 });
     expect(result.operations.setReplacements).toEqual([{ partNumber: "A-2", replacedByNumber: null }]);
+  });
+
+  it("sets compatible products, keeps them for an empty cell and clears them with a dash", () => {
+    const result = plan([
+      sheet("Products", [
+        ["Article number", "Name", "Model designation", "Brand", "Category"],
+        ["200", "Tiller", "VT 200", "Villager", "Garden tools > Cultivators"],
+      ]),
+      sheet("Parts", [
+        ["Part number", "Name", "Compatible products"],
+        ["A-1", "", "100"],
+        ["A-2", "", "100; 200"],
+        ["B-1", "Belt", "200"],
+        ["B-2", "Bolt", ""],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.setCompatibility).toEqual([
+      { partNumber: "A-2", articleNumbers: ["100", "200"] },
+      { partNumber: "B-1", articleNumbers: ["200"] },
+    ]);
+    expect(result.sheets[1]).toMatchObject({ unchanged: 1, update: 1, create: 2 });
+
+    const cleared = plan([sheet("Parts", [["Part number", "Kompatibilni uređaji"], ["A-1", "-"]])]);
+    expect(cleared.operations.setCompatibility).toEqual([{ partNumber: "A-1", articleNumbers: [] }]);
+  });
+
+  it("rejects unknown compatible products", () => {
+    const result = plan([sheet("Parts", [["Part number", "Compatible products"], ["A-1", "100, 999"]])]);
+    expect(result.issues.map((i) => i.message)).toContain(
+      "Compatible products not found: 999. Add them to the Products sheet or the portal.",
+    );
+    expect(result.operations.setCompatibility).toEqual([]);
   });
 
   it("finds replacement loops with existing replacements", () => {

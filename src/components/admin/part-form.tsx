@@ -1,11 +1,12 @@
 "use client";
-// Forma rezervnog dela: šifra, naziv, OEM šifra, status, opis i zamenski deo.
-import { useActionState } from "react";
+// Forma rezervnog dela: šifra, naziv, OEM šifra, status, opis, zamenski deo i kompatibilni uređaji.
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
 import { inputClass } from "./document-form";
+import { ProductPicker, type PickedProduct } from "./product-picker";
 import { PART_STATUS_LABELS } from "@/lib/parts/parts";
 import type { FormState } from "@/lib/auth/validation";
 import type { PartStatus } from "@/generated/prisma/enums";
@@ -19,6 +20,7 @@ type Initial = {
   status?: PartStatus;
   replacementPartNumber?: string | null;
   supersessionNote?: string | null;
+  compatibleProducts?: PickedProduct[];
 };
 
 type State = FormState & { attempt?: number };
@@ -27,11 +29,15 @@ export function PartForm({
   action: serverAction,
   initial = {},
   cancelHref,
+  searchProducts,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   cancelHref: string;
+  searchProducts: (query: string) => Promise<PickedProduct[]>;
 }) {
+  // Izbor uređaja je van forme sa `key`, da ostane posle greške pri čuvanju.
+  const [compatible, setCompatible] = useState<PickedProduct[]>(initial.compatibleProducts ?? []);
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
       ...(await serverAction(prev, formData)),
@@ -118,6 +124,23 @@ export function PartForm({
           placeholder="e.g. Use the new part from serial number 12000"
           maxLength={500}
         />
+      </fieldset>
+      <fieldset className="grid gap-3 rounded-xl border p-4">
+        <legend className="px-1 text-sm font-medium">Compatible devices</legend>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Devices this part also fits. Devices that already have this part in their spare parts list count
+          automatically, so you do not need to add them here.
+        </p>
+        <ProductPicker
+          name="compatibleProductIds"
+          label="Add compatible device"
+          value={compatible}
+          onChange={setCompatible}
+          search={searchProducts}
+        />
+        {errors.compatibleProductIds && (
+          <p className="text-sm text-destructive">{errors.compatibleProductIds.join(" ")}</p>
+        )}
       </fieldset>
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>

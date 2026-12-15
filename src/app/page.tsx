@@ -1,8 +1,9 @@
 // Početna strana: pretraga, brzi linkovi, nedavno gledani uređaji i pločice brendova. Samo za prijavljene.
 // Nedavno gledani su na širokom ekranu u bočnom panelu desno, a na užem ekranu u odeljku ispod brzih linkova.
+// Ispod brzih linkova je istaknuta kartica rezervnih delova: pretraga i link ka listi svih delova (/parts).
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, Info, MessageSquare, Star, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Info, MessageSquare, Star, Wrench, type LucideIcon } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SearchForm } from "@/components/catalog/search-form";
 import { Tile } from "@/components/catalog/tile";
@@ -13,6 +14,7 @@ import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { ProductList } from "@/components/catalog/product-list";
 import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { cn } from "@/lib/utils";
@@ -33,6 +35,7 @@ export default function Home() {
           <Suspense fallback={<div className="-mt-8 h-[74px]" />}>
             <QuickLinks />
           </Suspense>
+          <SparePartsCard />
           <Suspense>
             <RecentlyViewed />
           </Suspense>
@@ -100,6 +103,51 @@ async function QuickLinks() {
       ))}
     </nav>
   );
+}
+
+function SparePartsCard() {
+  return (
+    <section
+      aria-labelledby="spare-parts-title"
+      className="grid gap-4 rounded-xl border border-primary/30 bg-gradient-to-r from-orange-50 to-card p-5 shadow-sm md:grid-cols-[auto_1fr_auto] md:items-center"
+    >
+      <span className="flex size-12 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Wrench className="size-6" aria-hidden />
+      </span>
+      <div className="grid gap-1">
+        <h2 id="spare-parts-title" className="text-lg font-semibold">
+          Spare parts
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          <Suspense fallback="All spare parts">
+            <PartCount />
+          </Suspense>
+          , filtered by brand, category or the machine they fit.
+        </p>
+        <form action="/parts" role="search" className="mt-2 flex max-w-xl gap-2">
+          <label htmlFor="parts-q" className="sr-only">
+            Search spare parts
+          </label>
+          <Input id="parts-q" name="q" type="search" placeholder="Part number, name or OEM no." maxLength={100} className="h-10 bg-background" />
+          <Button type="submit" variant="outline" className="h-10">
+            Search
+          </Button>
+        </form>
+      </div>
+      <Button asChild size="lg" className="h-11 md:self-center">
+        <Link href="/parts" prefetch={false}>
+          Browse all parts
+          <ArrowRight aria-hidden />
+        </Link>
+      </Button>
+    </section>
+  );
+}
+
+async function PartCount() {
+  await requireUser();
+  const count = await db.sparePart.count({ where: { status: { not: "ARCHIVED" } } });
+  return count === 1 ? "1 spare part" : `All ${count.toLocaleString("en")} spare parts`;
 }
 
 async function Brands() {

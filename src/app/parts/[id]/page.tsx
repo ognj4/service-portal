@@ -40,6 +40,15 @@ async function Part({ params }: { params: Props["params"] }) {
     include: {
       replacedBy: { where: visiblePart, select: { id: true, partNumber: true, name: true } },
       replaces: { where: visiblePart, select: { id: true, partNumber: true, name: true }, orderBy: { partNumber: "asc" } },
+      // Ručno kompatibilni uređaji: isto samo objavljeni uređaji aktivnih brendova.
+      compatibleProducts: {
+        where: { productModel: { publishStatus: "PUBLISHED", brand: { status: "ACTIVE" } } },
+        select: {
+          productModel: {
+            select: { id: true, name: true, modelDesignation: true, brand: { select: { name: true } } },
+          },
+        },
+      },
       // Gde se koristi: samo objavljeni uređaji aktivnih brendova.
       productParts: {
         where: {
@@ -65,6 +74,13 @@ async function Part({ params }: { params: Props["params"] }) {
     (a, b) =>
       a.productModel.name.localeCompare(b.productModel.name) || comparePositions(a.position ?? "", b.position ?? ""),
   );
+
+  // Uređaji kojima deo odgovara, a nije u njihovoj listi delova (bez pozicije i količine).
+  const usedIn = new Set(uses.map((u) => u.productModel.id));
+  const alsoFits = part.compatibleProducts
+    .map((c) => c.productModel)
+    .filter((p) => !usedIn.has(p.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const details: [string, React.ReactNode][] = [["Part number", <span key="p" className="font-mono">{part.partNumber}</span>]];
   if (part.oemPartNumber) details.push(["OEM part number", <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
@@ -125,8 +141,8 @@ async function Part({ params }: { params: Props["params"] }) {
       </div>
 
       <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Used in</h2>
-        {uses.length === 0 ? (
+        <h2 className="text-lg font-semibold">Fits these devices</h2>
+        {uses.length === 0 && alsoFits.length === 0 ? (
           <p className="text-sm text-muted-foreground">No published devices use this part yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border">
@@ -161,6 +177,22 @@ async function Part({ params }: { params: Props["params"] }) {
                     </tr>
                   );
                 })}
+                {alsoFits.map((product) => (
+                  <tr key={`fits-${product.id}`}>
+                    <td className="px-4 py-2">
+                      <Link href={`/products/${product.id}`} className="font-medium hover:underline">
+                        {product.name}
+                      </Link>
+                      <div className="text-muted-foreground">
+                        {product.brand.name} · {product.modelDesignation}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2">All</td>
+                    <td className="px-4 py-2 text-muted-foreground" colSpan={2}>
+                      Compatible, not on the drawing
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

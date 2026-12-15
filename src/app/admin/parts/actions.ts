@@ -1,5 +1,6 @@
 "use server";
-// Server Actions za rezervne delove: čuvanje (novi ili izmena) i brisanje.
+// Server Actions za rezervne delove: čuvanje (novi ili izmena), brisanje i pretraga uređaja
+// za kompatibilnost.
 // Svaka akcija sama zove requireAdmin.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,6 +10,8 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { canReplace, PART_FIELDS, PartSchema } from "@/lib/parts/parts";
+import { diffIds, MAX_COMPATIBLE_PRODUCTS } from "@/lib/parts/compatibility";
+import type { PickedProduct } from "@/components/admin/product-picker";
 import { releaseFile } from "@/lib/storage/files";
 
 /** Lanac zamena od dela nadole (deo, njegova zamena, zamena zamene...), najviše 100 koraka. */
@@ -27,6 +30,23 @@ async function supersessionChain(startId: string) {
   return chain;
 }
 
+/** Uređaji za izbor kompatibilnosti: pretraga po nazivu, oznaci modela, šifri artikla i brendu. */
+export async function searchProductsForParts(query: string): Promise<PickedProduct[]> {
+  await requireAdmin();
+  const q = String(query ?? "").trim().slice(0, 100);
+  if (q.length < 2) return [];
+  const contains = { contains: q, mode: "insensitive" as const };
+  const products = await db.productModel.findMany({
+    where: {
+      OR: [{ name: contains }, { modelDesignation: contains }, { articleNumber: contains }, { brand: { name: contains } }],
+    },
+    orderBy: [{ name: "asc" }, { articleNumber: "asc" }],
+    take: 20,
+    select: { id: true, name: true, articleNumber: true, modelDesignation: true, brand: { select: { name: true } } },
+  });
+  return products.map((p) => ({ ...p, brand: p.brand.name }));
+}
+
 export async function savePart(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   const id = String(formData.get("id") ?? "") || null;
@@ -34,6 +54,10 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   const parsed = PartSchema.safeParse(values);
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
   const { replacementPartNumber, ...data } = parsed.data;
+  const compatibleIds = [...new Set(formData.getAll("compatibleProductIds").map(String).filter(Boolean))];
+  if (compatibleIds.length > MAX_COMPATIBLE_PRODUCTS) {
+    return { errors: { compatibleProductIds: [`Select at most ${MAX_COMPATIBLE_PRODUCTS} devices.`] }, values };
+  }
 
   const before = id ? await db.sparePart.findUnique({ where: { id } }) : null;
   if (id && !before) return { message: "This part no longer exists.", values };
@@ -60,9 +84,32 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
     replacedById = replacement.id;
   }
 
-  const part = id
-    ? await db.sparePart.update({ where: { id }, data: { ...data, replacedById, updatedById: actor.id } })
-    : await db.sparePart.create({ data: { ...data, replacedById, createdById: actor.id, updatedById: actor.id } });
+  // Samo uređaji koji još postoje (neko ih je možda obrisao dok je forma bila otvorena).
+  const existingProducts = compatibleIds.length
+    ? await db.productModel.findMany({ where: { id: { in: compatibleIds } }, select: { id: true } })
+    : [];
+  const currentCompatible = id
+    ? (await db.partCompatibility.findMany({ where: { partId: id }, select: { productModelId: true } })).map(
+        (c) => c.productModelId,
+      )
+    : [];
+  const compatible = diffIds(currentCompatible, existingProducts.map((p) => p.id));
+
+  const part = await db.$transaction(async (tx) => {
+    const saved = id
+      ? await tx.sparePart.update({ where: { id }, data: { ...data, replacedById, updatedById: actor.id } })
+      : await tx.sparePart.create({ data: { ...data, replacedById, createdById: actor.id, updatedById: actor.id } });
+    if (compatible.remove.length) {
+      await tx.partCompatibility.deleteMany({ where: { partId: saved.id, productModelId: { in: compatible.remove } } });
+    }
+    if (compatible.add.length) {
+      await tx.partCompatibility.createMany({
+        data: compatible.add.map((productModelId) => ({ partId: saved.id, productModelId })),
+        skipDuplicates: true,
+      });
+    }
+    return saved;
+  });
 
   const summary = (p: { partNumber: string; name: string; status: string; replacedById: string | null }) => ({
     partNumber: p.partNumber,
@@ -70,13 +117,17 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
     status: p.status,
     replacedById: p.replacedById,
   });
+  const compatibleChange =
+    compatible.add.length || compatible.remove.length
+      ? { compatibleAdded: compatible.add, compatibleRemoved: compatible.remove }
+      : {};
   await writeAudit({
     action: id ? "UPDATE" : "CREATE",
     entityType: "SparePart",
     entityId: part.id,
     actorId: actor.id,
     before: before ? summary(before) : undefined,
-    after: summary(part),
+    after: { ...summary(part), ...compatibleChange },
     ipAddress: await clientIp(),
   });
 

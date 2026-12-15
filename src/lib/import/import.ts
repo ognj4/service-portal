@@ -67,6 +67,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
         status: true,
         supersessionNote: true,
         replacedBy: { select: { partNumber: true } },
+        compatibleProducts: { select: { productModel: { select: { articleNumber: true } } } },
       },
     }),
     db.sparePart.findMany({
@@ -88,7 +89,12 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
       ...p,
       parts: rows.map(({ part, productRevisionId, ...r }) => ({ ...r, revisionId: productRevisionId, partNumber: up(part.partNumber) })),
     })),
-    parts: parts.map(({ replacedBy, ...p }) => ({ ...p, partNumber: up(p.partNumber), replacedByNumber: replacedBy ? up(replacedBy.partNumber) : null })),
+    parts: parts.map(({ replacedBy, compatibleProducts, ...p }) => ({
+      ...p,
+      partNumber: up(p.partNumber),
+      replacedByNumber: replacedBy ? up(replacedBy.partNumber) : null,
+      compatibleArticles: compatibleProducts.map((c) => c.productModel.articleNumber),
+    })),
     supersessions: supersessions.map((p) => [up(p.partNumber), up(p.replacedBy!.partNumber)]),
     webshops,
     webshopLinks: webshopLinks.map(({ part, ...l }) => ({ ...l, partNumber: up(part.partNumber) })),
@@ -216,6 +222,7 @@ async function execute(plan: Plan, actorId: string) {
         ...ops.setReplacements.flatMap((r) => [r.partNumber, r.replacedByNumber ?? ""]),
         ...ops.createProductParts.map((r) => r.partNumber),
         ...ops.upsertWebshopLinks.map((l) => l.partNumber),
+        ...ops.setCompatibility.map((c) => c.partNumber),
       ].filter((pn) => pn && !partIds.has(pn));
       if (partNumbersNeeded.length) {
         const existing = await tx.sparePart.findMany({
@@ -261,7 +268,11 @@ async function execute(plan: Plan, actorId: string) {
           });
         }
       }
-      const articleNumbersNeeded = [...ops.createRevisions.map((r) => r.articleNumber), ...ops.createProductParts.map((r) => r.articleNumber)].filter(
+      const articleNumbersNeeded = [
+        ...ops.createRevisions.map((r) => r.articleNumber),
+        ...ops.createProductParts.map((r) => r.articleNumber),
+        ...ops.setCompatibility.flatMap((c) => c.articleNumbers),
+      ].filter(
         (an) => !productIds.has(an),
       );
       if (articleNumbersNeeded.length) {
@@ -310,6 +321,19 @@ async function execute(plan: Plan, actorId: string) {
             };
           }),
         });
+      }
+
+      // Ručna kompatibilnost: lista iz fajla postaje cela lista dela.
+      for (const c of ops.setCompatibility) {
+        const pid = partId(c.partNumber);
+        const productModelIds = c.articleNumbers.map(productId);
+        await tx.partCompatibility.deleteMany({ where: { partId: pid, productModelId: { notIn: productModelIds } } });
+        if (productModelIds.length) {
+          await tx.partCompatibility.createMany({
+            data: productModelIds.map((productModelId) => ({ partId: pid, productModelId })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       // 4. Šifre na webshopovima.

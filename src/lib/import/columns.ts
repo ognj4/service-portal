@@ -98,6 +98,12 @@ export const KINDS: KindDef[] = [
       { key: "status", label: "Status", aliases: [], help: "Active, Discontinued or Archived." },
       { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },
       { key: "supersessionNote", label: "Replacement note", aliases: ["supersession note", "napomena zamene"], help: "" },
+      {
+        key: "compatibleProducts",
+        label: "Compatible products",
+        aliases: ["compatible devices", "compatible machines", "compatibility", "fits", "kompatibilni uredjaji", "kompatibilne masine", "kompatibilnost"],
+        help: 'Article numbers of other devices this part fits, separated by ";" (e.g. "1001; 1002"). This becomes the full list for the part; "-" clears it. Devices that have the part in their parts list count anyway.',
+      },
     ],
   },
   {

@@ -14,6 +14,7 @@ import { mappingReport } from "@/lib/drawings/positions";
 import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
 import { createDrawing, deleteDrawing, updateDrawing } from "../drawing-actions";
+import { addCompatibleParts, removeCompatiblePart } from "../compatibility-actions";
 import { saveProductSpecs } from "@/app/admin/specifications/actions";
 import { productSpecContext } from "@/app/admin/specifications/context";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { DrawingForm } from "@/components/admin/drawing-form";
 import { ProductImages } from "@/components/admin/product-images";
 import { ProductPartsTable } from "@/components/admin/product-parts-table";
+import { CompatibleParts } from "@/components/admin/compatible-parts";
 import { ProductSpecsForm, type SpecField } from "@/components/admin/product-specs-form";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
@@ -312,6 +314,12 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
       },
     },
   });
+  const compatible = await db.partCompatibility.findMany({
+    where: { productModelId: productId },
+    orderBy: { part: { partNumber: "asc" } },
+    select: { part: { select: { id: true, partNumber: true, name: true, status: true } } },
+  });
+  const inList = new Set(rows.map((r) => r.part.id));
   // Redosled kao na crtežu (po poziciji); redovi bez pozicije na kraju, redom unosa.
   const sorted = [...rows].sort((a, b) =>
     a.position && b.position ? comparePositions(a.position, b.position) : Number(!a.position) - Number(!b.position),
@@ -324,6 +332,18 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
         {drawings.length > 1 && " Choose the drawing the part is shown on."}
       </p>
       <ProductPartsTable productId={productId} rows={sorted} revisions={revisions} drawings={drawings} />
+      <div className="mt-6 grid gap-2 border-t pt-6">
+        <h2 className="text-lg font-semibold">Other compatible parts</h2>
+        <p className="text-sm text-muted-foreground">
+          Parts that also fit this device but are not in its parts list (no position on the drawing). Users see them
+          on the device page and can find them with the device filter in the parts list.
+        </p>
+        <CompatibleParts
+          rows={compatible.map(({ part }) => ({ ...part, inPartsList: inList.has(part.id) }))}
+          addAction={addCompatibleParts.bind(null, productId)}
+          removeAction={removeCompatiblePart.bind(null, productId)}
+        />
+      </div>
     </section>
   );
 }

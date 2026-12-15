@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
-import { savePart } from "../actions";
+import { savePart, searchProductsForParts } from "../actions";
 import { PartForm } from "@/components/admin/part-form";
 
 export const metadata: Metadata = { title: "New part · Admin · Service Portal" };
@@ -23,5 +23,5 @@ export default function NewPartPage() {
 
 async function NewPart() {
   await requireAdmin();
-  return <PartForm action={savePart} cancelHref="/admin/parts" />;
+  return <PartForm action={savePart} cancelHref="/admin/parts" searchProducts={searchProductsForParts} />;
 }

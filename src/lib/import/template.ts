@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { KINDS } from "./columns";
 
 /** Kolone sa šiframa su tekstualne, da Excel ne skine nule sa početka (0012 → 12). */
-const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber"]);
+const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber", "compatibleProducts"]);
 
 export async function buildTemplate(): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();

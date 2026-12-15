@@ -2,6 +2,7 @@
 // Čista funkcija (bez baze): isti plan se prikazuje kao pregled i, posle potvrde, izvršava.
 // Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
+import { MAX_COMPATIBLE_PRODUCTS, splitCodeList } from "@/lib/parts/compatibility";
 import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
@@ -51,6 +52,8 @@ export type Snapshot = {
     status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
     replacedByNumber: string | null;
     supersessionNote: string | null;
+    /** Šifre artikala uređaja sa kojima je deo ručno označen kao kompatibilan. */
+    compatibleArticles: string[];
   }[];
   /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
   supersessions: [string, string][];
@@ -106,6 +109,8 @@ export type Operations = {
   createParts: PartData[];
   updateParts: { id: string; data: Partial<PartData> }[];
   setReplacements: { partNumber: string; replacedByNumber: string | null }[];
+  /** Cela lista ručno kompatibilnih uređaja dela (zamenjuje postojeću). */
+  setCompatibility: { partNumber: string; articleNumbers: string[] }[];
   createProducts: (ProductData & { categoryId: string })[];
   updateProducts: { id: string; data: Partial<ProductData>; primaryCategoryId: string | null }[];
   createRevisions: { articleNumber: string; label: string }[];
@@ -192,6 +197,9 @@ export function collectKeys(parsed: ParsedSheet[]): { articleNumbers: string[]; 
       if (values.articleNumber) articleNumbers.add(values.articleNumber);
       if (values.partNumber) partNumbers.add(normalizePartNumber(values.partNumber));
       if (values.replacedBy && values.replacedBy !== CLEAR) partNumbers.add(normalizePartNumber(values.replacedBy));
+      if (values.compatibleProducts && values.compatibleProducts !== CLEAR) {
+        for (const an of splitCodeList(values.compatibleProducts)) articleNumbers.add(an);
+      }
     }
   }
   return { articleNumbers: [...articleNumbers], partNumbers: [...partNumbers] };
@@ -262,6 +270,7 @@ export function buildPlan(parsed: ParsedSheet[], snapshot: Snapshot, options: Op
     createParts: [],
     updateParts: [],
     setReplacements: [],
+    setCompatibility: [],
     createProducts: [],
     updateProducts: [],
     createRevisions: [],
@@ -651,9 +660,23 @@ function planParts(ctx: Ctx) {
     if (!existing && !name) errors.add("Name is required for a new part.");
     if (existing && name === null) errors.add("Name cannot be cleared.");
 
+    // Kompatibilni uređaji: prazno = bez izmene, "-" = brisanje, inače cela nova lista.
+    let compatible: string[] | undefined;
+    if (v.compatibleProducts) {
+      compatible = v.compatibleProducts === CLEAR ? [] : splitCodeList(v.compatibleProducts);
+      const missing = compatible.filter((an) => !ctx.productExists(an));
+      if (missing.length) {
+        errors.add(`Compatible products not found: ${missing.join(", ")}. Add them to the Products sheet or the portal.`);
+      }
+      if (compatible.length > MAX_COMPATIBLE_PRODUCTS) errors.add(`At most ${MAX_COMPATIBLE_PRODUCTS} compatible products per part.`);
+    }
+    const sameList = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
+    const compatibleChanged = compatible !== undefined && !sameList(compatible, existing?.compatibleArticles ?? []);
+
     errors.flush();
     if (!errors.ok) continue;
     if (v.replacedBy) replacements.push({ row, partNumber, value: v.replacedBy });
+    if (compatibleChanged) ctx.ops.setCompatibility.push({ partNumber, articleNumbers: compatible! });
 
     if (!existing) {
       ctx.ops.createParts.push({
@@ -667,12 +690,15 @@ function planParts(ctx: Ctx) {
       ctx.newParts.add(partNumber);
       ctx.summary.create++;
       const replacement = v.replacedBy && v.replacedBy !== CLEAR ? `, replaced by ${normalizePartNumber(v.replacedBy)}` : "";
-      ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}` });
+      const fits = compatibleChanged ? `, fits ${compatible!.length} product${compatible!.length === 1 ? "" : "s"}` : "";
+      ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}${fits}` });
       continue;
     }
     const data = diff(existing, { name: name ?? undefined, description, oemPartNumber, status, supersessionNote });
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
-    const fields = Object.keys(data).concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : []);
+    const fields = Object.keys(data)
+      .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : [])
+      .concat(compatibleChanged ? [`compatible products (${compatible!.length})`] : []);
     if (fields.length === 0) {
       ctx.summary.unchanged++;
       continue;

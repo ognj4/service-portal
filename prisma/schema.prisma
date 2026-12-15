@@ -234,6 +234,7 @@ model ProductModel {
   favorites        Favorite[]
   viewedBy         RecentlyViewed[]
   serviceInfoLinks ServiceInfoLink[]
+  compatibleParts  PartCompatibility[]
 
   @@index([brandId])
 }
@@ -494,11 +495,26 @@ model SparePart {
   updatedById String?
   updatedBy   User?   @relation("SparePartUpdatedBy", fields: [updatedById], references: [id])
 
-  productParts ProductPart[]
-  webshopLinks PartWebshopLink[]
+  productParts       ProductPart[]
+  webshopLinks       PartWebshopLink[]
+  compatibleProducts PartCompatibility[]
 
   @@index([name])
   @@index([oemPartNumber])
+}
+
+// Kompatibilnost: deo odgovara uređaju, a nije (ili još nije) u njegovoj listi delova.
+// Deo "odgovara" uređaju ako je u njegovoj listi delova (ProductPart) ILI ima ovaj red.
+model PartCompatibility {
+  createdAt DateTime @default(now())
+
+  partId         String
+  part           SparePart    @relation(fields: [partId], references: [id], onDelete: Cascade)
+  productModelId String
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+
+  @@id([partId, productModelId])
+  @@index([productModelId])
 }
 
 // Deo u listi rezervnih delova uređaja (red tabele): pozicija sa crteža, deo i količina.
