@@ -14,7 +14,7 @@ import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { ProductList } from "@/components/catalog/product-list";
 import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { db } from "@/lib/db";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,7 @@ function SparePartsCard() {
           <label htmlFor="parts-q" className="sr-only">
             Search spare parts
           </label>
-          <Input id="parts-q" name="q" type="search" placeholder="Part number, name or OEM no." maxLength={100} className="h-10 bg-background" />
+          <SearchSuggest scope="parts" id="parts-q" name="q" placeholder="Part number, name or OEM no." maxLength={100} className="h-10 bg-background" />
           <Button type="submit" variant="outline" className="h-10">
             Search
           </Button>

@@ -1,6 +1,7 @@
 // Polje za pretragu. Obična GET forma: rezultat je na /search?q=..., pa se link može poslati.
+// Dok se kuca, ispod polja se vide predlozi (uređaji i delovi), vidi SearchSuggest.
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchSuggest } from "@/components/catalog/search-suggest";
 
 export function SearchForm({ defaultValue, autoFocus }: { defaultValue?: string; autoFocus?: boolean }) {
   return (
@@ -8,10 +9,10 @@ export function SearchForm({ defaultValue, autoFocus }: { defaultValue?: string;
       <label htmlFor="q" className="sr-only">
         Search
       </label>
-      <Input
+      <SearchSuggest
+        scope="all"
         id="q"
         name="q"
-        type="search"
         defaultValue={defaultValue}
         autoFocus={autoFocus}
         placeholder="Device name, model, article or part number"

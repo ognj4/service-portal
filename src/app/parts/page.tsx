@@ -10,7 +10,7 @@ import { FilterForm } from "@/components/catalog/filter-form";
 import { FramedImage } from "@/components/framed-image";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { requireUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { brandCatalog, publicBrands, PUBLIC_PRODUCT } from "@/lib/catalog/queries";
@@ -137,7 +137,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       <FilterForm action="/parts" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
         <label className="grid gap-1 text-sm">
           <span className="text-muted-foreground">Search</span>
-          <Input name="q" type="search" defaultValue={filters.q} placeholder="Part number, name or OEM no." maxLength={100} className="h-10" />
+          <SearchSuggest key={filters.q ?? ""} scope="parts" name="q" defaultValue={filters.q} placeholder="Part number, name or OEM no." maxLength={100} className="h-10" />
         </label>
         <label className="grid gap-1 text-sm">
           <span className="text-muted-foreground">Brand</span>
