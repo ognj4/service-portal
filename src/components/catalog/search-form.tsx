@@ -1,5 +1,5 @@
 // Polje za pretragu. Obična GET forma: rezultat je na /search?q=..., pa se link može poslati.
-// Dok se kuca, ispod polja se vide predlozi (uređaji i delovi), vidi SearchSuggest.
+// Dok se kuca, ispod polja se vide predlozi iz celog portala, vidi SearchSuggest.
 import { Button } from "@/components/ui/button";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
 
@@ -15,9 +15,9 @@ export function SearchForm({ defaultValue, autoFocus }: { defaultValue?: string;
         name="q"
         defaultValue={defaultValue}
         autoFocus={autoFocus}
-        placeholder="Device name, model, article or part number"
+        placeholder="Device, document, service info, part or article number"
         maxLength={100}
-        className="h-10"
+        className="h-10 bg-card text-foreground"
       />
       <Button type="submit" className="h-10">
         Search

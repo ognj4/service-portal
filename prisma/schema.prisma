@@ -310,6 +310,7 @@ model StoredFile {
   partImages       SparePart[]       @relation("SparePartImage")
   drawingSvgs      Drawing[]         @relation("DrawingSvg")
   serviceInfos     ServiceInfo[]
+  homeSlides       HomeSlide[]       @relation("HomeSlideImage")
 
   @@index([sha256])
 }
@@ -765,4 +766,23 @@ model Feedback {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+// Slajdovi u slideru na početnoj strani (desna strana uvodnog dela). Pravi ih admin.
+// Kad nema nijednog aktivnog slajda, slider prikazuje poslednje objavljene servisne informacije.
+model HomeSlide {
+  id        String       @id @default(cuid())
+  title     String
+  text      String? // kratak tekst ispod naslova
+  tag       String? // mala oznaka iznad naslova, npr. NEW
+  linkUrl   String? // klik na slajd: adresa na portalu (/products/...) ili spolja (https://...)
+  status    RecordStatus @default(ACTIVE) // ARCHIVED = ne prikazuje se
+  sortOrder Int          @default(0) // manji broj = prikazuje se ranije
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  imageFileId String?
+  image       StoredFile? @relation("HomeSlideImage", fields: [imageFileId], references: [id])
+
+  @@index([status, sortOrder])
 }

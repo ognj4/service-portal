@@ -1,4 +1,5 @@
-// Rezultati pretrage: /search?q=VK 100. Uređaji i rezervni delovi; tačna šifra ide prva.
+// Rezultati pretrage: /search?q=VK 100. Ceo portal: uređaji, dokumenti, servisne informacije
+// i rezervni delovi; tačna šifra ide prva.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -7,8 +8,9 @@ import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ProductList } from "@/components/catalog/product-list";
 import { SearchForm } from "@/components/catalog/search-form";
 import { requireUser } from "@/lib/auth/dal";
-import { searchParts, searchProducts } from "@/lib/catalog/queries";
-import { partPath } from "@/lib/catalog/links";
+import { ServiceInfoList } from "@/components/catalog/service-info-list";
+import { searchDocuments, searchParts, searchProducts, searchServiceInfo } from "@/lib/catalog/queries";
+import { partPath, productPath } from "@/lib/catalog/links";
 
 export const metadata: Metadata = { title: "Search · Service Portal" };
 
@@ -31,7 +33,13 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
   await requireUser();
   const { q } = await searchParams;
   const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
-  const [products, parts] = await Promise.all([searchProducts(query), searchParts(query)]);
+  const [products, documents, serviceInfo, parts] = await Promise.all([
+    searchProducts(query),
+    searchDocuments(query),
+    searchServiceInfo(query),
+    searchParts(query),
+  ]);
+  const nothing = products.length + documents.length + serviceInfo.length + parts.length === 0;
   const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
   return (
@@ -40,8 +48,10 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       {/* key: polje se osveži kada se promeni upit (npr. dugme Nazad). */}
       <SearchForm key={query} defaultValue={query} />
       {query === "" ? (
-        <p className="text-sm text-muted-foreground">Enter a device name, model, article number or part number.</p>
-      ) : products.length === 0 && parts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Enter a device name, model or article number, a document title, a service info number or a part number.
+        </p>
+      ) : nothing ? (
         <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
           Nothing found for “{query}”.
         </p>
@@ -54,6 +64,18 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
               <ProductList products={products} showBrand />
             </section>
           )}
+          {documents.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-lg font-semibold">{count(documents.length, "document", "documents")}</h2>
+              <DocumentList documents={documents} />
+            </section>
+          )}
+          {serviceInfo.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-lg font-semibold">{count(serviceInfo.length, "service info", "service info")}</h2>
+              <ServiceInfoList items={serviceInfo} showBrand />
+            </section>
+          )}
           {parts.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-lg font-semibold">{count(parts.length, "spare part", "spare parts")}</h2>
@@ -63,6 +85,38 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
         </>
       )}
     </>
+  );
+}
+
+function DocumentList({ documents }: { documents: Awaited<ReturnType<typeof searchDocuments>> }) {
+  return (
+    <ul className="divide-y rounded-xl border">
+      {documents.map((document) => {
+        const products = document.links.map((l) => l.productModel);
+        const languages = document.languages.map((l) => l.toUpperCase()).join(", ");
+        return (
+          <li key={document.id} className="grid gap-1 px-4 py-3">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <span className="font-medium">{document.title}</span>
+              <span className="text-sm text-muted-foreground">
+                {[document.type.name, languages].filter(Boolean).join(" · ")}
+              </span>
+            </div>
+            <p className="flex flex-wrap gap-x-2 text-sm">
+              <span className="text-muted-foreground">For:</span>
+              {products.map((product, index) => (
+                <span key={product.id}>
+                  <Link href={`${productPath(product)}#documents`} className="hover:text-primary hover:underline">
+                    {product.name}
+                  </Link>
+                  {index < products.length - 1 && ","}
+                </span>
+              ))}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -1,63 +1,95 @@
-// Početna strana: pretraga, brzi linkovi, nedavno gledani uređaji i pločice brendova. Samo za prijavljene.
-// Nedavno gledani su na širokom ekranu u bočnom panelu desno, a na užem ekranu u odeljku ispod brzih linkova.
-// Ispod brzih linkova je istaknuta kartica rezervnih delova: pretraga i link ka listi svih delova (/parts).
+// Početna strana (samo za prijavljene), odozgo nadole:
+//   1. uvodni deo: pretraga celog portala i "Popular" levo, slider sa novostima desno
+//   2. brzi linkovi (Service info, Favorites, Notifications, Feedback)
+//   3. tanka traka "Recently viewed" preko cele širine
+//   4. pločice brendova
+//   5. tamni blok rezervnih delova sa brendovima i linkom ka listi svih delova (/parts)
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Info, MessageSquare, Star, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Info, MessageSquare, Package, Star, Wrench, type LucideIcon } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SearchForm } from "@/components/catalog/search-form";
 import { Tile } from "@/components/catalog/tile";
+import { FramedImage } from "@/components/framed-image";
+import { HeroSlider } from "@/components/home/hero-slider";
+import { Button } from "@/components/ui/button";
+import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { requireUser } from "@/lib/auth/dal";
 import { publicBrands } from "@/lib/catalog/queries";
 import { recentProducts } from "@/lib/catalog/personal";
-import { clearRecentlyViewed } from "@/app/favorites/actions";
-import { ProductList } from "@/components/catalog/product-list";
-import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
-import { Button } from "@/components/ui/button";
-import { SearchSuggest } from "@/components/catalog/search-suggest";
+import { productPath } from "@/lib/catalog/links";
+import { popularLinks } from "@/lib/catalog/popular-queries";
+import { homeSlides } from "@/lib/slides/home-slides";
 import { db } from "@/lib/db";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
-import { cn } from "@/lib/utils";
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader search={false} />
       <section className="surface-dark bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950">
-        <div className="mx-auto grid w-full max-w-7xl gap-2 px-4 pt-12 pb-16">
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Find a device</h1>
-          <p className="mb-4 text-stone-400">Manuals, exploded drawings and spare parts in one place</p>
-          <SearchForm />
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pt-12 pb-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+          <div className="grid gap-2">
+            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Everything for service, in one place</h1>
+            <p className="mb-4 text-stone-400">Search devices, documents, service info and spare parts</p>
+            <SearchForm />
+            <Suspense>
+              <Popular />
+            </Suspense>
+          </div>
+          <Suspense fallback={<div className="aspect-[16/10] w-full rounded-2xl border border-stone-700 bg-stone-800" />}>
+            <Slides />
+          </Suspense>
         </div>
       </section>
-      <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 pb-12">
-        <main className="grid min-w-0 flex-1 content-start gap-10">
-          <Suspense fallback={<div className="-mt-8 h-[74px]" />}>
-            <QuickLinks />
+      <main className="mx-auto grid w-full max-w-7xl content-start gap-10 px-4 pb-12">
+        <Suspense fallback={<div className="-mt-10 h-[74px]" />}>
+          <QuickLinks />
+        </Suspense>
+        <Suspense>
+          <RecentlyViewed />
+        </Suspense>
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold">Brands</h2>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+            <Brands />
           </Suspense>
-          <SparePartsCard />
-          <Suspense>
-            <RecentlyViewed />
-          </Suspense>
-          <section className="grid gap-4">
-            <h2 className="text-lg font-semibold">Brands</h2>
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-              <Brands />
-            </Suspense>
-          </section>
-        </main>
-        <RecentlyViewedSidebar className="-mt-8" />
-      </div>
+        </section>
+        <Suspense fallback={<div className="h-44 rounded-2xl bg-stone-900" />}>
+          <SpareParts />
+        </Suspense>
+      </main>
     </div>
   );
 }
 
-const QUICK_LINK_COLORS = {
-  blue: "bg-blue-100 text-blue-700",
-  amber: "bg-amber-100 text-amber-700",
-  red: "bg-red-100 text-red-700",
-  green: "bg-emerald-100 text-emerald-700",
-} as const;
+async function Popular() {
+  await requireUser();
+  const links = await popularLinks();
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label="Popular" className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="text-xs text-stone-400">Popular:</span>
+      {links.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          prefetch={false}
+          className="rounded-full border border-stone-700 bg-white/5 px-3 py-1 text-xs font-medium text-stone-200 transition hover:border-primary hover:text-white"
+        >
+          {link.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+async function Slides() {
+  await requireUser();
+  const slides = await homeSlides();
+  if (slides.length === 0) return null;
+  return <HeroSlider slides={slides} />;
+}
 
 async function QuickLinks() {
   const user = await requireUser();
@@ -65,34 +97,22 @@ async function QuickLinks() {
     unreadNotificationCount(user.id),
     db.favorite.count({ where: { userId: user.id } }),
   ]);
-  const links: { href: string; title: string; note: string; icon: LucideIcon; color: keyof typeof QUICK_LINK_COLORS }[] = [
-    { href: "/service-info", title: "Service info", note: "Bulletins and service notes", icon: Info, color: "blue" },
-    {
-      href: "/favorites",
-      title: "Favorites",
-      note: favorites === 1 ? "1 device" : `${favorites} devices`,
-      icon: Star,
-      color: "amber",
-    },
-    {
-      href: "/notifications",
-      title: "Notifications",
-      note: unread > 0 ? `${unread} new` : "Nothing new",
-      icon: Bell,
-      color: "red",
-    },
-    { href: "/feedback", title: "Feedback", note: "Report an error or idea", icon: MessageSquare, color: "green" },
+  const links: { href: string; title: string; note: string; icon: LucideIcon }[] = [
+    { href: "/service-info", title: "Service info", note: "Bulletins and service notes", icon: Info },
+    { href: "/favorites", title: "Favorites", note: favorites === 1 ? "1 device" : `${favorites} devices`, icon: Star },
+    { href: "/notifications", title: "Notifications", note: unread > 0 ? `${unread} new` : "Nothing new", icon: Bell },
+    { href: "/feedback", title: "Feedback", note: "Report an error or idea", icon: MessageSquare },
   ];
   return (
-    <nav aria-label="Quick links" className="-mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {links.map(({ href, title, note, icon: Icon, color }) => (
+    <nav aria-label="Quick links" className="-mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {links.map(({ href, title, note, icon: Icon }) => (
         <Link
           key={href}
           href={href}
           prefetch={false}
-          className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
+          className="group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
         >
-          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", QUICK_LINK_COLORS[color])}>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
             <Icon className="size-5" aria-hidden />
           </span>
           <span className="grid min-w-0">
@@ -105,49 +125,52 @@ async function QuickLinks() {
   );
 }
 
-function SparePartsCard() {
+async function RecentlyViewed() {
+  const user = await requireUser();
+  const products = await recentProducts(user.id, 12);
+  if (products.length === 0) return null;
   return (
-    <section
-      aria-labelledby="spare-parts-title"
-      className="grid gap-4 rounded-xl border border-primary/30 bg-gradient-to-r from-orange-50 to-card p-5 shadow-sm md:grid-cols-[auto_1fr_auto] md:items-center"
-    >
-      <span className="flex size-12 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Wrench className="size-6" aria-hidden />
-      </span>
-      <div className="grid gap-1">
-        <h2 id="spare-parts-title" className="text-lg font-semibold">
-          Spare parts
+    <section aria-labelledby="recent-title" className="grid gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="recent-title" className="text-lg font-semibold">
+          Recently viewed
         </h2>
-        <p className="text-sm text-muted-foreground">
-          <Suspense fallback="All spare parts">
-            <PartCount />
-          </Suspense>
-          , filtered by brand, category or the machine they fit.
-        </p>
-        <form action="/parts" role="search" className="mt-2 flex max-w-xl gap-2">
-          <label htmlFor="parts-q" className="sr-only">
-            Search spare parts
-          </label>
-          <SearchSuggest scope="parts" id="parts-q" name="q" placeholder="Part number, name or OEM no." maxLength={100} className="h-10 bg-background" />
-          <Button type="submit" variant="outline" className="h-10">
-            Search
+        <form action={clearRecentlyViewed}>
+          <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
+            Clear history
           </Button>
         </form>
       </div>
-      <Button asChild size="lg" className="h-11 md:self-center">
-        <Link href="/parts" prefetch={false}>
-          Browse all parts
-          <ArrowRight aria-hidden />
-        </Link>
-      </Button>
+      <ul className="flex gap-2 overflow-x-auto rounded-xl border bg-card p-2 shadow-sm">
+        {products.map((product) => {
+          const fileId = product.coverFileId ?? product.images[0]?.fileId;
+          return (
+            <li key={product.id} className="shrink-0">
+              <Link
+                href={productPath(product)}
+                prefetch={false}
+                className="group flex w-56 items-center gap-3 rounded-lg border border-transparent p-1.5 transition hover:border-border hover:bg-muted/60"
+              >
+                {fileId ? (
+                  <FramedImage fileId={fileId} alt="" ratio="square" sizes="40px" className="size-10 shrink-0 rounded-md border" />
+                ) : (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+                    <Package className="size-4" aria-hidden />
+                  </span>
+                )}
+                <span className="grid min-w-0">
+                  <span className="truncate text-sm font-medium group-hover:text-primary">{product.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {product.brand.name} · {product.modelDesignation}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
-}
-
-async function PartCount() {
-  await requireUser();
-  const count = await db.sparePart.count({ where: { status: { not: "ARCHIVED" } } });
-  return count === 1 ? "1 spare part" : `All ${count.toLocaleString("en")} spare parts`;
 }
 
 async function Brands() {
@@ -172,22 +195,51 @@ async function Brands() {
   );
 }
 
-async function RecentlyViewed() {
-  const user = await requireUser();
-  const products = await recentProducts(user.id, 8);
-  if (products.length === 0) return null;
+// Delovi još nemaju svoje kategorije, pa su prečice brendovi (lista delova filtrirana po brendu).
+async function SpareParts() {
+  await requireUser();
+  const [count, brands] = await Promise.all([
+    db.sparePart.count({ where: { status: { not: "ARCHIVED" } } }),
+    publicBrands(),
+  ]);
+  const total = count === 1 ? "1 spare part" : `All ${count.toLocaleString("en")} spare parts`;
   return (
-    // Na širokom ekranu (lg) isti spisak je u bočnom panelu, pa se ovaj odeljak tada sakriva.
-    <section className="grid gap-4 lg:hidden">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">Recently viewed</h2>
-        <form action={clearRecentlyViewed}>
-          <Button type="submit" variant="ghost" size="sm">
-            Clear history
-          </Button>
-        </form>
+    <section
+      aria-labelledby="spare-parts-title"
+      className="surface-dark grid gap-5 rounded-2xl bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950 p-6 shadow-sm md:grid-cols-[auto_1fr_auto] md:items-center md:p-8"
+    >
+      <span className="flex size-12 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Wrench className="size-6" aria-hidden />
+      </span>
+      <div className="grid gap-2">
+        <h2 id="spare-parts-title" className="text-xl font-semibold text-white">
+          Spare parts
+        </h2>
+        <p className="max-w-xl text-sm text-stone-400">
+          {total}, filtered by brand, category or the machine they fit, then ordered straight from the webshop.
+        </p>
+        {brands.length > 0 && (
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {brands.map((brand) => (
+              <li key={brand.id}>
+                <Link
+                  href={`/parts?brand=${encodeURIComponent(brand.slug)}`}
+                  prefetch={false}
+                  className="inline-flex rounded-md border border-stone-700 bg-white/5 px-3 py-1 text-xs font-medium text-stone-200 transition hover:border-primary hover:text-white"
+                >
+                  {brand.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <ProductList products={products} showBrand />
+      <Button asChild size="lg" className="h-11 md:self-center">
+        <Link href="/parts" prefetch={false}>
+          Browse all parts
+          <ArrowRight aria-hidden />
+        </Link>
+      </Button>
     </section>
   );
 }

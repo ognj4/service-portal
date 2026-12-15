@@ -1,15 +1,22 @@
 "use client";
 // Polje za pretragu sa predlozima dok se kuca. Posle dva slova pita /api/suggest i ispod polja
-// otvori prozor sa prvih nekoliko rezultata (sličica, naziv, šifra). Klik ili strelice + Enter
-// vode na stranicu uređaja ili dela; Enter bez izbora šalje formu kao i do sada (pun spisak).
+// otvori prozor sa prvih nekoliko rezultata (sličica, naziv, šifra), grupisanih po vrsti:
+// uređaji, dokumenti, servisne informacije, delovi. Klik ili strelice + Enter vode na tu stranicu; Enter bez izbora šalje formu kao i do sada (pun spisak).
 // Bez JavaScripta ostaje obično polje u formi.
 import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ImageIcon, Search } from "lucide-react";
+import { FileText, ImageIcon, Info, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { SUGGEST_MIN_LENGTH, type SuggestResponse, type SuggestScope, type Suggestion } from "@/lib/catalog/suggest";
+import {
+  SUGGEST_MIN_LENGTH,
+  SUGGESTION_GROUPS,
+  type SuggestResponse,
+  type SuggestScope,
+  type Suggestion,
+  type SuggestionKind,
+} from "@/lib/catalog/suggest";
 import { cn } from "@/lib/utils";
 
 const DEBOUNCE_MS = 200;
@@ -145,7 +152,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
                   <li key={item.href} role="presentation">
                     {scope === "all" && firstOfKind && (
                       <div className="px-4 pt-2 pb-1 text-xs font-medium text-muted-foreground uppercase">
-                        {item.kind === "product" ? "Devices" : "Spare parts"}
+                        {SUGGESTION_GROUPS[item.kind]}
                       </div>
                     )}
                     <Link
@@ -159,7 +166,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
                       onMouseEnter={() => setActive(index)}
                       className={cn("flex items-center gap-3 px-4 py-2", active === index && "bg-accent")}
                     >
-                      <Thumbnail fileId={item.imageFileId} />
+                      <Thumbnail fileId={item.imageFileId} kind={item.kind} />
                       <span className="grid min-w-0 flex-1">
                         <span className="truncate text-sm font-medium">{item.title}</span>
                         <span className="truncate font-mono text-xs text-muted-foreground">{item.code}</span>
@@ -193,11 +200,17 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
   );
 }
 
-function Thumbnail({ fileId }: { fileId: string | null }) {
+const KIND_ICONS: Partial<Record<SuggestionKind, { icon: typeof FileText; className: string }>> = {
+  document: { icon: FileText, className: "bg-accent text-primary" },
+  "service-info": { icon: Info, className: "bg-accent text-primary" },
+};
+
+function Thumbnail({ fileId, kind }: { fileId: string | null; kind: SuggestionKind }) {
   if (!fileId) {
+    const { icon: Icon, className } = KIND_ICONS[kind] ?? { icon: ImageIcon, className: "bg-muted/40 text-muted-foreground" };
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
-        <ImageIcon className="size-4" aria-hidden />
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md border", className)}>
+        <Icon className="size-4" aria-hidden />
       </span>
     );
   }

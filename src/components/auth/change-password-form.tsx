@@ -11,7 +11,7 @@ export function ChangePasswordForm() {
 
   return (
     <form action={action} className="grid gap-4">
-      <FormMessage message={state.message} />
+      <FormMessage message={state.message} success={state.success} />
       <FormField
         name="currentPassword"
         label="Current password"

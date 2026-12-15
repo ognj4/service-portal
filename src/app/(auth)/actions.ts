@@ -166,7 +166,9 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     ipAddress: await clientIp(),
   });
 
-  redirect("/");
+  // Privremena lozinka: korisnik tek sada ulazi u portal. Inače ostaje na profilu uz poruku.
+  if (current.mustChangePassword) redirect("/");
+  return { success: true, message: "Password changed. Other devices were signed out." };
 }
 
 export async function logout(): Promise<void> {

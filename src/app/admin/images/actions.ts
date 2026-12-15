@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za slike: slike uređaja, cover, logo brenda, slika kategorije i slika dela.
+// Server Actions za slike: slike uređaja, cover, logo brenda, slika kategorije, slika dela i slajda na početnoj.
 // Fajl se proverava po sadržaju (checkImage), čuva u R2 (storeImage), a briše se tek kad
 // ga više ništa ne koristi (releaseFile).
 import { revalidatePath } from "next/cache";
@@ -153,10 +153,10 @@ export async function deleteImage(imageId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Logo brenda, slika kategorije, cover uređaja i slika dela (po jedna slika)
+// Logo brenda, slika kategorije, cover uređaja, slika dela i slajda (po jedna slika)
 // ---------------------------------------------------------------------------
 
-type Owner = { kind: "Brand" | "Category" | "ProductModel" | "SparePart"; id: string };
+type Owner = { kind: "Brand" | "Category" | "ProductModel" | "SparePart" | "HomeSlide"; id: string };
 
 async function currentFileId(owner: Owner): Promise<string | null | undefined> {
   switch (owner.kind) {
@@ -169,6 +169,8 @@ async function currentFileId(owner: Owner): Promise<string | null | undefined> {
         ?.coverFileId;
     case "SparePart":
       return (await db.sparePart.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
+    case "HomeSlide":
+      return (await db.homeSlide.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
   }
 }
 
@@ -186,6 +188,9 @@ async function setOwnerFile(owner: Owner, fileId: string | null) {
     case "SparePart":
       await db.sparePart.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
       break;
+    case "HomeSlide":
+      await db.homeSlide.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
+      break;
   }
 }
 
@@ -194,9 +199,17 @@ const OWNER_PATHS: Record<Owner["kind"], string> = {
   Category: "/admin/categories",
   ProductModel: "/admin/products",
   SparePart: "/admin/parts",
+  HomeSlide: "/admin/slides",
 };
 
-const ownerPath = (owner: Owner) => `${OWNER_PATHS[owner.kind]}/${owner.id}`;
+function revalidateOwner(owner: Owner) {
+  revalidatePath(`${OWNER_PATHS[owner.kind]}/${owner.id}`);
+  // Slajd se vidi i na listi slajdova i na početnoj strani.
+  if (owner.kind === "HomeSlide") {
+    revalidatePath(OWNER_PATHS.HomeSlide);
+    revalidatePath("/");
+  }
+}
 
 export async function uploadSingleImage(owner: Owner, _prev: UploadState, formData: FormData): Promise<UploadState> {
   const actor = await requireAdmin();
@@ -218,7 +231,7 @@ export async function uploadSingleImage(owner: Owner, _prev: UploadState, formDa
     after: { imageFileId: stored.id, name: stored.originalName },
     ipAddress: await clientIp(),
   });
-  revalidatePath(ownerPath(owner));
+  revalidateOwner(owner);
   return { success: "Image saved." };
 }
 
@@ -237,5 +250,5 @@ export async function removeSingleImage(owner: Owner): Promise<void> {
     after: { imageFileId: null },
     ipAddress: await clientIp(),
   });
-  revalidatePath(ownerPath(owner));
+  revalidateOwner(owner);
 }

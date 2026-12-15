@@ -4,14 +4,24 @@
 /** Od koliko slova počinju predlozi. */
 export const SUGGEST_MIN_LENGTH = 2;
 
-/** "all": uređaji i delovi (glavna pretraga); "parts": samo rezervni delovi. */
+/** "all": ceo portal (uređaji, dokumenti, servisne informacije, delovi); "parts": samo rezervni delovi. */
 export type SuggestScope = "all" | "parts";
 
+export type SuggestionKind = "product" | "document" | "service-info" | "part";
+
+/** Naslov grupe u prozoru sa predlozima, redom kojim se grupe prikazuju. */
+export const SUGGESTION_GROUPS: Record<SuggestionKind, string> = {
+  product: "Devices",
+  document: "Documents",
+  "service-info": "Service info",
+  part: "Spare parts",
+};
+
 export type Suggestion = {
-  kind: "product" | "part";
+  kind: SuggestionKind;
   href: string;
   title: string;
-  /** Šifra: brend i šifra artikla za uređaj, šifra dela za deo. */
+  /** Šifra: brend i šifra artikla za uređaj, vrsta za dokument, broj servisne informacije, šifra dela za deo. */
   code: string;
   /** Kraći dodatni red, npr. na koje mašine deo odgovara. */
   detail: string | null;
@@ -36,11 +46,14 @@ export function uniqueById<T extends { id: string }>(...lists: T[][]): T[] {
   return lists.flat().filter((item) => !seen.has(item.id) && seen.add(item.id));
 }
 
-/** "Fits: VGB 2500, VGB 3000 +2" za deo; null kad nije vezan ni za jednu mašinu. */
-export function fitsLabel(names: string[], more = false): string | null {
+/**
+ * "Fits: VGB 2500, VGB 3000 +2" za deo (ili "For: ..." za dokument, uz drugi natpis);
+ * null kad nije vezan ni za jednu mašinu.
+ */
+export function fitsLabel(names: string[], more = false, label = "Fits"): string | null {
   const unique = [...new Set(names)];
   if (unique.length === 0) return null;
   const shown = unique.slice(0, 2).join(", ");
   const rest = unique.length - 2;
-  return `Fits: ${shown}${rest > 0 ? ` +${rest}${more ? "+" : ""}` : more ? " +more" : ""}`;
+  return `${label}: ${shown}${rest > 0 ? ` +${rest}${more ? "+" : ""}` : more ? " +more" : ""}`;
 }

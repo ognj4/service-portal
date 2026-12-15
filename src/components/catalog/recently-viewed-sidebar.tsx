@@ -1,7 +1,6 @@
-// Nedavno gledani uređaji u uskom bočnom panelu desno. Vidi se samo na širokim ekranima;
-// na telefonu i tabletu početna strana i dalje ima običan odeljak "Recently viewed".
+// Nedavno gledani uređaji u uskom bočnom panelu desno (strana uređaja). Vidi se samo na širokim
+// ekranima i uvek se otvara skupljen, da sadržaj ima više mesta. Početna ima svoju traku "Recently viewed".
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { Package } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
@@ -11,7 +10,6 @@ import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { requireUser } from "@/lib/auth/dal";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
-import { RECENT_PANEL_COOKIE } from "@/lib/catalog/recent-panel";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_COUNT = 12;
@@ -26,14 +24,13 @@ export function RecentlyViewedSidebar({ currentId, className }: { currentId?: st
 
 async function Panel({ currentId, className }: { currentId?: string; className?: string }) {
   const user = await requireUser();
-  const [products, cookieStore] = await Promise.all([recentProducts(user.id, SIDEBAR_COUNT), cookies()]);
+  const products = await recentProducts(user.id, SIDEBAR_COUNT);
   if (products.length === 0) return null;
-  const open = cookieStore.get(RECENT_PANEL_COOKIE)?.value !== "closed";
 
   return (
     <aside aria-label="Recently viewed" className={cn("hidden shrink-0 lg:block", className)}>
       <div className="sticky top-4">
-        <CollapsibleSidePanel title="Recently viewed" defaultOpen={open}>
+        <CollapsibleSidePanel title="Recently viewed">
           <ul className="grid gap-0.5 overflow-y-auto p-1.5">
             {products.map((product) => {
               const fileId = product.coverFileId ?? product.images[0]?.fileId;

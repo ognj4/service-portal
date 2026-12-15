@@ -1,30 +1,34 @@
 // Upiti za predloge dok se kuca (vidi suggest.ts). Isti uslovi vidljivosti kao pretraga:
-// samo objavljeni uređaji aktivnih brendova i delovi koji nisu arhivirani.
+// samo objavljeni uređaji aktivnih brendova, objavljeni dokumenti vezani za takav uređaj,
+// objavljene servisne informacije i delovi koji nisu arhivirani.
 // Brzina: dva mala upita po vrsti (počinje upitom + sadrži upit), pa rangiranje u memoriji.
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, searchRank } from "./browse";
 import { partPath, productPath } from "./links";
-import { PRODUCT_CARD, PUBLIC_PRODUCT } from "./queries";
+import { PRODUCT_CARD, PUBLIC_PRODUCT, PUBLIC_DOCUMENT } from "./queries";
+import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
 import { fitsLabel, uniqueById, type SuggestScope, type Suggestion } from "./suggest";
 
 // Koliko redova "sadrži" upita se rangira. Tačne i početne šifre dolaze posebnim upitom,
 // pa ne ispadnu ni kad upit od dva slova pogodi hiljade delova.
 const CONTAINS_TAKE = 40;
 
-const LIMITS: Record<SuggestScope, { products: number; parts: number }> = {
-  all: { products: 5, parts: 3 },
-  parts: { products: 0, parts: 8 },
+const LIMITS: Record<SuggestScope, { products: number; documents: number; serviceInfo: number; parts: number }> = {
+  all: { products: 4, documents: 3, serviceInfo: 2, parts: 3 },
+  parts: { products: 0, documents: 0, serviceInfo: 0, parts: 8 },
 };
 
 export async function suggest(query: string, scope: SuggestScope): Promise<Suggestion[]> {
   const limits = LIMITS[scope];
-  const [products, parts] = await Promise.all([
+  const [products, documents, serviceInfo, parts] = await Promise.all([
     limits.products ? suggestProducts(query, limits.products) : [],
+    limits.documents ? suggestDocuments(query, limits.documents) : [],
+    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo) : [],
     limits.parts ? suggestParts(query, limits.parts) : [],
   ]);
-  return [...products, ...parts];
+  return [...products, ...documents, ...serviceInfo, ...parts];
 }
 
 async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> {
@@ -47,6 +51,71 @@ async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> 
       code: `${product.brand.name} · ${product.articleNumber}`,
       detail: product.modelDesignation || null,
       imageFileId: product.coverFileId ?? product.images[0]?.fileId ?? null,
+    }));
+}
+
+// Za dokument: prvi uređaji na koje se odnosi (link vodi na dokumente prvog), +1 da se zna da ih ima još.
+const DOCUMENT_PRODUCTS_TAKE = 3;
+
+async function suggestDocuments(q: string, limit: number): Promise<Suggestion[]> {
+  const documents = await db.document.findMany({
+    where: { ...PUBLIC_DOCUMENT, title: { contains: q, mode: "insensitive" } },
+    select: {
+      id: true,
+      title: true,
+      languages: true,
+      type: { select: { name: true } },
+      links: {
+        where: { productModel: PUBLIC_PRODUCT },
+        orderBy: { productModel: { name: "asc" } },
+        take: DOCUMENT_PRODUCTS_TAKE,
+        select: { productModel: { select: { name: true, slug: true, brand: { select: { slug: true } } } } },
+      },
+    },
+    take: CONTAINS_TAKE,
+  });
+  const lower = q.toLowerCase();
+  return documents
+    .filter((d) => d.links.length > 0)
+    .map((document) => ({ document, rank: document.title.toLowerCase().startsWith(lower) ? 0 : 1 }))
+    .sort((a, b) => a.rank - b.rank || a.document.title.localeCompare(b.document.title))
+    .slice(0, limit)
+    .map(({ document }) => {
+      const products = document.links.map((l) => l.productModel);
+      const languages = document.languages.map((l) => l.toUpperCase()).join(", ");
+      return {
+        kind: "document",
+        href: `${productPath(products[0])}#documents`,
+        title: document.title,
+        code: languages ? `${document.type.name} · ${languages}` : document.type.name,
+        detail: fitsLabel(products.map((p) => p.name), products.length === DOCUMENT_PRODUCTS_TAKE, "For"),
+        imageFileId: null,
+      };
+    });
+}
+
+async function suggestServiceInfo(q: string, limit: number): Promise<Suggestion[]> {
+  const contains = { contains: q, mode: "insensitive" } as const;
+  const items = await db.serviceInfo.findMany({
+    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }] }] },
+    orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    select: { id: true, number: true, title: true, type: true, brand: { select: { name: true } } },
+    take: CONTAINS_TAKE,
+  });
+  const lower = q.toLowerCase();
+  const rank = (item: (typeof items)[number]) =>
+    item.number.toLowerCase() === lower ? 0 : item.number.toLowerCase().startsWith(lower) ? 1 : item.title.toLowerCase().startsWith(lower) ? 2 : 3;
+  return items
+    .map((item, index) => ({ item, rank: rank(item), index }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, limit)
+    .map(({ item }) => ({
+      kind: "service-info",
+      href: `/service-info/${item.id}`,
+      title: item.title,
+      code: item.number,
+      detail: [SERVICE_INFO_TYPE_LABELS[item.type], item.brand?.name].filter(Boolean).join(" · ") || null,
+      imageFileId: null,
     }));
 }
 

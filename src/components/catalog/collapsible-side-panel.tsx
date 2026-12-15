@@ -1,32 +1,26 @@
 "use client";
-// Bočni panel koji se skuplja u uzak stub. Stanje se pamti u kolačiću, pa server
-// odmah prikaže panel onako kako ga je korisnik ostavio (bez treperenja).
+// Bočni panel koji se skuplja u uzak stub. Svaka strana ga otvara skupljenog (više mesta za sadržaj);
+// korisnik ga raširi klikom kad mu zatreba.
 import { useState } from "react";
 import { ChevronRight, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RECENT_PANEL_COOKIE } from "@/lib/catalog/recent-panel";
 
 export function CollapsibleSidePanel({
   title,
-  defaultOpen,
+  defaultOpen = false,
   children,
 }: {
   title: string;
-  defaultOpen: boolean;
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-
-  function toggle(next: boolean) {
-    setOpen(next);
-    document.cookie = `${RECENT_PANEL_COOKIE}=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
-  }
 
   if (!open) {
     return (
       <button
         type="button"
-        onClick={() => toggle(true)}
+        onClick={() => setOpen(true)}
         aria-expanded={false}
         title={`Show ${title.toLowerCase()}`}
         className="flex w-11 flex-col items-center gap-3 rounded-xl border bg-card py-3 text-muted-foreground shadow-sm transition hover:border-primary hover:text-primary"
@@ -46,7 +40,7 @@ export function CollapsibleSidePanel({
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => toggle(false)}
+          onClick={() => setOpen(false)}
           aria-expanded
           aria-label={`Hide ${title.toLowerCase()}`}
           title="Hide"

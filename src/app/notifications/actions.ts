@@ -8,6 +8,7 @@ export async function setEmailNotifications(enabled: boolean): Promise<void> {
   const user = await requireUser();
   await db.user.update({ where: { id: user.id }, data: { emailNotifications: enabled } });
   revalidatePath("/notifications");
+  revalidatePath("/profile");
 }
 
 /** Poziva se kad korisnik zaista otvori stranicu (ne pri prefetch-u): sve do sada je pročitano. */

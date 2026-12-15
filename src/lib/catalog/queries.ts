@@ -4,11 +4,19 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, searchRank, visibleCategoryIds } from "./browse";
+import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 
 /** Uslov "uređaj se vidi korisniku". */
 export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
   publishStatus: "PUBLISHED",
   brand: { status: "ACTIVE" },
+};
+
+/** Uslov "dokument se vidi korisniku": objavljen, ima bar jednu verziju i vezan je za uređaj koji se vidi. */
+export const PUBLIC_DOCUMENT: Prisma.DocumentWhereInput = {
+  publishStatus: "PUBLISHED",
+  versions: { some: {} },
+  links: { some: { productModel: PUBLIC_PRODUCT } },
 };
 
 /** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
@@ -126,4 +134,53 @@ export async function searchParts(query: string, limit = 50) {
     .sort((a, b) => a.rank - b.rank || a.part.partNumber.localeCompare(b.part.partNumber))
     .slice(0, limit)
     .map((r) => r.part);
+}
+
+/** Pretraga dokumenata po naslovu: uz svaki dokument prvi uređaji na koje se odnosi. */
+export async function searchDocuments(query: string, limit = 50) {
+  const q = query.trim();
+  if (!q) return [];
+  const documents = await db.document.findMany({
+    where: { ...PUBLIC_DOCUMENT, title: { contains: q, mode: "insensitive" } },
+    select: {
+      id: true,
+      title: true,
+      languages: true,
+      type: { select: { name: true } },
+      links: {
+        where: { productModel: PUBLIC_PRODUCT },
+        orderBy: { productModel: { name: "asc" } },
+        take: 4,
+        select: { productModel: { select: { id: true, name: true, slug: true, brand: { select: { slug: true } } } } },
+      },
+    },
+    take: 200,
+  });
+  const lower = q.toLowerCase();
+  return documents
+    .map((document) => ({ document, rank: document.title.toLowerCase().startsWith(lower) ? 0 : 1 }))
+    .sort((a, b) => a.rank - b.rank || a.document.title.localeCompare(b.document.title))
+    .slice(0, limit)
+    .map((r) => r.document);
+}
+
+/** Pretraga servisnih informacija po broju i naslovu, novije prve. */
+export function searchServiceInfo(query: string, limit = 50) {
+  const q = query.trim();
+  if (!q) return Promise.resolve([]);
+  const contains = { contains: q, mode: "insensitive" } as const;
+  return db.serviceInfo.findMany({
+    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }] }] },
+    orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      number: true,
+      title: true,
+      type: true,
+      issueDate: true,
+      brand: { select: { name: true } },
+      file: { select: { id: true, mimeType: true } },
+    },
+    take: limit,
+  });
 }

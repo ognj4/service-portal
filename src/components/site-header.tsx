@@ -1,4 +1,5 @@
-// Zaglavlje za prijavljene korisnike: logo levo, pretraga u sredini, ime i odjava desno.
+// Zaglavlje za prijavljene korisnike: logo levo, pretraga u sredini, meni, jezik, profil i odjava desno.
+// Krug sa inicijalima vodi na /profile (podaci o nalogu i promena lozinke).
 // Početna i /search imaju veliko polje za pretragu, pa tamo zaglavlje ide bez nje (search={false}).
 // Deo sa korisnikom čita sesiju, pa je u Suspense (ostatak zaglavlja se prikaže odmah).
 import { Suspense } from "react";
@@ -12,6 +13,8 @@ import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { Bell } from "lucide-react";
 import { FeedbackLink } from "@/components/feedback/feedback-link";
 import { HeaderSearch, HeaderSearchToggle } from "@/components/header-search";
+import { LanguageButton } from "@/components/language-button";
+import { initials } from "@/lib/auth/initials";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ search = true }: { search?: boolean }) {
@@ -39,10 +42,6 @@ async function UserMenu() {
   const unread = await unreadNotificationCount(user.id);
   return (
     <>
-      <span className="hidden text-sm text-stone-400 sm:inline">
-        {user.firstName} {user.lastName}
-        {user.role !== "USER" && ` · ${ROLE_LABELS[user.role]}`}
-      </span>
       {canAccessAdmin(user.role) && (
         <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
           <Link href="/admin">Admin</Link>
@@ -67,9 +66,16 @@ async function UserMenu() {
       <Suspense>
         <FeedbackLink />
       </Suspense>
-      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
-        <Link href="/change-password">Password</Link>
-      </Button>
+      <LanguageButton />
+      <Link
+        href="/profile"
+        prefetch={false}
+        title={`${user.firstName} ${user.lastName}${user.role !== "USER" ? ` · ${ROLE_LABELS[user.role]}` : ""}`}
+        aria-label={`Profile: ${user.firstName} ${user.lastName}`}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ring-2 ring-white/15 transition hover:ring-white/40 focus-visible:ring-white/60 focus-visible:outline-none"
+      >
+        {initials(user.firstName, user.lastName)}
+      </Link>
       <form action={logout}>
         <Button type="submit" variant="outline" size="sm" className="border-stone-600 bg-transparent text-stone-100 hover:bg-primary hover:text-primary-foreground">
           Sign out

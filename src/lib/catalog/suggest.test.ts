@@ -36,4 +36,8 @@ describe("fitsLabel", () => {
     expect(fitsLabel(["A", "B", "A", "C", "D"])).toBe("Fits: A, B +2");
     expect(fitsLabel(["A", "B", "C"], true)).toBe("Fits: A, B +1+");
   });
+
+  it("can use another label", () => {
+    expect(fitsLabel(["A"], false, "For")).toBe("For: A");
+  });
 });
