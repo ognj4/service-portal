@@ -1,4 +1,4 @@
-// Lista uređaja: filter po brendu i statusu, pretraga po nazivu, oznaci i šifri artikla.
+// Lista uređaja: filter po brendu i statusu, pretraga po nazivu, oznaci i šifri artikla, sortiranje i paginacija.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -13,10 +13,22 @@ import { RowActions } from "@/components/admin/row-actions";
 import { ProductBulkActions, SelectPageCheckbox, SelectRowCheckbox } from "@/components/admin/product-bulk-actions";
 import { deleteProductFromList } from "./actions";
 import { normalizeProductFilter, productListWhere } from "@/lib/catalog/product-filter";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const metadata: Metadata = { title: "Products · Admin · Service Portal" };
 
-const PAGE_SIZE = 50;
+const SORTS: SortOption<Prisma.ProductModelOrderByWithRelationInput[]>[] = [
+  { value: "updated", label: "Recently updated", orderBy: [{ updatedAt: "desc" }] },
+  { value: "newest", label: "Newest added", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest added", orderBy: [{ createdAt: "asc" }] },
+  { value: "name", label: "Name A–Z", orderBy: [{ name: "asc" }] },
+  { value: "name-desc", label: "Name Z–A", orderBy: [{ name: "desc" }] },
+  { value: "article", label: "Article no.", orderBy: [{ articleNumber: "asc" }] },
+];
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
 export default function ProductsPage(props: PageProps<"/admin/products">) {
   return (
@@ -46,7 +58,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
   const params = await searchParams;
   const filter = normalizeProductFilter({ brandId: first(params.brand), status: first(params.status), q: first(params.q) });
   const { brandId = "", status, q = "" } = filter;
-  const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
   const where = productListWhere(filter);
 
   const [brands, total, products, paths] = await Promise.all([
@@ -54,9 +66,9 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
     db.productModel.count({ where }),
     db.productModel.findMany({
       where,
-      orderBy: [{ updatedAt: "desc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
       select: {
         id: true,
         name: true,
@@ -64,6 +76,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
         articleNumber: true,
         publishStatus: true,
         lifecycleStatus: true,
+        createdAt: true,
         brand: { select: { name: true } },
         categoryLinks: { where: { isPrimary: true }, select: { categoryId: true } },
         _count: { select: { revisions: true } },
@@ -71,17 +84,10 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
     }),
     categoryPaths(),
   ]);
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCount = pageCountOf(total, pageSize);
 
-  const href = (changes: Record<string, string | number | undefined>) => {
-    const merged = { brand: brandId || undefined, status, q: q || undefined, page: undefined, ...changes };
-    const next = new URLSearchParams();
-    for (const [key, value] of Object.entries(merged)) {
-      if (value !== undefined && value !== "" && !(key === "page" && String(value) === "1")) next.set(key, String(value));
-    }
-    const query = next.toString();
-    return query ? `/admin/products?${query}` : "/admin/products";
-  };
+  const current = { brand: brandId || undefined, status, q: q || undefined, ...query };
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/products", current, changes);
 
   const pill = (active: boolean) =>
     cn("rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent", active && "bg-accent");
@@ -111,8 +117,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
             ))}
           </div>
           <form action="/admin/products" className="flex gap-2">
-            {brandId && <input type="hidden" name="brand" value={brandId} />}
-            {status && <input type="hidden" name="status" value={status} />}
+            <HiddenFields values={current} omit={["q"]} />
             <label htmlFor="q" className="sr-only">
               Search products
             </label>
@@ -122,12 +127,15 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
             </Button>
           </form>
         </div>
+        <div className="flex justify-end">
+          <SortSelect action="/admin/products" value={sort.value} options={SORTS} hidden={current} />
+        </div>
       </div>
 
       {products.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">No products found.</p>
       ) : (
-        <ProductBulkActions key={`${JSON.stringify(filter)}:${page}`} pageIds={products.map((p) => p.id)} total={total} filter={filter}>
+        <ProductBulkActions key={`${JSON.stringify(filter)}:${sort.value}:${pageSize}:${page}`} pageIds={products.map((p) => p.id)} total={total} filter={filter}>
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
@@ -140,6 +148,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
                   <th className="px-4 py-3 font-medium">Main category</th>
                   <th className="px-4 py-3 font-medium">Revisions</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Added</th>
                   <th className="px-4 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -168,6 +177,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
                     <td className="px-4 py-3">
                       <PublishStatusBadge status={product.publishStatus} />
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{dateFormat.format(product.createdAt)}</td>
                     <td className="px-4 py-3">
                       <RowActions
                         editHref={`/admin/products/${product.id}/edit`}
@@ -184,25 +194,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
         </ProductBulkActions>
       )}
 
-      {pageCount > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">
-            Page {page} of {pageCount} · {total} products
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page - 1 })}>Previous</Link>
-              </Button>
-            )}
-            {page < pageCount && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page + 1 })}>Next</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="products" href={href} />
     </>
   );
 }

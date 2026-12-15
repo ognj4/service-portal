@@ -1,4 +1,4 @@
-// Lista servisnih informacija i biltena: filter po vrsti i statusu, pretraga po broju i naslovu.
+// Lista servisnih informacija i biltena: filter po vrsti i statusu, pretraga po broju i naslovu, sortiranje i paginacija.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -14,10 +14,22 @@ import { RowActions } from "@/components/admin/row-actions";
 import { deleteServiceInfoFromList } from "./actions";
 import { PublishStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 
 export const metadata: Metadata = { title: "Service info · Admin · Service Portal" };
 
-const PAGE_SIZE = 50;
+const SORTS: SortOption<Prisma.ServiceInfoOrderByWithRelationInput[]>[] = [
+  { value: "issued", label: "Issue date, newest", orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }] },
+  { value: "issued-asc", label: "Issue date, oldest", orderBy: [{ issueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] },
+  { value: "newest", label: "Newest added", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest added", orderBy: [{ createdAt: "asc" }] },
+  { value: "updated", label: "Recently updated", orderBy: [{ updatedAt: "desc" }] },
+  { value: "number", label: "Number A–Z", orderBy: [{ number: "asc" }] },
+  { value: "title", label: "Title A–Z", orderBy: [{ title: "asc" }] },
+];
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
 export default function ServiceInfoListPage(props: PageProps<"/admin/service-info">) {
   return (
@@ -47,7 +59,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;
   const status = Object.values(PublishStatus).find((s) => s === first(params.status));
   const q = first(params.q).trim().slice(0, 100);
-  const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.ServiceInfoWhereInput = {
     ...(type ? { type } : {}),
@@ -66,9 +78,9 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
     db.serviceInfo.count({ where }),
     db.serviceInfo.findMany({
       where,
-      orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
       select: {
         id: true,
         number: true,
@@ -76,22 +88,16 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
         type: true,
         issueDate: true,
         publishStatus: true,
+        createdAt: true,
         brand: { select: { name: true } },
         _count: { select: { links: true } },
       },
     }),
   ]);
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCount = pageCountOf(total, pageSize);
 
-  const href = (changes: Record<string, string | number | undefined>) => {
-    const merged = { type, status, q: q || undefined, page: undefined, ...changes };
-    const next = new URLSearchParams();
-    for (const [key, value] of Object.entries(merged)) {
-      if (value !== undefined && value !== "" && !(key === "page" && String(value) === "1")) next.set(key, String(value));
-    }
-    const query = next.toString();
-    return query ? `/admin/service-info?${query}` : "/admin/service-info";
-  };
+  const current = { type, status, q: q || undefined, ...query };
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/service-info", current, changes);
   const pill = (active: boolean) =>
     cn("rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent", active && "bg-accent");
 
@@ -120,8 +126,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
             ))}
           </div>
           <form action="/admin/service-info" className="flex gap-2">
-            {type && <input type="hidden" name="type" value={type} />}
-            {status && <input type="hidden" name="status" value={status} />}
+            <HiddenFields values={current} omit={["q"]} />
             <label htmlFor="q" className="sr-only">
               Search service info
             </label>
@@ -130,6 +135,9 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
               Search
             </Button>
           </form>
+        </div>
+        <div className="flex justify-end">
+          <SortSelect action="/admin/service-info" value={sort.value} options={SORTS} hidden={current} />
         </div>
       </div>
 
@@ -146,6 +154,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
                 <th className="px-4 py-3 font-medium">Issue date</th>
                 <th className="px-4 py-3 font-medium">Devices</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Added</th>
                 <th className="px-4 py-3">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -167,6 +176,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
                   <td className="px-4 py-3">
                     <PublishStatusBadge status={item.publishStatus} />
                   </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{dateFormat.format(item.createdAt)}</td>
                   <td className="px-4 py-3">
                     <RowActions
                       editHref={`/admin/service-info/${item.id}`}
@@ -182,25 +192,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/adm
         </div>
       )}
 
-      {pageCount > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">
-            Page {page} of {pageCount} · {total} items
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page - 1 })}>Previous</Link>
-              </Button>
-            )}
-            {page < pageCount && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page + 1 })}>Next</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="items" href={href} />
     </>
   );
 }

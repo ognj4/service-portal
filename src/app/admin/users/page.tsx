@@ -9,11 +9,25 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge, STATUS_LABELS } from "@/components/admin/status-badge";
 import type { Prisma } from "@/generated/prisma/client";
 import type { UserStatus } from "@/generated/prisma/enums";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · Service Portal" };
 
 const STATUSES: UserStatus[] = ["PENDING", "ACTIVE", "DEACTIVATED"];
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
+
+const SORTS: SortOption<Prisma.UserOrderByWithRelationInput[]>[] = [
+  // Na čekanju prvo, pa najnoviji: admin odmah vidi koga treba da odobri.
+  { value: "pending", label: "Pending first", orderBy: [{ status: "asc" }, { createdAt: "desc" }] },
+  { value: "newest", label: "Newest registered", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest registered", orderBy: [{ createdAt: "asc" }] },
+  { value: "login", label: "Last sign in", orderBy: [{ lastLoginAt: { sort: "desc", nulls: "last" } }] },
+  { value: "name", label: "Name A–Z", orderBy: [{ lastName: "asc" }, { firstName: "asc" }] },
+  { value: "company", label: "Company A–Z", orderBy: [{ companyName: "asc" }] },
+];
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 export default function UsersPage(props: PageProps<"/admin/users">) {
   return (
@@ -29,8 +43,9 @@ export default function UsersPage(props: PageProps<"/admin/users">) {
 async function UserList({ searchParams }: { searchParams: PageProps<"/admin/users">["searchParams"] }) {
   await requireAdmin();
   const params = await searchParams;
-  const status = STATUSES.find((value) => value === params.status);
-  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const status = STATUSES.find((value) => value === first(params.status));
+  const q = first(params.q).trim().slice(0, 100);
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.UserWhereInput = {
     ...(status ? { status } : {}),
@@ -46,32 +61,32 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/admin/user
         }
       : {}),
   };
-  const users = await db.user.findMany({
-    where,
-    // Na čekanju prvo, pa najnoviji: admin odmah vidi koga treba da odobri.
-    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    take: 200,
-    select: {
-      id: true,
-      username: true,
-      firstName: true,
-      lastName: true,
-      companyName: true,
-      role: true,
-      status: true,
-      createdAt: true,
-      lastLoginAt: true,
-      country: { select: { code: true } },
-    },
-  });
+  const [total, users] = await Promise.all([
+    db.user.count({ where }),
+    db.user.findMany({
+      where,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
+      select: {
+        id: true,
+        username: true,
+        firstName: true,
+        lastName: true,
+        companyName: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        lastLoginAt: true,
+        country: { select: { code: true } },
+      },
+    }),
+  ]);
+  const pageCount = pageCountOf(total, pageSize);
 
-  const filterHref = (value?: UserStatus) => {
-    const search = new URLSearchParams();
-    if (value) search.set("status", value);
-    if (q) search.set("q", q);
-    const query = search.toString();
-    return query ? `/admin/users?${query}` : "/admin/users";
-  };
+  const current = { status, q: q || undefined, ...query };
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/users", current, changes);
+  const filterHref = (value?: UserStatus) => href({ status: value });
 
   return (
     <div className="grid gap-4">
@@ -85,12 +100,15 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/admin/user
           </Button>
         ))}
         <form className="ml-auto flex gap-2" action="/admin/users">
-          {status && <input type="hidden" name="status" value={status} />}
+          <HiddenFields values={current} omit={["q"]} />
           <Input name="q" defaultValue={q} placeholder="Search name, company, email" className="w-64" />
           <Button type="submit" variant="outline">
             Search
           </Button>
         </form>
+      </div>
+      <div className="flex justify-end">
+        <SortSelect action="/admin/users" value={sort.value} options={SORTS} hidden={current} />
       </div>
 
       <div className="overflow-x-auto rounded-md border">
@@ -136,6 +154,8 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/admin/user
           </tbody>
         </table>
       </div>
+
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="users" href={href} />
     </div>
   );
 }

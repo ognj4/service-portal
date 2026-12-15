@@ -5,12 +5,23 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { emailConfigured } from "@/lib/notifications/notifications";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { ListPagination, SortSelect } from "@/components/admin/list-controls";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const metadata: Metadata = { title: "Notifications · Admin · Service Portal" };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
-export default function AdminNotificationsPage() {
+const SORTS: SortOption<Prisma.NotificationOrderByWithRelationInput[]>[] = [
+  { value: "newest", label: "Newest", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest", orderBy: [{ createdAt: "asc" }] },
+  { value: "title", label: "Title A–Z", orderBy: [{ title: "asc" }] },
+];
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+
+export default function AdminNotificationsPage({ searchParams }: PageProps<"/admin/notifications">) {
   return (
     <div className="grid gap-6">
       <div>
@@ -20,18 +31,22 @@ export default function AdminNotificationsPage() {
         </p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-        <NotificationList />
+        <NotificationList searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function NotificationList() {
+async function NotificationList({ searchParams }: Pick<PageProps<"/admin/notifications">, "searchParams">) {
   await requireAdmin();
-  const [notifications, counts] = await Promise.all([
+  const params = await searchParams;
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
+  const [total, notifications] = await Promise.all([
+    db.notification.count(),
     db.notification.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
       select: {
         id: true,
         title: true,
@@ -41,8 +56,15 @@ async function NotificationList() {
         createdBy: { select: { username: true } },
       },
     }),
-    db.emailDelivery.groupBy({ by: ["notificationId", "status"], _count: { _all: true } }),
   ]);
+  // Brojimo mejlove samo za obaveštenja na ovoj strani.
+  const counts = await db.emailDelivery.groupBy({
+    by: ["notificationId", "status"],
+    where: { notificationId: { in: notifications.map((n) => n.id) } },
+    _count: { _all: true },
+  });
+  const pageCount = pageCountOf(total, pageSize);
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/notifications", query, changes);
   const count = (id: string, status: string) =>
     counts.find((c) => c.notificationId === id && c.status === status)?._count._all ?? 0;
 
@@ -52,6 +74,11 @@ async function NotificationList() {
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
           Email is not set up yet. Add the SMTP settings to the server environment; until then emails wait.
         </p>
+      )}
+      {total > 0 && (
+        <div className="flex justify-end">
+          <SortSelect action="/admin/notifications" value={sort.value} options={SORTS} hidden={query} />
+        </div>
       )}
       {notifications.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">No notifications yet.</p>
@@ -100,6 +127,7 @@ async function NotificationList() {
           </table>
         </div>
       )}
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="notifications" href={href} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-// Lista rezervnih delova: filter po statusu i po delovima bez linka ka webshopu, pretraga po šifri, nazivu i OEM šifri.
+// Lista rezervnih delova: filter po statusu i po delovima bez linka ka webshopu, pretraga po šifri, nazivu i OEM šifri, sortiranje i paginacija.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -13,10 +13,21 @@ import { RowActions } from "@/components/admin/row-actions";
 import { deletePartFromList } from "./actions";
 import { PartStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 
 export const metadata: Metadata = { title: "Parts · Admin · Service Portal" };
 
-const PAGE_SIZE = 50;
+const SORTS: SortOption<Prisma.SparePartOrderByWithRelationInput[]>[] = [
+  { value: "number", label: "Part number A–Z", orderBy: [{ partNumber: "asc" }] },
+  { value: "number-desc", label: "Part number Z–A", orderBy: [{ partNumber: "desc" }] },
+  { value: "newest", label: "Newest added", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest added", orderBy: [{ createdAt: "asc" }] },
+  { value: "updated", label: "Recently updated", orderBy: [{ updatedAt: "desc" }] },
+  { value: "name", label: "Name A–Z", orderBy: [{ name: "asc" }] },
+];
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
 export default function PartsPage(props: PageProps<"/admin/parts">) {
   return (
@@ -46,7 +57,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
   const params = await searchParams;
   const status = Object.values(PartStatus).find((s) => s === first(params.status));
   const q = first(params.q).trim().slice(0, 100);
-  const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
   const missing = first(params.links) === "missing";
   const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
 
@@ -63,32 +74,26 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
     db.sparePart.count({ where }),
     db.sparePart.findMany({
       where,
-      orderBy: { partNumber: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
       select: {
         id: true,
         partNumber: true,
         name: true,
         oemPartNumber: true,
         status: true,
+        createdAt: true,
         replacedBy: { select: { id: true, partNumber: true } },
         _count: { select: { productParts: true } },
         webshopLinks: { where: { webshop: { status: "ACTIVE" } }, select: { webshopId: true } },
       },
     }),
   ]);
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCount = pageCountOf(total, pageSize);
 
-  const href = (changes: Record<string, string | number | undefined>) => {
-    const merged = { status, q: q || undefined, links: missing ? "missing" : undefined, page: undefined, ...changes };
-    const next = new URLSearchParams();
-    for (const [key, value] of Object.entries(merged)) {
-      if (value !== undefined && value !== "" && !(key === "page" && String(value) === "1")) next.set(key, String(value));
-    }
-    const query = next.toString();
-    return query ? `/admin/parts?${query}` : "/admin/parts";
-  };
+  const current = { status, q: q || undefined, links: missing ? "missing" : undefined, ...query };
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/parts", current, changes);
   const pill = (active: boolean) =>
     cn("rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent", active && "bg-accent");
 
@@ -111,8 +116,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
           )}
         </div>
         <form action="/admin/parts" className="flex gap-2">
-          {status && <input type="hidden" name="status" value={status} />}
-          {missing && <input type="hidden" name="links" value="missing" />}
+          <HiddenFields values={current} omit={["q"]} />
           <label htmlFor="q" className="sr-only">
             Search parts
           </label>
@@ -121,6 +125,9 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
             Search
           </Button>
         </form>
+      </div>
+      <div className="flex justify-end">
+        <SortSelect action="/admin/parts" value={sort.value} options={SORTS} hidden={current} />
       </div>
 
       {parts.length === 0 ? (
@@ -136,6 +143,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                 <th className="px-4 py-3 font-medium">Used in</th>
                 {shops.length > 0 && <th className="px-4 py-3 font-medium">Webshops</th>}
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Added</th>
                 <th className="px-4 py-3">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -170,6 +178,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
                   <td className="px-4 py-3">
                     <PartStatusBadge status={part.status} />
                   </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{dateFormat.format(part.createdAt)}</td>
                   <td className="px-4 py-3">
                     <RowActions
                       editHref={`/admin/parts/${part.id}`}
@@ -185,25 +194,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/admin/part
         </div>
       )}
 
-      {pageCount > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">
-            Page {page} of {pageCount} · {total} parts
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page - 1 })}>Previous</Link>
-              </Button>
-            )}
-            {page < pageCount && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={href({ page: page + 1 })}>Next</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="parts" href={href} />
     </>
   );
 }

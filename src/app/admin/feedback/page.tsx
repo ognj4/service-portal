@@ -8,10 +8,21 @@ import { db } from "@/lib/db";
 import { FEEDBACK_KIND_LABELS } from "@/lib/feedback/validation";
 import { cn } from "@/lib/utils";
 import { setFeedbackDone } from "@/app/feedback/actions";
+import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
+import { ListPagination, SortSelect } from "@/components/admin/list-controls";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const metadata: Metadata = { title: "Feedback · Admin · Service Portal" };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+const SORTS: SortOption<Prisma.FeedbackOrderByWithRelationInput[]>[] = [
+  { value: "newest", label: "Open first, newest", orderBy: [{ status: "asc" }, { createdAt: "desc" }] },
+  { value: "latest", label: "Newest", orderBy: [{ createdAt: "desc" }] },
+  { value: "oldest", label: "Oldest", orderBy: [{ createdAt: "asc" }] },
+];
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 export default function AdminFeedbackPage({ searchParams }: PageProps<"/admin/feedback">) {
   return (
@@ -26,13 +37,16 @@ export default function AdminFeedbackPage({ searchParams }: PageProps<"/admin/fe
 
 async function FeedbackList({ searchParams }: Pick<PageProps<"/admin/feedback">, "searchParams">) {
   await requireAdmin();
-  const { show } = await searchParams;
-  const all = show === "all";
-  const [items, open] = await Promise.all([
+  const params = await searchParams;
+  const all = first(params.show) === "all";
+  const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
+  const where: Prisma.FeedbackWhereInput = all ? {} : { status: "NEW" };
+  const [items, open, total] = await Promise.all([
     db.feedback.findMany({
-      where: all ? {} : { status: "NEW" },
-      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-      take: 200,
+      where,
+      orderBy: [...sort.orderBy, { id: "asc" }],
+      skip,
+      take: pageSize,
       select: {
         id: true,
         kind: true,
@@ -44,17 +58,24 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/admin/feedback">,
       },
     }),
     db.feedback.count({ where: { status: "NEW" } }),
+    db.feedback.count({ where }),
   ]);
+  const pageCount = pageCountOf(total, pageSize);
+  const current = { show: all ? "all" : undefined, ...query };
+  const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/feedback", current, changes);
 
   return (
     <>
-      <div className="flex gap-2">
-        <Button variant={all ? "outline" : "default"} size="sm" asChild>
-          <Link href="/admin/feedback">Open ({open})</Link>
-        </Button>
-        <Button variant={all ? "default" : "outline"} size="sm" asChild>
-          <Link href="/admin/feedback?show=all">All</Link>
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <Button variant={all ? "outline" : "default"} size="sm" asChild>
+            <Link href={href({ show: undefined })}>Open ({open})</Link>
+          </Button>
+          <Button variant={all ? "default" : "outline"} size="sm" asChild>
+            <Link href={href({ show: "all" })}>All</Link>
+          </Button>
+        </div>
+        <SortSelect action="/admin/feedback" value={sort.value} options={SORTS} hidden={current} />
       </div>
       {items.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">
@@ -97,6 +118,7 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/admin/feedback">,
           })}
         </ul>
       )}
+      <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="messages" href={href} />
     </>
   );
 }
