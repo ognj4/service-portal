@@ -23,9 +23,14 @@ export default function PartsPage(props: PageProps<"/admin/parts">) {
     <div className="grid gap-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Spare parts</h1>
-        <Button asChild>
-          <Link href="/admin/parts/new">New part</Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/admin/images/bulk">Bulk images</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/admin/parts/new">New part</Link>
+          </Button>
+        </div>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <PartList searchParams={props.searchParams} />
