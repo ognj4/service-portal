@@ -1,7 +1,7 @@
 "use client";
 // Unos specifikacija uređaja. Polja zavise od kategorija uređaja.
 import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
+import { FormActions } from "./form-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
@@ -39,11 +39,11 @@ export function ProductSpecsForm({
   }, {});
 
   return (
-    <form action={action} className="grid max-w-2xl gap-6">
+    <form action={action} className="grid gap-6">
       <FormMessage message={state.message} success={state.success} />
       {Object.entries(groups).map(([categoryName, group]) => (
-        <fieldset key={categoryName} className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-sm font-medium text-muted-foreground">From {categoryName}</legend>
+        <fieldset key={categoryName} className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+          <legend className="px-1 text-sm font-medium text-muted-foreground">From {categoryName}</legend>
           {group.map((field) => {
             const name = `attr_${field.id}`;
             const fieldErrors = errors[name];
@@ -81,11 +81,7 @@ export function ProductSpecsForm({
           })}
         </fieldset>
       ))}
-      <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save specifications"}
-        </Button>
-      </div>
+      <FormActions pending={pending} submitLabel="Save specifications" />
     </form>
   );
 }

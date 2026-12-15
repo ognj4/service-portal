@@ -14,6 +14,7 @@ import { MoveButtons } from "@/components/admin/move-buttons";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { SpecFields } from "./spec-fields";
+import { Collapsible, EditLayout, Panel } from "@/components/admin/form-layout";
 
 export const metadata: Metadata = { title: "Edit category · Admin · Service Portal" };
 
@@ -55,46 +56,55 @@ async function EditCategory({ params }: { params: PageProps<"/admin/categories/[
           + Add subcategory
         </Link>
       </div>
-      <CatalogForm
-        key={category.id}
-        action={saveCategory}
-        initial={category}
-        parentOptions={await parentOptions({ excludeId: category.id })}
-        brandOptions={await brandOptions()}
-        cancelHref="/admin/categories"
-        slugPrefix="/brands/villager/"
-      />
-      <ProductOrder categoryId={category.id} />
-      <SpecFields categoryId={category.id} />
-      <SingleImageField owner={{ kind: "Category", id: category.id }} fileId={category.imageFileId} title="Image" />
-      <section className="grid max-w-xl gap-2 border-t pt-6">
-        <h2 className="font-medium">{archived ? "Restore category" : "Archive category"}</h2>
-        <p className="text-sm text-muted-foreground">
-          {archived
-            ? "The category will be visible to users again."
-            : category._count.children > 0
-              ? `Archived categories are hidden from users, together with their ${category._count.children} subcategories. Nothing is deleted.`
-              : "Archived categories are hidden from users. Nothing is deleted."}
-        </p>
-        <form action={setCategoryStatus.bind(null, category.id, archived ? "ACTIVE" : "ARCHIVED")}>
-          <Button type="submit" variant="outline">
-            {archived ? "Restore" : "Archive"}
-          </Button>
-        </form>
-      </section>
-      <section className="grid max-w-xl gap-2 border-t pt-6">
-        <h2 className="font-medium">Delete category</h2>
-        <p className="text-sm text-muted-foreground">
-          {category._count.children + category._count.productLinks > 0
-            ? `Only a category without subcategories and products can be deleted. ${category.name} has ${category._count.children} subcategories and ${category._count.productLinks} products. Move them first, or archive it instead.`
-            : "Deletes the category permanently. This cannot be undone."}
-        </p>
-        <DeleteButton
-          action={deleteCategory.bind(null, category.id)}
-          disabled={category._count.children + category._count.productLinks > 0}
-          confirmText={`Delete ${category.name} permanently? This cannot be undone.`}
+      <EditLayout
+        aside={
+          <>
+            <SingleImageField owner={{ kind: "Category", id: category.id }} fileId={category.imageFileId} title="Image" />
+            <Panel
+              title={archived ? "Restore category" : "Archive category"}
+              description={
+                archived
+                  ? "The category will be visible to users again."
+                  : category._count.children > 0
+                    ? `Archived categories are hidden from users, together with their ${category._count.children} subcategories. Nothing is deleted.`
+                    : "Archived categories are hidden from users. Nothing is deleted."
+              }
+            >
+              <form action={setCategoryStatus.bind(null, category.id, archived ? "ACTIVE" : "ARCHIVED")}>
+                <Button type="submit" variant="outline">
+                  {archived ? "Restore" : "Archive"}
+                </Button>
+              </form>
+            </Panel>
+            <Panel
+              title="Delete category"
+              description={
+                category._count.children + category._count.productLinks > 0
+                  ? `Only a category without subcategories and products can be deleted. ${category.name} has ${category._count.children} subcategories and ${category._count.productLinks} products. Move them first, or archive it instead.`
+                  : "Deletes the category permanently. This cannot be undone."
+              }
+            >
+              <DeleteButton
+                action={deleteCategory.bind(null, category.id)}
+                disabled={category._count.children + category._count.productLinks > 0}
+                confirmText={`Delete ${category.name} permanently? This cannot be undone.`}
+              />
+            </Panel>
+          </>
+        }
+      >
+        <CatalogForm
+          key={category.id}
+          action={saveCategory}
+          initial={category}
+          parentOptions={await parentOptions({ excludeId: category.id })}
+          brandOptions={await brandOptions()}
+          cancelHref="/admin/categories"
+          slugPrefix="/brands/villager/"
         />
-      </section>
+        <SpecFields categoryId={category.id} />
+        <ProductOrder categoryId={category.id} />
+      </EditLayout>
     </>
   );
 }
@@ -110,11 +120,8 @@ async function ProductOrder({ categoryId }: { categoryId: string }) {
   });
   if (links.length === 0) return null;
   return (
-    <section className="grid gap-3 border-t pt-6">
-      <div>
-        <h2 className="font-medium">Devices in this category</h2>
-        <p className="text-sm text-muted-foreground">Users see the devices in this order. Use the arrows to change it.</p>
-      </div>
+    <Collapsible title="Devices in this category" summary={links.length}>
+      <p className="text-sm text-muted-foreground">Users see the devices in this order. Use the arrows to change it.</p>
       <ul className="divide-y rounded-xl border text-sm">
         {links.map(({ productModel: product }, index) => (
           <li key={product.id} className="flex items-center gap-3 px-3 py-1.5">
@@ -131,6 +138,6 @@ async function ProductOrder({ categoryId }: { categoryId: string }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Collapsible>
   );
 }

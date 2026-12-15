@@ -1,11 +1,12 @@
 "use client";
 // Forma rezervnog dela: šifra, naziv, OEM šifra, status, opis, zamenski deo i kompatibilni uređaji.
 import { useActionState, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
 import { inputClass } from "./document-form";
+import { FormActions } from "./form-actions";
+import { Panel } from "./form-layout";
 import { ProductPicker, type PickedProduct } from "./product-picker";
 import { PART_STATUS_LABELS } from "@/lib/parts/parts";
 import type { FormState } from "@/lib/auth/validation";
@@ -57,80 +58,85 @@ export function PartForm({
   };
 
   return (
-    <form action={action} className="grid max-w-2xl gap-4" key={state.attempt ?? 0}>
+    <form action={action} className="grid gap-6" key={state.attempt ?? 0}>
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <FormMessage message={state.message} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          name="partNumber"
-          label="Part number"
-          defaultValue={values.partNumber}
-          errors={errors.partNumber}
-          required
-          maxLength={50}
-          autoCapitalize="characters"
-        />
-        <FormField
-          name="oemPartNumber"
-          label="OEM part number (optional)"
-          defaultValue={values.oemPartNumber}
-          errors={errors.oemPartNumber}
-          maxLength={50}
-        />
-      </div>
-      <FormField name="name" label="Name" defaultValue={values.name} errors={errors.name} required maxLength={200} />
-      <div className="grid gap-2">
-        <Label htmlFor="status">Status</Label>
-        <select id="status" name="status" defaultValue={values.status} className={`h-9 ${inputClass}`}>
-          {(Object.keys(PART_STATUS_LABELS) as PartStatus[]).map((status) => (
-            <option key={status} value={status}>
-              {PART_STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-muted-foreground">Archived parts are hidden from users.</p>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="description">Description (optional)</Label>
-        <textarea
-          id="description"
-          name="description"
-          rows={3}
-          defaultValue={values.description}
-          aria-invalid={errors.description ? true : undefined}
-          className={`py-2 ${inputClass}`}
-        />
-        {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
-      </div>
-      <fieldset className="grid gap-4 rounded-xl border p-4">
-        <legend className="px-1 text-sm font-medium">Replacement</legend>
-        <p className="-mt-2 text-xs text-muted-foreground">
-          If this part was replaced by a newer one, enter the new part number. Usually you also set the status to
-          Discontinued. Drawings keep pointing to this part, and users see the replacement next to it.
-        </p>
-        <FormField
-          name="replacementPartNumber"
-          label="Replaced by (part number)"
-          defaultValue={values.replacementPartNumber}
-          errors={errors.replacementPartNumber}
-          maxLength={50}
-          autoCapitalize="characters"
-        />
-        <FormField
-          name="supersessionNote"
-          label="Note (optional)"
-          defaultValue={values.supersessionNote}
-          errors={errors.supersessionNote}
-          placeholder="e.g. Use the new part from serial number 12000"
-          maxLength={500}
-        />
-      </fieldset>
-      <fieldset className="grid gap-3 rounded-xl border p-4">
-        <legend className="px-1 text-sm font-medium">Compatible devices</legend>
-        <p className="-mt-1 text-xs text-muted-foreground">
-          Devices this part also fits. Devices that already have this part in their spare parts list count
-          automatically, so you do not need to add them here.
-        </p>
+      <Panel title="Details">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            name="partNumber"
+            label="Part number"
+            defaultValue={values.partNumber}
+            errors={errors.partNumber}
+            required
+            maxLength={50}
+            autoCapitalize="characters"
+            autoFocus={!initial.id}
+          />
+          <FormField
+            name="oemPartNumber"
+            label="OEM part number (optional)"
+            defaultValue={values.oemPartNumber}
+            errors={errors.oemPartNumber}
+            maxLength={50}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <FormField name="name" label="Name" defaultValue={values.name} errors={errors.name} required maxLength={200} />
+          <div className="grid gap-2">
+            <Label htmlFor="status">Status</Label>
+            <select id="status" name="status" defaultValue={values.status} className={`h-9 ${inputClass}`}>
+              {(Object.keys(PART_STATUS_LABELS) as PartStatus[]).map((status) => (
+                <option key={status} value={status}>
+                  {PART_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="description">Description (optional)</Label>
+          <textarea
+            id="description"
+            name="description"
+            rows={2}
+            defaultValue={values.description}
+            aria-invalid={errors.description ? true : undefined}
+            className={`py-2 ${inputClass}`}
+          />
+          {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
+        </div>
+        <p className="-mt-2 text-xs text-muted-foreground">Archived parts are hidden from users.</p>
+      </Panel>
+
+      <Panel
+        title="Replacement"
+        description="If a newer part replaced this one, enter its number and usually set the status to Discontinued. Users see the replacement next to this part."
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            name="replacementPartNumber"
+            label="Replaced by (part number)"
+            defaultValue={values.replacementPartNumber}
+            errors={errors.replacementPartNumber}
+            maxLength={50}
+            autoCapitalize="characters"
+          />
+          <FormField
+            name="supersessionNote"
+            label="Note (optional)"
+            defaultValue={values.supersessionNote}
+            errors={errors.supersessionNote}
+            placeholder="e.g. Use the new part from serial number 12000"
+            maxLength={500}
+          />
+        </div>
+      </Panel>
+
+      <Panel
+        title="Compatible devices"
+        description="Devices this part also fits. Devices that have this part in their spare parts list count automatically."
+      >
         <ProductPicker
           name="compatibleProductIds"
           label="Add compatible device"
@@ -141,15 +147,15 @@ export function PartForm({
         {errors.compatibleProductIds && (
           <p className="text-sm text-destructive">{errors.compatibleProductIds.join(" ")}</p>
         )}
-      </fieldset>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href={cancelHref}>Cancel</Link>
-        </Button>
-      </div>
+      </Panel>
+
+      <FormActions pending={pending} cancelHref={cancelHref}>
+        {!initial.id && (
+          <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
+            Save &amp; add next
+          </Button>
+        )}
+      </FormActions>
     </form>
   );
 }

@@ -119,6 +119,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   });
 
   revalidatePath("/admin/products");
+  // "Save & add next": nova prazna forma, sa brendom i kategorijama upravo sačuvanog uređaja.
+  if (formData.get("next") === "new") redirect(`/admin/products/new?saved=${product.id}`);
   redirect(`/admin/products/${product.id}`);
 }
 

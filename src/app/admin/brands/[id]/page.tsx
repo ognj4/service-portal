@@ -10,6 +10,7 @@ import { CatalogForm } from "@/components/admin/catalog-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
+import { EditLayout, Panel } from "@/components/admin/form-layout";
 
 export const metadata: Metadata = { title: "Edit brand · Admin · Service Portal" };
 
@@ -42,34 +43,43 @@ async function EditBrand({ params }: { params: PageProps<"/admin/brands/[id]">["
         <h1 className="text-2xl font-semibold tracking-tight">{brand.name}</h1>
         <RecordStatusBadge status={brand.status} />
       </div>
-      <CatalogForm key={brand.id} action={saveBrand} initial={brand} cancelHref="/admin/brands" slugPrefix="/brands/" />
-      <SingleImageField owner={{ kind: "Brand", id: brand.id }} fileId={brand.logoFileId} title="Logo" />
-      <section className="grid max-w-xl gap-2 border-t pt-6">
-        <h2 className="font-medium">{archived ? "Restore brand" : "Archive brand"}</h2>
-        <p className="text-sm text-muted-foreground">
-          {archived
-            ? "The brand will be visible to users again."
-            : "Archived brands are hidden from users but kept, so links from models and documents stay intact."}
-        </p>
-        <form action={setBrandStatus.bind(null, brand.id, archived ? "ACTIVE" : "ARCHIVED")}>
-          <Button type="submit" variant="outline">
-            {archived ? "Restore" : "Archive"}
-          </Button>
-        </form>
-      </section>
-      <section className="grid max-w-xl gap-2 border-t pt-6">
-        <h2 className="font-medium">Delete brand</h2>
-        <p className="text-sm text-muted-foreground">
-          {brand._count.categories + brand._count.products > 0
-            ? `Only a brand without categories and products can be deleted. ${brand.name} has ${brand._count.categories} categories and ${brand._count.products} products. Delete or move them first, or archive the brand instead.`
-            : "Deletes the brand permanently. This cannot be undone."}
-        </p>
-        <DeleteButton
-          action={deleteBrand.bind(null, brand.id)}
-          disabled={brand._count.categories + brand._count.products > 0}
-          confirmText={`Delete ${brand.name} permanently? This cannot be undone.`}
-        />
-      </section>
+      <EditLayout
+        aside={
+          <>
+            <SingleImageField owner={{ kind: "Brand", id: brand.id }} fileId={brand.logoFileId} title="Logo" />
+            <Panel
+              title={archived ? "Restore brand" : "Archive brand"}
+              description={
+                archived
+                  ? "The brand will be visible to users again."
+                  : "Archived brands are hidden from users but kept, so links from models and documents stay intact."
+              }
+            >
+              <form action={setBrandStatus.bind(null, brand.id, archived ? "ACTIVE" : "ARCHIVED")}>
+                <Button type="submit" variant="outline">
+                  {archived ? "Restore" : "Archive"}
+                </Button>
+              </form>
+            </Panel>
+            <Panel
+              title="Delete brand"
+              description={
+                brand._count.categories + brand._count.products > 0
+                  ? `Only a brand without categories and products can be deleted. ${brand.name} has ${brand._count.categories} categories and ${brand._count.products} products. Delete or move them first, or archive the brand instead.`
+                  : "Deletes the brand permanently. This cannot be undone."
+              }
+            >
+              <DeleteButton
+                action={deleteBrand.bind(null, brand.id)}
+                disabled={brand._count.categories + brand._count.products > 0}
+                confirmText={`Delete ${brand.name} permanently? This cannot be undone.`}
+              />
+            </Panel>
+          </>
+        }
+      >
+        <CatalogForm key={brand.id} action={saveBrand} initial={brand} cancelHref="/admin/brands" slugPrefix="/brands/" />
+      </EditLayout>
     </>
   );
 }

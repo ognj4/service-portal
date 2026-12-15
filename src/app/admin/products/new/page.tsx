@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { productFormOptions } from "../options";
 import { ProductForm } from "@/components/admin/product-form";
+import { SavedNotice } from "@/components/admin/form-layout";
 
 export const metadata: Metadata = { title: "New product · Admin · Service Portal" };
 
-export default function NewProductPage() {
+type Props = PageProps<"/admin/products/new">;
+
+export default function NewProductPage(props: Props) {
   return (
     <div className="grid gap-6">
       <Link href="/admin/products" className="text-sm text-muted-foreground hover:underline">
@@ -15,15 +19,29 @@ export default function NewProductPage() {
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">New product</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-        <NewProduct />
+        <NewProduct searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function NewProduct() {
+async function NewProduct({ searchParams }: { searchParams: Props["searchParams"] }) {
   await requireAdmin();
-  const { brands, categories } = await productFormOptions();
+  const { saved } = await searchParams;
+  const [{ brands, categories }, savedProduct] = await Promise.all([
+    productFormOptions(),
+    typeof saved === "string"
+      ? db.productModel.findUnique({
+          where: { id: saved },
+          select: {
+            id: true,
+            name: true,
+            brandId: true,
+            categoryLinks: { select: { categoryId: true, isPrimary: true } },
+          },
+        })
+      : null,
+  ]);
   if (brands.length === 0) {
     return (
       <p className="rounded-xl border p-8 text-center text-muted-foreground">
@@ -35,5 +53,32 @@ async function NewProduct() {
       </p>
     );
   }
-  return <ProductForm brands={brands} categories={categories} />;
+  return (
+    <>
+      {savedProduct && (
+        <SavedNotice>
+          Saved{" "}
+          <Link href={`/admin/products/${savedProduct.id}`} className="font-medium underline underline-offset-4">
+            {savedProduct.name}
+          </Link>
+          . Brand and categories are kept for the next product.
+        </SavedNotice>
+      )}
+      {/* key: posle svakog čuvanja forma kreće ispočetka; brend i kategorije ostaju od prethodnog uređaja. */}
+      <ProductForm
+        key={savedProduct?.id ?? "new"}
+        brands={brands}
+        categories={categories}
+        initial={
+          savedProduct
+            ? {
+                brandId: savedProduct.brandId,
+                categoryIds: savedProduct.categoryLinks.map((l) => l.categoryId),
+                primaryCategoryId: savedProduct.categoryLinks.find((l) => l.isPrimary)?.categoryId ?? null,
+              }
+            : undefined
+        }
+      />
+    </>
+  );
 }

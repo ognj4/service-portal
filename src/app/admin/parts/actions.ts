@@ -138,6 +138,8 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   });
 
   revalidatePath("/admin/parts");
+  // "Save & add next": odmah prazna forma za sledeći deo, sa porukom koji je deo sačuvan.
+  if (formData.get("next") === "new") redirect(`/admin/parts/new?saved=${part.id}`);
   redirect(`/admin/parts/${part.id}`);
 }
 

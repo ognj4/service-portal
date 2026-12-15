@@ -7,6 +7,8 @@ import { saveProduct } from "@/app/admin/products/actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
+import { FormActions } from "./form-actions";
+import { Panel } from "./form-layout";
 import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
 import type { FormState } from "@/lib/auth/validation";
 
@@ -49,7 +51,7 @@ export function ProductForm(props: Props) {
     {},
   );
   return (
-    <form action={action} className="grid max-w-2xl gap-4">
+    <form action={action} className="grid gap-6">
       <ProductFields key={state.attempt ?? 0} {...props} state={state} pending={pending} />
     </form>
   );
@@ -96,162 +98,168 @@ function ProductFields({
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <FormMessage message={state.message} />
 
-      <div className="grid gap-2">
-        <Label htmlFor="brandId">Brand</Label>
-        <select
-          id="brandId"
-          name="brandId"
-          defaultValue={values.brandId}
-          onChange={(event) => {
-            setBrandId(event.target.value);
-            setSelected([]);
-            setPrimary("");
-          }}
-          aria-invalid={errors.brandId ? true : undefined}
-          className={`h-9 ${inputClass}`}
-          required
-        >
-          <option value="" disabled>
-            Select a brand
-          </option>
-          {brands.map((brand) => (
-            <option key={brand.id} value={brand.id}>
-              {brand.label}
-            </option>
-          ))}
-        </select>
-        {errors.brandId && <p className="text-sm text-destructive">{errors.brandId.join(" ")}</p>}
-      </div>
-
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Categories</legend>
-        {!brandId ? (
-          <p className="text-sm text-muted-foreground">Select a brand first.</p>
-        ) : brandCategories.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            This brand has no categories yet.{" "}
-            <Link href="/admin/categories" className="underline underline-offset-4">
-              Add categories
-            </Link>{" "}
-            first.
-          </p>
-        ) : (
-          <div className="grid max-h-80 gap-1 overflow-y-auto rounded-md border p-2">
-            {brandCategories.map((category) => {
-              const checked = selected.includes(category.id);
-              return (
-                <div
-                  key={category.id}
-                  className="flex items-center justify-between gap-4 rounded px-2 py-1 hover:bg-muted/50"
-                  style={{ paddingLeft: `${0.5 + category.depth * 1.25}rem` }}
-                >
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="categoryIds"
-                      value={category.id}
-                      checked={checked}
-                      onChange={(event) => toggle(category.id, event.target.checked)}
-                    />
-                    {category.label}
-                  </label>
-                  {checked && (
-                    <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <input
-                        type="radio"
-                        name="primaryCategoryId"
-                        value={category.id}
-                        checked={primary === category.id}
-                        onChange={() => setPrimary(category.id)}
-                      />
-                      Main
-                    </label>
-                  )}
-                </div>
-              );
-            })}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <Panel title="Details">
+          <FormField name="name" label="Name" defaultValue={values.name} errors={errors.name} required autoFocus={!initial.id} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              name="modelDesignation"
+              label="Model designation"
+              defaultValue={values.modelDesignation}
+              errors={errors.modelDesignation}
+              required
+            />
+            <FormField
+              name="articleNumber"
+              label="Article number"
+              defaultValue={values.articleNumber}
+              errors={errors.articleNumber}
+              required
+            />
+            <FormField
+              name="oemDesignation"
+              label="OEM designation (optional)"
+              defaultValue={values.oemDesignation}
+              errors={errors.oemDesignation}
+            />
+            <FormField
+              name="oemManufacturer"
+              label="OEM manufacturer (optional)"
+              defaultValue={values.oemManufacturer}
+              errors={errors.oemManufacturer}
+            />
+            <FormField
+              name="ean"
+              label="EAN (optional)"
+              inputMode="numeric"
+              defaultValue={values.ean}
+              errors={errors.ean}
+            />
+            <div className="grid gap-2">
+              <Label htmlFor="lifecycleStatus">Lifecycle</Label>
+              <select
+                id="lifecycleStatus"
+                name="lifecycleStatus"
+                defaultValue={values.lifecycleStatus}
+                className={`h-9 ${inputClass}`}
+              >
+                {Object.entries(LIFECYCLE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
-        <p className="text-xs text-muted-foreground">
-          A product can be in several categories. The main one sets its path, e.g. Villager › Garden tools ›
-          Cultivators.
-        </p>
-        {errors.categoryIds && <p className="text-sm text-destructive">{errors.categoryIds.join(" ")}</p>}
-      </fieldset>
 
-      <FormField name="name" label="Name" defaultValue={values.name} errors={errors.name} required />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          name="modelDesignation"
-          label="Model designation"
-          defaultValue={values.modelDesignation}
-          errors={errors.modelDesignation}
-          required
-        />
-        <FormField
-          name="articleNumber"
-          label="Article number"
-          defaultValue={values.articleNumber}
-          errors={errors.articleNumber}
-          required
-        />
-        <FormField
-          name="oemDesignation"
-          label="OEM designation (optional)"
-          defaultValue={values.oemDesignation}
-          errors={errors.oemDesignation}
-        />
-        <FormField
-          name="oemManufacturer"
-          label="OEM manufacturer (optional)"
-          defaultValue={values.oemManufacturer}
-          errors={errors.oemManufacturer}
-        />
-        <FormField
-          name="ean"
-          label="EAN (optional)"
-          inputMode="numeric"
-          defaultValue={values.ean}
-          errors={errors.ean}
-        />
-        <div className="grid gap-2">
-          <Label htmlFor="lifecycleStatus">Lifecycle</Label>
-          <select
-            id="lifecycleStatus"
-            name="lifecycleStatus"
-            defaultValue={values.lifecycleStatus}
-            className={`h-9 ${inputClass}`}
-          >
-            {Object.entries(LIFECYCLE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+          <div className="grid gap-2">
+            <Label htmlFor="description">Description (optional)</Label>
+            <textarea
+              id="description"
+              name="description"
+              rows={4}
+              defaultValue={values.description ?? ""}
+              aria-invalid={errors.description ? true : undefined}
+              className={`py-2 ${inputClass}`}
+            />
+            {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
+          </div>
+
+        </Panel>
+        <Panel title="Brand and categories">
+          <div className="grid gap-2">
+            <Label htmlFor="brandId">Brand</Label>
+            <select
+              id="brandId"
+              name="brandId"
+              defaultValue={values.brandId}
+              onChange={(event) => {
+                setBrandId(event.target.value);
+                setSelected([]);
+                setPrimary("");
+              }}
+              aria-invalid={errors.brandId ? true : undefined}
+              className={`h-9 ${inputClass}`}
+              required
+            >
+              <option value="" disabled>
+                Select a brand
               </option>
-            ))}
-          </select>
-        </div>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {brand.label}
+                </option>
+              ))}
+            </select>
+            {errors.brandId && <p className="text-sm text-destructive">{errors.brandId.join(" ")}</p>}
+          </div>
+
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium">Categories</legend>
+            {!brandId ? (
+              <p className="text-sm text-muted-foreground">Select a brand first.</p>
+            ) : brandCategories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                This brand has no categories yet.{" "}
+                <Link href="/admin/categories" className="underline underline-offset-4">
+                  Add categories
+                </Link>{" "}
+                first.
+              </p>
+            ) : (
+              <div className="grid max-h-96 gap-1 overflow-y-auto rounded-md border p-2">
+                {brandCategories.map((category) => {
+                  const checked = selected.includes(category.id);
+                  return (
+                    <div
+                      key={category.id}
+                      className="flex items-center justify-between gap-4 rounded px-2 py-1 hover:bg-muted/50"
+                      style={{ paddingLeft: `${0.5 + category.depth * 1.25}rem` }}
+                    >
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          name="categoryIds"
+                          value={category.id}
+                          checked={checked}
+                          onChange={(event) => toggle(category.id, event.target.checked)}
+                        />
+                        {category.label}
+                      </label>
+                      {checked && (
+                        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <input
+                            type="radio"
+                            name="primaryCategoryId"
+                            value={category.id}
+                            checked={primary === category.id}
+                            onChange={() => setPrimary(category.id)}
+                          />
+                          Main
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              A product can be in several categories. The main one sets its path, e.g. Villager › Garden tools ›
+              Cultivators.
+            </p>
+            {errors.categoryIds && <p className="text-sm text-destructive">{errors.categoryIds.join(" ")}</p>}
+          </fieldset>
+
+        </Panel>
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor="description">Description (optional)</Label>
-        <textarea
-          id="description"
-          name="description"
-          rows={4}
-          defaultValue={values.description ?? ""}
-          aria-invalid={errors.description ? true : undefined}
-          className={`py-2 ${inputClass}`}
-        />
-        {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
-      </div>
-
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href={initial.id ? `/admin/products/${initial.id}` : "/admin/products"}>Cancel</Link>
-        </Button>
-      </div>
+      <FormActions pending={pending} cancelHref={initial.id ? `/admin/products/${initial.id}` : "/admin/products"}>
+        {!initial.id && (
+          <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
+            Save &amp; add next
+          </Button>
+        )}
+      </FormActions>
     </>
   );
 }

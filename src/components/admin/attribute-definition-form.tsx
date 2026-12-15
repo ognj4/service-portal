@@ -1,10 +1,9 @@
 "use client";
 // Forma za jedno polje specifikacije (npr. "Power", broj, jedinica kW).
 import { useActionState } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
+import { FormActions } from "./form-actions";
 import { DATA_TYPE_LABELS } from "@/lib/catalog/attributes";
 import type { FormState } from "@/lib/auth/validation";
 
@@ -102,14 +101,7 @@ export function AttributeDefinitionForm({
           errors={errors.sortOrder}
         />
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href={cancelHref}>Cancel</Link>
-        </Button>
-      </div>
+      <FormActions pending={pending} cancelHref={cancelHref} />
     </form>
   );
 }

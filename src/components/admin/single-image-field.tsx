@@ -18,14 +18,14 @@ export function SingleImageField({
   ratio?: "tile" | "product";
 }) {
   return (
-    <section className="grid max-w-xl gap-3 border-t pt-6">
+    <section className="grid gap-3 rounded-xl border p-4 sm:p-5">
       <div>
-        <h2 className="font-medium">{title}</h2>
+        <h2 className="font-semibold">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {fileId ? (
-        <div className="flex items-end gap-4">
-          <div className="w-60">
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="w-full max-w-60">
             <FramedImage fileId={fileId} alt={title} ratio={ratio} sizes="240px" className="rounded-lg border" />
           </div>
           <form action={removeSingleImage.bind(null, owner)}>

@@ -1,9 +1,8 @@
 "use client";
 import { useActionState } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
+import { FormActions } from "./form-actions";
 import { LIFECYCLE_LABELS, PUBLISH_LABELS } from "@/lib/catalog/product";
 import type { FormState } from "@/lib/auth/validation";
 
@@ -113,14 +112,7 @@ export function RevisionForm({
         {errors.notes && <p className="text-sm text-destructive">{errors.notes.join(" ")}</p>}
       </div>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href={cancelHref}>Cancel</Link>
-        </Button>
-      </div>
+      <FormActions pending={pending} cancelHref={cancelHref} />
     </form>
   );
 }

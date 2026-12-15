@@ -1,4 +1,5 @@
-// Stranica rezervnog dela u admin panelu: podaci, slika, zamene, gde se deo koristi i linkovi ka webshopovima.
+// Stranica rezervnog dela u admin panelu: podaci odmah na vrhu, a slika, gde se deo koristi i brisanje
+// u uskoj koloni desno. Linkovi ka webshopovima su u sklopivoj sekciji ispod forme.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { PartForm } from "@/components/admin/part-form";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { PartWebshopLinks } from "@/components/admin/part-webshop-links";
+import { Collapsible, EditLayout, Panel } from "@/components/admin/form-layout";
 
 export const metadata: Metadata = { title: "Part · Admin · Service Portal" };
 
@@ -66,6 +68,7 @@ async function Part({ params }: { params: Props["params"] }) {
     db.partWebshopLink.findMany({ where: { partId: part.id }, select: { webshopId: true, articleCode: true, url: true, externalId: true } }),
   ]);
   const linkByShop = new Map(links.map((l) => [l.webshopId, l]));
+  const linkedCount = webshops.filter((w) => linkByShop.has(w.id)).length;
 
   const uses = [...part.productParts].sort(
     (a, b) =>
@@ -104,63 +107,44 @@ async function Part({ params }: { params: Props["params"] }) {
         </p>
       )}
 
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Where used</h2>
-        {uses.length === 0 ? (
-          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
-            Not used in any product yet. Add it on a product page, in the Spare parts tab.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Product</th>
-                  <th className="px-4 py-3 font-medium">Revision</th>
-                  <th className="px-4 py-3 font-medium">Pos.</th>
-                  <th className="px-4 py-3 font-medium">Qty</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {uses.map((use) => (
-                  <tr key={use.id}>
-                    <td className="px-4 py-3">
+      <EditLayout
+        aside={
+          <>
+            <SingleImageField owner={{ kind: "SparePart", id: part.id }} fileId={part.imageFileId} title="Image" ratio="product" />
+            <Panel title={`Where used (${uses.length})`}>
+              {uses.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Not used in any product yet. Add it on a product page, in the Spare parts tab.
+                </p>
+              ) : (
+                <ul className="-my-2 max-h-96 divide-y overflow-y-auto text-sm">
+                  {uses.map((use) => (
+                    <li key={use.id} className="py-2">
                       <Link href={`/admin/products/${use.productModel.id}?tab=parts`} className="font-medium hover:underline">
                         {use.productModel.name}
                       </Link>
-                      <div className="font-mono text-xs text-muted-foreground">{use.productModel.articleNumber}</div>
-                    </td>
-                    <td className="px-4 py-3">{use.productRevision?.label ?? "All"}</td>
-                    <td className="px-4 py-3">{use.position ?? "—"}</td>
-                    <td className="px-4 py-3">{use.quantity}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Webshop links</h2>
-        {webshops.length === 0 ? (
-          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
-            No webshops yet. Add them under <Link href="/admin/webshops" className="underline">Webshops</Link>.
-          </p>
-        ) : (
-          <PartWebshopLinks
-            partId={part.id}
-            partNumber={part.partNumber}
-            rows={webshops.map((w) => ({
-              webshop: { ...w, countries: w.countries.map((c) => c.code).join(", ") },
-              link: linkByShop.get(w.id) ?? null,
-            }))}
-          />
-        )}
-      </section>
-
-      <section className="grid gap-3 border-t pt-6">
-        <h2 className="text-lg font-semibold">Details</h2>
+                      <div className="text-xs text-muted-foreground">
+                        <span className="font-mono">{use.productModel.articleNumber}</span>
+                        {" · "}
+                        {use.productRevision?.label ?? "All revisions"} · pos. {use.position ?? "—"} · qty {use.quantity}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+            <Panel
+              title="Delete part"
+              description="Only possible when the part is not used in any product. Otherwise set its status to Archived."
+            >
+              <DeleteButton
+                action={deletePart.bind(null, part.id)}
+                confirmText={`Delete ${part.partNumber} permanently? This cannot be undone.`}
+              />
+            </Panel>
+          </>
+        }
+      >
         <PartForm
           action={savePart}
           initial={{
@@ -171,20 +155,27 @@ async function Part({ params }: { params: Props["params"] }) {
           cancelHref="/admin/parts"
           searchProducts={searchProductsForParts}
         />
-      </section>
 
-      <SingleImageField owner={{ kind: "SparePart", id: part.id }} fileId={part.imageFileId} title="Image" ratio="product" />
-
-      <section className="grid max-w-xl gap-2 border-t pt-6">
-        <h2 className="font-medium">Delete part</h2>
-        <p className="text-sm text-muted-foreground">
-          Only possible when the part is not used in any product. Otherwise set its status to Archived.
-        </p>
-        <DeleteButton
-          action={deletePart.bind(null, part.id)}
-          confirmText={`Delete ${part.partNumber} permanently? This cannot be undone.`}
-        />
-      </section>
+        <Collapsible
+          title="Webshop links"
+          summary={webshops.length === 0 ? "No webshops" : `${linkedCount} of ${webshops.length} linked`}
+        >
+          {webshops.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No webshops yet. Add them under <Link href="/admin/webshops" className="underline">Webshops</Link>.
+            </p>
+          ) : (
+            <PartWebshopLinks
+              partId={part.id}
+              partNumber={part.partNumber}
+              rows={webshops.map((w) => ({
+                webshop: { ...w, countries: w.countries.map((c) => c.code).join(", ") },
+                link: linkByShop.get(w.id) ?? null,
+              }))}
+            />
+          )}
+        </Collapsible>
+      </EditLayout>
     </>
   );
 }

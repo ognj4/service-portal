@@ -4,6 +4,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { DATA_TYPE_LABELS, ancestorChain } from "@/lib/catalog/attributes";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/admin/form-layout";
 
 export async function SpecFields({ categoryId }: { categoryId: string }) {
   const categories = await db.category.findMany({ select: { id: true, parentId: true, name: true } });
@@ -19,10 +20,12 @@ export async function SpecFields({ categoryId }: { categoryId: string }) {
   const own = definitions.filter((d) => d.categoryId === categoryId);
 
   return (
-    <section className="grid gap-3 border-t pt-6">
+    <Collapsible
+      title="Specification fields"
+      summary={`${own.length} own · ${inherited.length} inherited`}
+    >
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Specification fields</h2>
           <p className="text-sm text-muted-foreground">
             Fields that products in this category fill in, e.g. power or weight. Subcategories inherit them.
           </p>
@@ -71,6 +74,6 @@ export async function SpecFields({ categoryId }: { categoryId: string }) {
           </table>
         </div>
       )}
-    </section>
+    </Collapsible>
   );
 }

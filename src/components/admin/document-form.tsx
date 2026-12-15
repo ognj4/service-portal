@@ -1,10 +1,11 @@
 "use client";
 // Forma dokumenta: naziv, vrsta, jezici, tržište i opis. Za novi dokument i prva verzija fajla.
 import { useActionState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
+import { FormActions } from "./form-actions";
+import { Panel } from "./form-layout";
 import { LANGUAGES, type LanguageCode } from "@/lib/documents/documents";
 import { DOCUMENT_ACCEPT } from "@/lib/storage/file-type";
 import type { FormState } from "@/lib/auth/validation";
@@ -64,81 +65,94 @@ export function DocumentForm({
   const selected = new Set(values.languages.split(",").filter(Boolean));
 
   return (
-    <form action={action} className="grid max-w-2xl gap-4" key={state.attempt ?? 0}>
+    <form action={action} className="grid gap-6" key={state.attempt ?? 0}>
       {productId && <input type="hidden" name="productId" value={productId} />}
       <FormMessage message={state.message} success={state.success} />
       {withFile && errors.file === undefined && state.attempt && !state.success ? (
         <p className="text-sm text-muted-foreground">Choose the file again before saving.</p>
       ) : null}
 
-      <FormField name="title" label="Title" defaultValue={values.title} errors={errors.title} required maxLength={200} />
+      <Panel title="Details">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+          <FormField
+            name="title"
+            label="Title"
+            defaultValue={values.title}
+            errors={errors.title}
+            required
+            maxLength={200}
+            autoFocus={!initial.title}
+          />
 
-      <div className="grid gap-2">
-        <Label htmlFor="typeId">Type</Label>
-        <select
-          id="typeId"
-          name="typeId"
-          defaultValue={values.typeId}
-          aria-invalid={errors.typeId ? true : undefined}
-          className={`h-9 ${inputClass}`}
-        >
-          <option value="">Select a type</option>
-          {types.map((type) => (
-            <option key={type.id} value={type.id}>
-              {type.name}
-            </option>
-          ))}
-        </select>
-        {errors.typeId && <p className="text-sm text-destructive">{errors.typeId.join(" ")}</p>}
-      </div>
-
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Languages in the file</legend>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3 md:grid-cols-4">
-          {(Object.keys(LANGUAGES) as LanguageCode[]).map((code) => (
-            <label key={code} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="languages" value={code} defaultChecked={selected.has(code)} />
-              {LANGUAGES[code]}
-            </label>
-          ))}
+          <div className="grid content-start gap-2">
+            <Label htmlFor="typeId">Type</Label>
+            <select
+              id="typeId"
+              name="typeId"
+              defaultValue={values.typeId}
+              aria-invalid={errors.typeId ? true : undefined}
+              className={`h-9 ${inputClass}`}
+            >
+              <option value="">Select a type</option>
+              {types.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+            {errors.typeId && <p className="text-sm text-destructive">{errors.typeId.join(" ")}</p>}
+          </div>
         </div>
-        {errors.languages && <p className="text-sm text-destructive">{errors.languages.join(" ")}</p>}
-      </fieldset>
 
-      <FormField
-        name="market"
-        label="Market (optional)"
-        defaultValue={values.market}
-        errors={errors.market}
-        placeholder="Leave empty if it applies to all markets"
-        maxLength={100}
-      />
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Languages in the file</legend>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3 md:grid-cols-4">
+            {(Object.keys(LANGUAGES) as LanguageCode[]).map((code) => (
+              <label key={code} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="languages" value={code} defaultChecked={selected.has(code)} />
+                {LANGUAGES[code]}
+              </label>
+            ))}
+          </div>
+          {errors.languages && <p className="text-sm text-destructive">{errors.languages.join(" ")}</p>}
+        </fieldset>
 
-      <div className="grid gap-2">
-        <Label htmlFor="description">Description (optional)</Label>
-        <textarea
-          id="description"
-          name="description"
-          rows={3}
-          defaultValue={values.description}
-          aria-invalid={errors.description ? true : undefined}
-          className={`py-2 ${inputClass}`}
+        <FormField
+          name="market"
+          label="Market (optional)"
+          defaultValue={values.market}
+          errors={errors.market}
+          placeholder="Leave empty if it applies to all markets"
+          maxLength={100}
         />
-        {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
-      </div>
 
-      {withFile && <VersionFields values={values} errors={errors} />}
+        <div className="grid gap-2">
+          <Label htmlFor="description">Description (optional)</Label>
+          <textarea
+            id="description"
+            name="description"
+            rows={3}
+            defaultValue={values.description}
+            aria-invalid={errors.description ? true : undefined}
+            className={`py-2 ${inputClass}`}
+          />
+          {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
+        </div>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? (withFile ? "Uploading…" : "Saving…") : submitLabel}
-        </Button>
-        {cancelHref && (
-          <Button variant="outline" asChild>
-            <Link href={cancelHref}>Cancel</Link>
-          </Button>
-        )}
-      </div>
+      </Panel>
+
+      {withFile && (
+        <Panel title="File">
+          <VersionFields values={values} errors={errors} />
+        </Panel>
+      )}
+
+      <FormActions
+        pending={pending}
+        submitLabel={submitLabel}
+        pendingLabel={withFile ? "Uploading…" : "Saving…"}
+        cancelHref={cancelHref}
+      />
     </form>
   );
 }
