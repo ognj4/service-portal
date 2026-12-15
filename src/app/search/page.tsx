@@ -8,6 +8,7 @@ import { ProductList } from "@/components/catalog/product-list";
 import { SearchForm } from "@/components/catalog/search-form";
 import { requireUser } from "@/lib/auth/dal";
 import { searchParts, searchProducts } from "@/lib/catalog/queries";
+import { partPath } from "@/lib/catalog/links";
 
 export const metadata: Metadata = { title: "Search · Service Portal" };
 
@@ -70,7 +71,7 @@ function PartList({ parts }: { parts: Awaited<ReturnType<typeof searchParts>> })
     <ul className="divide-y rounded-xl border">
       {parts.map((part) => (
         <li key={part.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-          <Link href={`/parts/${part.id}`} className="font-mono font-medium hover:text-primary hover:underline">
+          <Link href={partPath(part)} className="font-mono font-medium hover:text-primary hover:underline">
             {part.partNumber}
           </Link>
           <span className="flex-1">{part.name}</span>
@@ -78,7 +79,7 @@ function PartList({ parts }: { parts: Awaited<ReturnType<typeof searchParts>> })
           {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
             <span className="text-sm">
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">Replaced by</span>{" "}
-              <Link href={`/parts/${part.replacedBy.id}`} className="font-mono hover:underline">
+              <Link href={partPath(part.replacedBy)} className="font-mono hover:underline">
                 {part.replacedBy.partNumber}
               </Link>
             </span>

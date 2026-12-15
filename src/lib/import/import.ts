@@ -5,6 +5,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
+import { partSlugs, productSlugs } from "@/lib/catalog/link-lookup";
 import { NEW_ID_PREFIX, buildPlan, canApply, collectKeys, parseSheets, type Change, type Issue, type Options, type Plan, type SheetSummary, type Snapshot } from "./plan";
 import { ImportFileError, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readImportFile } from "./read-file";
 
@@ -209,8 +210,9 @@ async function execute(plan: Plan, actorId: string) {
 
       // 1. Delovi (novi i izmene), pa zamene kad svi postoje.
       if (ops.createParts.length) {
+        const slugs = await partSlugs(tx, ops.createParts.map((p) => p.partNumber));
         const created = await tx.sparePart.createManyAndReturn({
-          data: ops.createParts.map((p) => ({ ...p, createdById: actorId, updatedById: actorId })),
+          data: ops.createParts.map((p, i) => ({ ...p, slug: slugs[i], createdById: actorId, updatedById: actorId })),
           select: { id: true, partNumber: true },
         });
         for (const p of created) partIds.set(p.partNumber, p.id);
@@ -244,10 +246,12 @@ async function execute(plan: Plan, actorId: string) {
       }
 
       // 2. Uređaji: novi su nacrti, sa glavnom kategorijom.
-      for (const { categoryId, brandId, ...data } of ops.createProducts) {
+      const productSlugList = await productSlugs(tx, ops.createProducts.map((p) => p.articleNumber));
+      for (const [i, { categoryId, brandId, ...data }] of ops.createProducts.entries()) {
         const product = await tx.productModel.create({
           data: {
             ...data,
+            slug: productSlugList[i],
             brandId: realId(brandId),
             createdById: actorId,
             updatedById: actorId,

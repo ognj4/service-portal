@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { releaseFile } from "@/lib/storage/files";
+import { productSlugs } from "@/lib/catalog/link-lookup";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import {
   PRODUCT_FIELDS,
@@ -71,9 +72,14 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   // Uređaj i njegove kategorije se čuvaju zajedno: ili uspe sve, ili ništa.
   const product = await db.$transaction(async (tx) => {
+    // Slug (šifra u linku) se pravi za novi uređaj i menja samo kad se promeni šifra artikla.
+    const slug =
+      !before || before.articleNumber !== data.articleNumber
+        ? (await productSlugs(tx, [data.articleNumber], id ?? undefined))[0]
+        : undefined;
     const saved = id
-      ? await tx.productModel.update({ where: { id }, data: { ...data, updatedById: actor.id } })
-      : await tx.productModel.create({ data: { ...data, createdById: actor.id, updatedById: actor.id } });
+      ? await tx.productModel.update({ where: { id }, data: { ...data, ...(slug ? { slug } : {}), updatedById: actor.id } })
+      : await tx.productModel.create({ data: { ...data, slug: slug!, createdById: actor.id, updatedById: actor.id } });
     // Postojeće veze ostaju (čuvaju redosled uređaja u kategoriji); nove idu na kraj kategorije.
     const existing = await tx.productCategoryLink.findMany({ where: { productModelId: saved.id }, select: { categoryId: true } });
     const kept = new Set(existing.map((l) => l.categoryId));

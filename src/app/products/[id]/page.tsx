@@ -1,5 +1,6 @@
 // Stranica uređaja za korisnike: podaci, slike, specifikacije, dokumenti i rezervni delovi.
 // Revizija je samo oznaka: izborom revizije (?rev=...) filtriraju se delovi, crteži i dokumenti.
+// Link je čitljiv (/products/<brend>-<šifra>-<naziv>); stari linkovi preusmeravaju na trenutni.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -23,6 +24,8 @@ import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/li
 import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
 import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
+import { findProductByLink, redirectToCurrentLink } from "@/lib/catalog/link-lookup";
+import { productPath } from "@/lib/catalog/links";
 import { linksForRevision } from "@/lib/documents/documents";
 import { rowsForRevision } from "@/lib/parts/parts";
 import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
@@ -55,15 +58,19 @@ export default function ProductPage(props: Props) {
 // Bočni panel sa nedavno gledanim uređajima (samo širok ekran); trenutni uređaj je označen.
 async function ProductSidebar({ params }: Pick<Props, "params">) {
   const { id } = await params;
-  return <RecentlyViewedSidebar currentId={id} />;
+  const product = await findProductByLink(id);
+  return <RecentlyViewedSidebar currentId={product?.id} />;
 }
 
 async function Product({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const user = await requireUser();
-  const [{ id }, { rev }] = await Promise.all([params, searchParams]);
+  const [{ id: param }, query] = await Promise.all([params, searchParams]);
+  const { rev } = query;
+  const found = await findProductByLink(param);
+  if (!found) notFound();
 
   const product = await db.productModel.findFirst({
-    where: { id, ...PUBLIC_PRODUCT },
+    where: { id: found.id, ...PUBLIC_PRODUCT },
     include: {
       brand: { select: { name: true, slug: true } },
       categoryLinks: { select: { categoryId: true, isPrimary: true } },
@@ -75,6 +82,8 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     },
   });
   if (!product) notFound();
+  redirectToCurrentLink("/products", param, product, query);
+  const path = productPath(product);
   // Istorija gledanja se beleži posle slanja stranice, da ne usporava prikaz.
   after(() => recordView(user.id, product.id));
   const favorite = await isFavorite(user.id, product.id);
@@ -146,10 +155,11 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         part: {
           select: {
             id: true,
+            slug: true,
             partNumber: true,
             name: true,
             status: true,
-            replacedBy: { select: { id: true, partNumber: true, name: true, status: true } },
+            replacedBy: { select: { id: true, slug: true, partNumber: true, name: true, status: true } },
           },
         },
       },
@@ -181,7 +191,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     db.partCompatibility.findMany({
       where: { productModelId: product.id, part: { status: { not: "ARCHIVED" } } },
       orderBy: { part: { partNumber: "asc" } },
-      select: { part: { select: { id: true, partNumber: true, name: true, status: true } } },
+      select: { part: { select: { id: true, slug: true, partNumber: true, name: true, status: true } } },
     }),
   ]);
   // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
@@ -264,7 +274,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         <nav aria-label="Revisions" className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">Revision:</span>
           <Link
-            href={`/products/${product.id}`}
+            href={path}
             replace
             scroll={false}
             aria-current={!revision ? "page" : undefined}
@@ -281,7 +291,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
             return (
               <Link
                 key={r.id}
-                href={`/products/${product.id}?rev=${r.id}`}
+                href={`${path}?rev=${r.id}`}
                 replace
                 scroll={false}
                 aria-current={active ? "page" : undefined}

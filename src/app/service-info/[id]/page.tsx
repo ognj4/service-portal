@@ -7,6 +7,7 @@ import { Download, Eye } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth/dal";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
+import { productPath } from "@/lib/catalog/links";
 import { db } from "@/lib/db";
 import { formatIssueDate, languageNames } from "@/lib/documents/documents";
 import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
@@ -51,7 +52,9 @@ async function Details({ params }: { params: Props["params"] }) {
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
-          productModel: { select: { id: true, name: true, articleNumber: true, brand: { select: { name: true } } } },
+          productModel: {
+            select: { id: true, slug: true, name: true, articleNumber: true, brand: { select: { name: true, slug: true } } },
+          },
           productRevision: { select: { id: true, label: true } },
         },
       },
@@ -113,7 +116,7 @@ async function Details({ params }: { params: Props["params"] }) {
             {info.links.map((link) => (
               <li key={link.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                 <Link
-                  href={`/products/${link.productModel.id}${link.productRevision ? `?rev=${link.productRevision.id}` : ""}`}
+                  href={`${productPath(link.productModel)}${link.productRevision ? `?rev=${link.productRevision.id}` : ""}`}
                   className="font-medium hover:underline"
                 >
                   {link.productModel.name}

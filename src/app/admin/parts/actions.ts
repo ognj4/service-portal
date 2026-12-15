@@ -13,6 +13,7 @@ import { canReplace, PART_FIELDS, PartSchema } from "@/lib/parts/parts";
 import { diffIds, MAX_COMPATIBLE_PRODUCTS } from "@/lib/parts/compatibility";
 import type { PickedProduct } from "@/components/admin/product-picker";
 import { releaseFile } from "@/lib/storage/files";
+import { partSlugs } from "@/lib/catalog/link-lookup";
 
 /** Lanac zamena od dela nadole (deo, njegova zamena, zamena zamene...), najviše 100 koraka. */
 async function supersessionChain(startId: string) {
@@ -96,9 +97,14 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   const compatible = diffIds(currentCompatible, existingProducts.map((p) => p.id));
 
   const part = await db.$transaction(async (tx) => {
+    // Slug (šifra u linku) se pravi za novi deo i menja samo kad se promeni šifra dela.
+    const slug =
+      !before || before.partNumber !== data.partNumber ? (await partSlugs(tx, [data.partNumber], id ?? undefined))[0] : undefined;
     const saved = id
-      ? await tx.sparePart.update({ where: { id }, data: { ...data, replacedById, updatedById: actor.id } })
-      : await tx.sparePart.create({ data: { ...data, replacedById, createdById: actor.id, updatedById: actor.id } });
+      ? await tx.sparePart.update({ where: { id }, data: { ...data, ...(slug ? { slug } : {}), replacedById, updatedById: actor.id } })
+      : await tx.sparePart.create({
+          data: { ...data, slug: slug!, replacedById, createdById: actor.id, updatedById: actor.id },
+        });
     if (compatible.remove.length) {
       await tx.partCompatibility.deleteMany({ where: { partId: saved.id, productModelId: { in: compatible.remove } } });
     }

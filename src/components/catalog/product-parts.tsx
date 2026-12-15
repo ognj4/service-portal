@@ -10,16 +10,18 @@ import { SectionTitle } from "./section-title";
 import { DrawingViewer } from "./drawing-viewer";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
+import { partPath } from "@/lib/catalog/links";
 import { cn } from "@/lib/utils";
 import type { PartStatus } from "@/generated/prisma/enums";
 import type { ShopLink } from "@/lib/webshops/queries";
 
 type Part = {
   id: string;
+  slug: string;
   partNumber: string;
   name: string;
   status: PartStatus;
-  replacedBy: { id: string; partNumber: string; name: string; status: PartStatus } | null;
+  replacedBy: { id: string; slug: string; partNumber: string; name: string; status: PartStatus } | null;
 };
 
 export type ProductPartRow = {
@@ -40,11 +42,11 @@ export type ProductDrawing = {
   svg: string;
 };
 
-function PartLink({ part }: { part: { id: string; partNumber: string; status: PartStatus } }) {
+function PartLink({ part }: { part: { slug: string; partNumber: string; name: string; status: PartStatus } }) {
   // Arhivirani delovi nemaju svoju stranicu za korisnike.
   if (part.status === "ARCHIVED") return <span className="font-mono">{part.partNumber}</span>;
   return (
-    <Link href={`/parts/${part.id}`} className="font-mono font-medium hover:text-primary hover:underline">
+    <Link href={partPath(part)} className="font-mono font-medium hover:text-primary hover:underline">
       {part.partNumber}
     </Link>
   );

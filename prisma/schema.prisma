@@ -202,6 +202,7 @@ model ProductModel {
   name             String // komercijalni naziv
   modelDesignation String // oznaka modela
   articleNumber    String          @unique // šifra artikla, jedinstvena u celom portalu
+  slug             String          @unique // šifra artikla u adresi: /products/<brend>-<slug>-<naziv>
   description      String?
   oemDesignation   String? // fabrička oznaka proizvođača
   oemManufacturer  String?
@@ -473,6 +474,7 @@ enum PartStatus {
 model SparePart {
   id            String     @id @default(cuid())
   partNumber    String     @unique // šifra dela
+  slug          String     @unique // šifra dela u adresi: /parts/<slug>-<naziv>
   name          String
   description   String?
   oemPartNumber String? // fabrička šifra proizvođača

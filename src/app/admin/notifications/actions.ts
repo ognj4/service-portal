@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { currentVersion } from "@/lib/documents/documents";
+import { productPath } from "@/lib/catalog/links";
 import { createNotification, portalBaseUrl, sendPendingEmails } from "@/lib/notifications/notifications";
 
 const shorten = (text: string | null, max = 500) =>
@@ -61,7 +62,7 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
         where: { productModel: { publishStatus: "PUBLISHED" } },
         orderBy: { createdAt: "asc" },
         take: 1,
-        select: { productModelId: true },
+        select: { productModel: { select: { slug: true, name: true, brand: { select: { slug: true } } } } },
       },
     },
   });
@@ -73,7 +74,7 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
     title: isNew ? `New document: ${document.title}` : `New version of ${document.title}: ${version.versionLabel}`,
     message: shorten(isNew ? document.description : (version.notes ?? document.description)),
     // Dokument nema svoju stranicu: vodimo na prvi uređaj za koji je vezan.
-    url: document.links[0] ? `/products/${document.links[0].productModelId}` : "/",
+    url: document.links[0] ? productPath(document.links[0].productModel) : "/",
     documentVersionId: version.id,
     createdById: actor.id,
   });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Package } from "lucide-react";
 import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
 import type { ProductCardData } from "@/lib/catalog/queries";
+import { productPath } from "@/lib/catalog/links";
 
 export function ProductList({ products, showBrand }: { products: ProductCardData[]; showBrand?: boolean }) {
   return (
@@ -15,7 +16,7 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
         return (
           <li key={product.id}>
             <Link
-              href={`/products/${product.id}`}
+              href={productPath(product)}
               className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
             >
               {image ? (

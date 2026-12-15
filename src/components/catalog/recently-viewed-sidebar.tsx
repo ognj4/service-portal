@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { requireUser } from "@/lib/auth/dal";
 import { recentProducts } from "@/lib/catalog/personal";
+import { productPath } from "@/lib/catalog/links";
 import { RECENT_PANEL_COOKIE } from "@/lib/catalog/recent-panel";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,7 @@ async function Panel({ currentId, className }: { currentId?: string; className?:
               return (
                 <li key={product.id}>
                   <Link
-                    href={`/products/${product.id}`}
+                    href={productPath(product)}
                     aria-current={current ? "page" : undefined}
                     className={cn(
                       "group flex items-center gap-3 rounded-lg p-1.5 transition hover:bg-muted",

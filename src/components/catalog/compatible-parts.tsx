@@ -5,13 +5,14 @@ import { SectionTitle } from "./section-title";
 import { BuyLinks } from "./buy-links";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import type { ShopLink } from "@/lib/webshops/queries";
+import { partPath } from "@/lib/catalog/links";
 import type { PartStatus } from "@/generated/prisma/enums";
 
 export function CompatiblePartsList({
   parts,
   shopLinks,
 }: {
-  parts: { id: string; partNumber: string; name: string; status: PartStatus }[];
+  parts: { id: string; slug: string; partNumber: string; name: string; status: PartStatus }[];
   shopLinks: Record<string, ShopLink[]>;
 }) {
   if (parts.length === 0) return null;
@@ -35,12 +36,12 @@ export function CompatiblePartsList({
             {parts.map((part) => (
               <tr key={part.id}>
                 <td className="px-4 py-2 font-mono">
-                  <Link href={`/parts/${part.id}`} className="hover:underline">
+                  <Link href={partPath(part)} className="hover:underline">
                     {part.partNumber}
                   </Link>
                 </td>
                 <td className="px-4 py-2">
-                  <Link href={`/parts/${part.id}`} className="hover:underline">
+                  <Link href={partPath(part)} className="hover:underline">
                     {part.name}
                   </Link>
                 </td>

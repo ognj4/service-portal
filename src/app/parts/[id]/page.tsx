@@ -1,4 +1,5 @@
 // Stranica rezervnog dela za korisnike: podaci, slika, link ka webshopu, zamenski deo i uređaji u kojima se koristi.
+// Link je čitljiv (/parts/<šifra>-<naziv>); stari linkovi preusmeravaju na trenutni.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -12,6 +13,8 @@ import { db } from "@/lib/db";
 import { comparePositions } from "@/lib/parts/parts";
 import { shopLinksForParts } from "@/lib/webshops/queries";
 import { BuyLinks } from "@/components/catalog/buy-links";
+import { findPartByLink, redirectToCurrentLink } from "@/lib/catalog/link-lookup";
+import { partPath, productPath } from "@/lib/catalog/links";
 
 export const metadata: Metadata = { title: "Spare part · Service Portal" };
 
@@ -23,7 +26,7 @@ export default function PartPage(props: Props) {
       <SiteHeader />
       <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-          <Part params={props.params} />
+          <Part params={props.params} searchParams={props.searchParams} />
         </Suspense>
       </main>
     </div>
@@ -32,20 +35,22 @@ export default function PartPage(props: Props) {
 
 const visiblePart = { status: { not: "ARCHIVED" } } as const;
 
-async function Part({ params }: { params: Props["params"] }) {
+async function Part({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const user = await requireUser();
-  const { id } = await params;
+  const [{ id: param }, query] = await Promise.all([params, searchParams]);
+  const found = await findPartByLink(param);
+  if (!found) notFound();
   const part = await db.sparePart.findFirst({
-    where: { id, ...visiblePart },
+    where: { id: found.id, ...visiblePart },
     include: {
-      replacedBy: { where: visiblePart, select: { id: true, partNumber: true, name: true } },
-      replaces: { where: visiblePart, select: { id: true, partNumber: true, name: true }, orderBy: { partNumber: "asc" } },
+      replacedBy: { where: visiblePart, select: { id: true, slug: true, partNumber: true, name: true } },
+      replaces: { where: visiblePart, select: { id: true, slug: true, partNumber: true, name: true }, orderBy: { partNumber: "asc" } },
       // Ručno kompatibilni uređaji: isto samo objavljeni uređaji aktivnih brendova.
       compatibleProducts: {
         where: { productModel: { publishStatus: "PUBLISHED", brand: { status: "ACTIVE" } } },
         select: {
           productModel: {
-            select: { id: true, name: true, modelDesignation: true, brand: { select: { name: true } } },
+            select: { id: true, slug: true, name: true, modelDesignation: true, brand: { select: { name: true, slug: true } } },
           },
         },
       },
@@ -61,13 +66,14 @@ async function Part({ params }: { params: Props["params"] }) {
           quantity: true,
           productRevision: { select: { id: true, label: true } },
           productModel: {
-            select: { id: true, name: true, modelDesignation: true, brand: { select: { name: true } } },
+            select: { id: true, slug: true, name: true, modelDesignation: true, brand: { select: { name: true, slug: true } } },
           },
         },
       },
     },
   });
   if (!part) notFound();
+  redirectToCurrentLink("/parts", param, part, query);
   const shopLinks = (await shopLinksForParts(user.countryId, [part.id]))[part.id] ?? [];
 
   const uses = [...part.productParts].sort(
@@ -97,7 +103,7 @@ async function Part({ params }: { params: Props["params"] }) {
       {part.replacedBy && (
         <p className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <strong>This part was replaced by</strong>
-          <Link href={`/parts/${part.replacedBy.id}`} className="font-mono font-medium hover:underline">
+          <Link href={partPath(part.replacedBy)} className="font-mono font-medium hover:underline">
             {part.replacedBy.partNumber}
           </Link>
           <span>{part.replacedBy.name}</span>
@@ -130,7 +136,7 @@ async function Part({ params }: { params: Props["params"] }) {
               {part.replaces.map((old, index) => (
                 <span key={old.id}>
                   {index > 0 && ", "}
-                  <Link href={`/parts/${old.id}`} className="font-mono hover:underline">
+                  <Link href={partPath(old)} className="font-mono hover:underline">
                     {old.partNumber}
                   </Link>
                 </span>
@@ -159,8 +165,8 @@ async function Part({ params }: { params: Props["params"] }) {
                 {uses.map((use) => {
                   const product = use.productModel;
                   const href = use.productRevision
-                    ? `/products/${product.id}?rev=${use.productRevision.id}`
-                    : `/products/${product.id}`;
+                    ? `${productPath(product)}?rev=${use.productRevision.id}`
+                    : productPath(product);
                   return (
                     <tr key={use.id}>
                       <td className="px-4 py-2">
@@ -180,7 +186,7 @@ async function Part({ params }: { params: Props["params"] }) {
                 {alsoFits.map((product) => (
                   <tr key={`fits-${product.id}`}>
                     <td className="px-4 py-2">
-                      <Link href={`/products/${product.id}`} className="font-medium hover:underline">
+                      <Link href={productPath(product)} className="font-medium hover:underline">
                         {product.name}
                       </Link>
                       <div className="text-muted-foreground">

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
+import { partSlugs } from "@/lib/catalog/link-lookup";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import {
   NEW_PRODUCT_PART_FIELDS,
@@ -50,7 +51,7 @@ export async function addProductPart(productId: string, _prev: FormState, formDa
   if (!part) {
     if (!name) return { errors: { name: [`${partNumber} is a new part. Enter its name.`] }, values };
     part = await db.sparePart.create({
-      data: { partNumber, name, createdById: actor.id, updatedById: actor.id },
+      data: { partNumber, name, slug: (await partSlugs(db, [partNumber]))[0], createdById: actor.id, updatedById: actor.id },
       select: { id: true, partNumber: true, name: true },
     });
     created = true;

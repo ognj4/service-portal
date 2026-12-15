@@ -14,13 +14,14 @@ export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
 /** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
 export const PRODUCT_CARD = {
   id: true,
+  slug: true,
   name: true,
   modelDesignation: true,
   articleNumber: true,
   ean: true,
   lifecycleStatus: true,
   coverFileId: true,
-  brand: { select: { name: true } },
+  brand: { select: { name: true, slug: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { fileId: true, alt: true } },
 } satisfies Prisma.ProductModelSelect;
 
@@ -110,12 +111,13 @@ export async function searchParts(query: string, limit = 50) {
     },
     select: {
       id: true,
+      slug: true,
       partNumber: true,
       name: true,
       oemPartNumber: true,
       status: true,
       imageFileId: true,
-      replacedBy: { select: { id: true, partNumber: true, status: true } },
+      replacedBy: { select: { id: true, slug: true, partNumber: true, name: true, status: true } },
     },
     take: 200,
   });

@@ -17,6 +17,8 @@ import { brandCatalog, publicBrands, PUBLIC_PRODUCT } from "@/lib/catalog/querie
 import { descendantIds, flattenTree } from "@/lib/catalog/category-tree";
 import { parsePartListFilters, partListHref, type PartListFilters } from "@/lib/parts/list";
 import type { Prisma } from "@/generated/prisma/client";
+import { PRODUCT_LINK } from "@/lib/catalog/link-lookup";
+import { partPath, productPath } from "@/lib/catalog/links";
 
 export const metadata: Metadata = { title: "Spare parts · Service Portal" };
 
@@ -113,14 +115,15 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       take: PAGE_SIZE,
       select: {
         id: true,
+        slug: true,
         partNumber: true,
         name: true,
         oemPartNumber: true,
         status: true,
         imageFileId: true,
-        replacedBy: { where: { status: { not: "ARCHIVED" } }, select: { id: true, partNumber: true } },
-        productParts: { where: publicUse, take: 10, select: { productModel: { select: { id: true, name: true } } } },
-        compatibleProducts: { where: publicUse, take: 10, select: { productModel: { select: { id: true, name: true } } } },
+        replacedBy: { where: { status: { not: "ARCHIVED" } }, select: { id: true, slug: true, partNumber: true, name: true } },
+        productParts: { where: publicUse, take: 10, select: { productModel: { select: PRODUCT_LINK } } },
+        compatibleProducts: { where: publicUse, take: 10, select: { productModel: { select: PRODUCT_LINK } } },
       },
     }),
   ]);
@@ -230,19 +233,19 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">
-                      <Link href={`/parts/${part.id}`} className="font-medium hover:text-primary hover:underline">
+                      <Link href={partPath(part)} className="font-medium hover:text-primary hover:underline">
                         {part.partNumber}
                       </Link>
                       {part.oemPartNumber && <div className="text-muted-foreground">OEM {part.oemPartNumber}</div>}
                     </td>
                     <td className="px-4 py-3">
-                      <Link href={`/parts/${part.id}`} className="hover:underline">
+                      <Link href={partPath(part)} className="hover:underline">
                         {part.name}
                       </Link>
                       {part.replacedBy && (
                         <div className="text-muted-foreground">
                           Replaced by{" "}
-                          <Link href={`/parts/${part.replacedBy.id}`} className="font-mono text-xs hover:underline">
+                          <Link href={partPath(part.replacedBy)} className="font-mono text-xs hover:underline">
                             {part.replacedBy.partNumber}
                           </Link>
                         </div>
@@ -254,13 +257,13 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                         : fits.slice(0, 3).map((p, index) => (
                             <span key={p.id}>
                               {index > 0 && ", "}
-                              <Link href={`/products/${p.id}`} className="hover:text-foreground hover:underline">
+                              <Link href={productPath(p)} className="hover:text-foreground hover:underline">
                                 {p.name}
                               </Link>
                             </span>
                           ))}
                       {fits.length > 3 && (
-                        <Link href={`/parts/${part.id}`} className="ml-1 whitespace-nowrap hover:underline">
+                        <Link href={partPath(part)} className="ml-1 whitespace-nowrap hover:underline">
                           {/* Po deset veza svake vrste; preko toga broj nije tačan. */}
                           +{fits.length - 3}
                           {part.productParts.length === 10 || part.compatibleProducts.length === 10 ? "+" : ""} more
