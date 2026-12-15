@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      <SiteHeader />
+      <SiteHeader search={false} />
       <section className="surface-dark bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950">
         <div className="mx-auto grid w-full max-w-7xl gap-2 px-4 pt-12 pb-16">
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Find a device</h1>

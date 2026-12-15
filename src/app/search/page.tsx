@@ -17,7 +17,7 @@ type Props = PageProps<"/search">;
 export default function SearchPage(props: Props) {
   return (
     <div className="flex flex-1 flex-col">
-      <SiteHeader />
+      <SiteHeader search={false} />
       <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
           <Results searchParams={props.searchParams} />

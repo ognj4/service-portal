@@ -1,4 +1,5 @@
-// Zaglavlje za prijavljene korisnike: logo levo, ime i odjava desno.
+// Zaglavlje za prijavljene korisnike: logo levo, pretraga u sredini, ime i odjava desno.
+// Početna i /search imaju veliko polje za pretragu, pa tamo zaglavlje ide bez nje (search={false}).
 // Deo sa korisnikom čita sesiju, pa je u Suspense (ostatak zaglavlja se prikaže odmah).
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,15 +11,19 @@ import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { Bell } from "lucide-react";
 import { FeedbackLink } from "@/components/feedback/feedback-link";
+import { HeaderSearch, HeaderSearchToggle } from "@/components/header-search";
+import { cn } from "@/lib/utils";
 
-export function SiteHeader() {
+export function SiteHeader({ search = true }: { search?: boolean }) {
   return (
-    <header className="surface-dark border-b border-black/40">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
+    <header className="surface-dark relative z-30 border-b border-black/40">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
         <Link href="/" className="shrink-0">
           <Logo />
         </Link>
-        <div className="ml-auto flex min-w-0 items-center gap-3 overflow-x-auto">
+        {search && <HeaderSearch />}
+        {search && <HeaderSearchToggle />}
+        <div className={cn("flex min-w-0 items-center gap-3 overflow-x-auto", !search && "ml-auto")}>
           <Suspense>
             <UserMenu />
           </Suspense>
