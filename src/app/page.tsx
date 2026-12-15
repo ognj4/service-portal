@@ -1,9 +1,9 @@
 // Početna strana (samo za prijavljene), odozgo nadole:
 //   1. uvodni deo: pretraga celog portala i "Popular" levo, slider sa novostima desno
 //   2. brzi linkovi (Service info, Favorites, Notifications, Feedback)
-//   3. tanka traka "Recently viewed" preko cele širine
-//   4. pločice brendova
-//   5. tamni blok rezervnih delova sa brendovima i linkom ka listi svih delova (/parts)
+//   3. pločice brendova
+//   4. tamni blok rezervnih delova sa brendovima i linkom ka listi svih delova (/parts)
+//   5. tanka traka "Recently viewed" preko cele širine, kao poslednja sekcija
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Bell, Info, MessageSquare, Package, Star, Wrench, type LucideIcon } from "lucide-react";
@@ -46,9 +46,6 @@ export default function Home() {
         <Suspense fallback={<div className="-mt-10 h-[74px]" />}>
           <QuickLinks />
         </Suspense>
-        <Suspense>
-          <RecentlyViewed />
-        </Suspense>
         <section className="grid gap-4">
           <h2 className="text-lg font-semibold">Brands</h2>
           <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
@@ -57,6 +54,9 @@ export default function Home() {
         </section>
         <Suspense fallback={<div className="h-44 rounded-2xl bg-stone-900" />}>
           <SpareParts />
+        </Suspense>
+        <Suspense>
+          <RecentlyViewed />
         </Suspense>
       </main>
     </div>
