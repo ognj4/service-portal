@@ -49,6 +49,30 @@ export function visibleChildren<T extends BrowseCategory>(
 }
 
 /**
+ * Broj različitih objavljenih uređaja u svakoj kategoriji, računajući i sve kategorije ispod nje.
+ * Uređaj koji je u dve podkategorije iste grane broji se jednom.
+ */
+export function productCountByCategory(
+  categories: Pick<BrowseCategory, "id" | "parentId">[],
+  links: { categoryId: string; productModelId: string }[],
+): Map<string, number> {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const products = new Map<string, Set<string>>();
+  for (const link of links) {
+    const seen = new Set<string>();
+    let current = byId.get(link.categoryId);
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      let set = products.get(current.id);
+      if (!set) products.set(current.id, (set = new Set()));
+      set.add(link.productModelId);
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+  }
+  return new Map([...products].map(([id, set]) => [id, set.size]));
+}
+
+/**
  * Putanja slugova u lanac kategorija, od vrha nadole. Vraća null ako neki deo ne postoji
  * ili se ne vidi (pogrešna ili zastarela adresa).
  */

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   categorySlugPath,
   codeSearchRank,
+  productCountByCategory,
   resolveCategoryPath,
   searchRank,
   visibleCategoryIds,
@@ -92,5 +93,21 @@ describe("codeSearchRank", () => {
   it("ranks spare parts by part number and OEM number", () => {
     expect(codeSearchRank(["5101-0012", "OEM-77"], "Spark plug", "oem-77")).toBe(0);
     expect(codeSearchRank(["5101-0012", null], "Spark plug", "spark")).toBe(3);
+  });
+});
+
+describe("productCountByCategory", () => {
+  it("counts distinct products in a category and everything below it", () => {
+    const counts = productCountByCategory(tree, [
+      { categoryId: "cultivators", productModelId: "p1" },
+      { categoryId: "mowers", productModelId: "p2" },
+      { categoryId: "mowers", productModelId: "p1" },
+      { categoryId: "drills", productModelId: "p3" },
+    ]);
+    expect(counts.get("cultivators")).toBe(1);
+    expect(counts.get("mowers")).toBe(2);
+    expect(counts.get("garden")).toBe(2);
+    expect(counts.get("power")).toBe(1);
+    expect(counts.get("old")).toBeUndefined();
   });
 });

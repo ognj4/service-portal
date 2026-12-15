@@ -9,7 +9,7 @@ import { ProductList } from "@/components/catalog/product-list";
 import { SearchForm } from "@/components/catalog/search-form";
 import { cn } from "@/lib/utils";
 import { tileGradient } from "@/lib/tile-color";
-import { Tile } from "@/components/catalog/tile";
+import { CategoryTile } from "@/components/catalog/category-tile";
 import { requireUser } from "@/lib/auth/dal";
 import { resolveCategoryPath, visibleChildren } from "@/lib/catalog/browse";
 import { brandCatalog, productsInCategory } from "@/lib/catalog/queries";
@@ -37,7 +37,7 @@ async function Browse({ params }: { params: Props["params"] }) {
   const { brand: brandSlug, path = [] } = await params;
   const catalog = await brandCatalog(brandSlug);
   if (!catalog) notFound();
-  const { brand, categories, visible } = catalog;
+  const { brand, categories, visible, productCounts } = catalog;
   // Brend bez objavljenih uređaja se ne prikazuje (nema ga ni na početnoj).
   if (visible.size === 0) notFound();
 
@@ -83,14 +83,14 @@ async function Browse({ params }: { params: Props["params"] }) {
       {children.length > 0 && (
         <section className="grid gap-3">
           {current && products.length > 0 && <h2 className="text-lg font-semibold">Subcategories</h2>}
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <ul className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {children.map((child) => (
               <li key={child.id}>
-                <Tile
+                <CategoryTile
                   href={`${here}/${child.slug}`}
                   title={child.name}
                   description={child.description}
-                  imageFileId={child.imageFileId}
+                  count={productCounts.get(child.id)}
                 />
               </li>
             ))}

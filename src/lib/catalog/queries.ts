@@ -3,7 +3,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { codeSearchRank, searchRank, visibleCategoryIds } from "./browse";
+import { codeSearchRank, productCountByCategory, searchRank, visibleCategoryIds } from "./browse";
 import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 
 /** Uslov "uređaj se vidi korisniku". */
@@ -67,14 +67,15 @@ export async function brandCatalog(slug: string) {
     }),
     db.productCategoryLink.findMany({
       where: { productModel: { ...PUBLIC_PRODUCT, brandId: brand.id } },
-      select: { categoryId: true },
+      select: { categoryId: true, productModelId: true },
     }),
   ]);
   const visible = visibleCategoryIds(
     categories,
     links.map((l) => l.categoryId),
   );
-  return { brand, categories, visible };
+  const productCounts = productCountByCategory(categories, links);
+  return { brand, categories, visible, productCounts };
 }
 
 /** Objavljeni uređaji direktno u kategoriji, redom koji je admin zadao (pa po nazivu). */
