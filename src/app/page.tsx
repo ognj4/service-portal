@@ -1,4 +1,5 @@
 // Početna strana: pretraga, brzi linkovi, nedavno gledani uređaji i pločice brendova. Samo za prijavljene.
+// Nedavno gledani su na širokom ekranu u bočnom panelu desno, a na užem ekranu u odeljku ispod brzih linkova.
 import { Suspense } from "react";
 import Link from "next/link";
 import { Bell, Info, MessageSquare, Star, type LucideIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import { publicBrands } from "@/lib/catalog/queries";
 import { recentProducts } from "@/lib/catalog/personal";
 import { clearRecentlyViewed } from "@/app/favorites/actions";
 import { ProductList } from "@/components/catalog/product-list";
+import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
@@ -26,20 +28,23 @@ export default function Home() {
           <SearchForm />
         </div>
       </section>
-      <main className="mx-auto grid w-full max-w-7xl content-start gap-10 px-4 pb-12">
-        <Suspense fallback={<div className="-mt-8 h-[74px]" />}>
-          <QuickLinks />
-        </Suspense>
-        <Suspense>
-          <RecentlyViewed />
-        </Suspense>
-        <section className="grid gap-4">
-          <h2 className="text-lg font-semibold">Brands</h2>
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-            <Brands />
+      <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 pb-12">
+        <main className="grid min-w-0 flex-1 content-start gap-10">
+          <Suspense fallback={<div className="-mt-8 h-[74px]" />}>
+            <QuickLinks />
           </Suspense>
-        </section>
-      </main>
+          <Suspense>
+            <RecentlyViewed />
+          </Suspense>
+          <section className="grid gap-4">
+            <h2 className="text-lg font-semibold">Brands</h2>
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+              <Brands />
+            </Suspense>
+          </section>
+        </main>
+        <RecentlyViewedSidebar className="-mt-8" />
+      </div>
     </div>
   );
 }
@@ -124,7 +129,8 @@ async function RecentlyViewed() {
   const products = await recentProducts(user.id, 8);
   if (products.length === 0) return null;
   return (
-    <section className="grid gap-4">
+    // Na širokom ekranu (lg) isti spisak je u bočnom panelu, pa se ovaj odeljak tada sakriva.
+    <section className="grid gap-4 lg:hidden">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">Recently viewed</h2>
         <form action={clearRecentlyViewed}>

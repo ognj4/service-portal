@@ -24,5 +24,6 @@ export async function setFavorite(productModelId: string, favorite: boolean): Pr
 export async function clearRecentlyViewed(): Promise<void> {
   const user = await requireUser();
   await db.recentlyViewed.deleteMany({ where: { userId: user.id } });
-  revalidatePath("/");
+  // Panel se vidi i na stranicama uređaja, pa osvežavamo sve, ne samo početnu.
+  revalidatePath("/", "layout");
 }

@@ -14,6 +14,7 @@ import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
 import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
+import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
 import { isFavorite, recordView } from "@/lib/catalog/personal";
 import { shopLinksForParts } from "@/lib/webshops/queries";
 import { requireUser } from "@/lib/auth/dal";
@@ -36,13 +37,24 @@ export default function ProductPage(props: Props) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-          <Product params={props.params} searchParams={props.searchParams} />
+      <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 py-8">
+        <main className="grid min-w-0 flex-1 content-start gap-6">
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+            <Product params={props.params} searchParams={props.searchParams} />
+          </Suspense>
+        </main>
+        <Suspense>
+          <ProductSidebar params={props.params} />
         </Suspense>
-      </main>
+      </div>
     </div>
   );
+}
+
+// Bočni panel sa nedavno gledanim uređajima (samo širok ekran); trenutni uređaj je označen.
+async function ProductSidebar({ params }: Pick<Props, "params">) {
+  const { id } = await params;
+  return <RecentlyViewedSidebar currentId={id} />;
 }
 
 async function Product({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
