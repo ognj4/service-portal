@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import { RowActions } from "@/components/admin/row-actions";
+import { ProductBulkActions, SelectPageCheckbox, SelectRowCheckbox } from "@/components/admin/product-bulk-actions";
 import { deleteProductFromList } from "./actions";
-import { PublishStatus } from "@/generated/prisma/enums";
-import type { Prisma } from "@/generated/prisma/client";
+import { normalizeProductFilter, productListWhere } from "@/lib/catalog/product-filter";
 
 export const metadata: Metadata = { title: "Products · Admin · Service Portal" };
 
@@ -44,25 +44,10 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/products">["searchParams"] }) {
   await requireAdmin();
   const params = await searchParams;
-  const brandId = first(params.brand);
-  const status = Object.values(PublishStatus).find((s) => s === first(params.status));
-  const q = first(params.q).trim().slice(0, 100);
+  const filter = normalizeProductFilter({ brandId: first(params.brand), status: first(params.status), q: first(params.q) });
+  const { brandId = "", status, q = "" } = filter;
   const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
-
-  const where: Prisma.ProductModelWhereInput = {
-    ...(brandId ? { brandId } : {}),
-    ...(status ? { publishStatus: status } : {}),
-    ...(q
-      ? {
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { modelDesignation: { contains: q, mode: "insensitive" } },
-            { articleNumber: { contains: q, mode: "insensitive" } },
-            { ean: { contains: q } },
-          ],
-        }
-      : {}),
-  };
+  const where = productListWhere(filter);
 
   const [brands, total, products, paths] = await Promise.all([
     db.brand.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
@@ -142,53 +127,61 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
       {products.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">No products found.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Article no.</th>
-                <th className="px-4 py-3 font-medium">Main category</th>
-                <th className="px-4 py-3 font-medium">Revisions</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {products.map((product) => (
-                <tr key={product.id} className="align-top">
-                  <td className="px-4 py-3">
-                    <Link href={`/admin/products/${product.id}`} className="font-medium hover:underline">
-                      {product.name}
-                    </Link>
-                    <div className="text-muted-foreground">
-                      {product.brand.name} · {product.modelDesignation}
-                      {product.lifecycleStatus === "DISCONTINUED" && " · Discontinued"}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">{product.articleNumber}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {paths.get(product.categoryLinks[0]?.categoryId ?? "") ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">{product._count.revisions}</td>
-                  <td className="px-4 py-3">
-                    <PublishStatusBadge status={product.publishStatus} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <RowActions
-                      editHref={`/admin/products/${product.id}/edit`}
-                      deleteAction={deleteProductFromList.bind(null, product.id)}
-                      confirmText={`Delete ${product.name} with all its revisions, images, drawings and parts list permanently? Documents stay. This cannot be undone.`}
-                      label={`product ${product.name}`}
-                    />
-                  </td>
+        <ProductBulkActions key={`${JSON.stringify(filter)}:${page}`} pageIds={products.map((p) => p.id)} total={total} filter={filter}>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-muted-foreground">
+                <tr>
+                  <th className="w-10 py-3 pl-4">
+                    <SelectPageCheckbox />
+                  </th>
+                  <th className="px-4 py-3 font-medium">Product</th>
+                  <th className="px-4 py-3 font-medium">Article no.</th>
+                  <th className="px-4 py-3 font-medium">Main category</th>
+                  <th className="px-4 py-3 font-medium">Revisions</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {products.map((product) => (
+                  <tr key={product.id} className="align-top">
+                    <td className="py-3 pl-4">
+                      <SelectRowCheckbox id={product.id} label={product.name} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link href={`/admin/products/${product.id}`} className="font-medium hover:underline">
+                        {product.name}
+                      </Link>
+                      <div className="text-muted-foreground">
+                        {product.brand.name} · {product.modelDesignation}
+                        {product.lifecycleStatus === "DISCONTINUED" && " · Discontinued"}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs">{product.articleNumber}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {paths.get(product.categoryLinks[0]?.categoryId ?? "") ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">{product._count.revisions}</td>
+                    <td className="px-4 py-3">
+                      <PublishStatusBadge status={product.publishStatus} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <RowActions
+                        editHref={`/admin/products/${product.id}/edit`}
+                        deleteAction={deleteProductFromList.bind(null, product.id)}
+                        confirmText={`Delete ${product.name} with all its revisions, images, drawings and parts list permanently? Documents stay. This cannot be undone.`}
+                        label={`product ${product.name}`}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ProductBulkActions>
       )}
 
       {pageCount > 1 && (

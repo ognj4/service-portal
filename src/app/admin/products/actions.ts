@@ -18,6 +18,13 @@ import {
   checkProductCategories,
 } from "@/lib/catalog/product";
 import type { PublishStatus } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  isPublishStatus,
+  normalizeProductFilter,
+  productListWhere,
+  type ProductListFilter,
+} from "@/lib/catalog/product-filter";
 
 export type DeleteState = { error?: string };
 
@@ -142,6 +149,66 @@ export async function setProductStatus(id: string, status: PublishStatus): Promi
   });
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${id}`);
+}
+
+export type BulkStatusTarget = { ids: string[] } | { filter: ProductListFilter };
+export type BulkStatusResult = { changed?: number; error?: string };
+
+const BULK_LIMIT = 5000;
+const BULK_CHUNK = 500;
+
+/**
+ * Masovna promena statusa iz liste uređaja: označeni uređaji ili svi koji odgovaraju filteru
+ * (filter se ponovo primenjuje na serveru). Uređaji koji već imaju taj status se preskaču,
+ * a za svaki promenjeni ide poseban red u audit log, isto kao kod pojedinačne objave.
+ */
+export async function setProductsStatus(target: BulkStatusTarget, status: PublishStatus): Promise<BulkStatusResult> {
+  const actor = await requireAdmin();
+  if (!isPublishStatus(status)) return { error: "Unknown status." };
+
+  let where: Prisma.ProductModelWhereInput;
+  if ("ids" in target) {
+    const ids = Array.isArray(target.ids) ? [...new Set(target.ids.filter((id) => typeof id === "string"))] : [];
+    if (ids.length === 0) return { error: "Select at least one product." };
+    if (ids.length > BULK_LIMIT) return { error: `At most ${BULK_LIMIT} products at once.` };
+    where = { id: { in: ids } };
+  } else {
+    where = productListWhere(normalizeProductFilter(target.filter ?? {}));
+  }
+
+  const products = await db.productModel.findMany({
+    where: { AND: [where, { publishStatus: { not: status } }] },
+    select: { id: true, publishStatus: true },
+    take: BULK_LIMIT + 1,
+  });
+  if (products.length > BULK_LIMIT) return { error: `More than ${BULK_LIMIT} products match. Narrow the filter.` };
+  if (products.length === 0) return { changed: 0 };
+
+  const ipAddress = await clientIp();
+  const action = status === "PUBLISHED" ? "PUBLISH" : status === "ARCHIVED" ? "ARCHIVE" : "UPDATE";
+  for (let i = 0; i < products.length; i += BULK_CHUNK) {
+    const chunk = products.slice(i, i + BULK_CHUNK);
+    await db.$transaction([
+      db.productModel.updateMany({
+        where: { id: { in: chunk.map((p) => p.id) } },
+        data: { publishStatus: status, updatedById: actor.id },
+      }),
+      db.auditLog.createMany({
+        data: chunk.map((p) => ({
+          action,
+          entityType: "ProductModel",
+          entityId: p.id,
+          actorId: actor.id,
+          before: { publishStatus: p.publishStatus },
+          after: { publishStatus: status },
+          ipAddress,
+        })),
+      }),
+    ]);
+  }
+
+  revalidatePath("/admin/products", "layout");
+  return { changed: products.length };
 }
 
 /**
