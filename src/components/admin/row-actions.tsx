@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 export function RowActions({
   editHref,
@@ -18,6 +19,7 @@ export function RowActions({
   /** Naziv stavke za čitače ekrana, npr. "part 013501". */
   label: string;
 }) {
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -25,9 +27,9 @@ export function RowActions({
     <div className="grid justify-items-end gap-1">
       <div className="flex gap-1">
         <Button variant="outline" size="sm" asChild>
-          <Link href={editHref} aria-label={`Edit ${label}`} title="Edit">
+          <Link href={editHref} aria-label={t("Edit {name}", { name: label })} title={t("Edit")}>
             <Pencil />
-            Edit
+            {t("Edit")}
           </Link>
         </Button>
         <Button
@@ -36,8 +38,8 @@ export function RowActions({
           size="sm"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           disabled={pending}
-          aria-label={`Delete ${label}`}
-          title="Delete"
+          aria-label={t("Delete {name}", { name: label })}
+          title={t("Delete")}
           onClick={() => {
             if (!window.confirm(confirmText)) return;
             setError(null);
@@ -48,12 +50,12 @@ export function RowActions({
           }}
         >
           <Trash2 />
-          {pending ? "Deleting…" : "Delete"}
+          {pending ? t("Deleting…") : t("Delete")}
         </Button>
       </div>
       {error && (
         <p role="alert" className="max-w-64 text-right text-xs text-destructive">
-          {error}
+          {t.raw(error)}
         </p>
       )}
     </div>

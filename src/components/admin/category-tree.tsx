@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { MoveButtons } from "@/components/admin/move-buttons";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
+import { useT } from "@/lib/i18n/client";
 
 export type CategoryTreeRow = {
   id: string;
@@ -33,6 +34,7 @@ export function CategoryTree({
   newCategoryHref: string;
   rows: CategoryTreeRow[];
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [brandOpen, setBrandOpen] = useState(true);
   const parentOf = new Map(rows.map((r) => [r.id, r.parentId]));
@@ -74,17 +76,17 @@ export function CategoryTree({
           {brandArchived && <RecordStatusBadge status="ARCHIVED" />}
           {!brandOpen && (
             <span className="text-sm text-muted-foreground">
-              ({rows.length} categories)
+              ({t("Categories: {count}", { count: rows.length })})
             </span>
           )}
         </button>
         <Button variant="outline" size="sm" asChild>
-          <Link href={newCategoryHref}>+ Category</Link>
+          <Link href={newCategoryHref}>{t("+ Category")}</Link>
         </Button>
       </div>
       {brandOpen && rows.length === 0 && (
         <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
-          No categories for {brandName} yet.
+          {t("No categories for {brand} yet.", { brand: brandName })}
         </p>
       )}
       {brandOpen && rows.length > 0 && (
@@ -97,7 +99,7 @@ export function CategoryTree({
                 size="sm"
                 onClick={() => setExpanded(new Set(withChildren))}
               >
-                Expand all
+                {t("Expand all")}
               </Button>
               <Button
                 type="button"
@@ -105,7 +107,7 @@ export function CategoryTree({
                 size="sm"
                 onClick={() => setExpanded(new Set())}
               >
-                Collapse all
+                {t("Collapse all")}
               </Button>
             </div>
           )}
@@ -113,10 +115,10 @@ export function CategoryTree({
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Address</th>
-                  <th className="px-4 py-3 font-medium">Order</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">{t("Name")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Address")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Order")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Status")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -152,7 +154,7 @@ export function CategoryTree({
                               type="button"
                               onClick={() => toggle(row.id)}
                               aria-expanded={open}
-                              aria-label={`${open ? "Collapse" : "Expand"} ${row.name}`}
+                              aria-label={open ? t("Collapse {name}", { name: row.name }) : t("Expand {name}", { name: row.name })}
                               className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                             >
                               <ChevronRight
@@ -181,14 +183,12 @@ export function CategoryTree({
                               onClick={() => toggle(row.id)}
                               className="rounded px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
                             >
-                              {open
-                                ? "hide"
-                                : `${row.childCount} ${row.childCount === 1 ? "subcategory" : "subcategories"}`}
+                              {open ? t("hide") : t("Subcategories: {count}", { count: row.childCount })}
                             </button>
                           )}
                           {row.productCount > 0 && (
                             <span className="text-xs text-muted-foreground">
-                              · {row.productCount} devices
+                              · {t.n(row.productCount, "{n} devices")}
                             </span>
                           )}
                         </div>
@@ -211,7 +211,7 @@ export function CategoryTree({
                           href={`/admin/categories/${row.id}/new`}
                           className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
                         >
-                          + Subcategory
+                          {t("+ Subcategory")}
                         </Link>
                       </td>
                     </tr>

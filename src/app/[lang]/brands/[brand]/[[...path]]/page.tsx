@@ -1,0 +1,114 @@
+// Pregled brenda i njegovih kategorija: /brands/villager, /brands/villager/garden-tools/cultivators.
+// Prikazuju se samo kategorije u kojima ima objavljenih uređaja.
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { SiteHeader } from "@/components/site-header";
+import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
+import { ProductList } from "@/components/catalog/product-list";
+import { SearchForm } from "@/components/catalog/search-form";
+import { cn } from "@/lib/utils";
+import { tileGradient } from "@/lib/tile-color";
+import { CategoryTile } from "@/components/catalog/category-tile";
+import { requireUser } from "@/lib/auth/dal";
+import { resolveCategoryPath, visibleChildren } from "@/lib/catalog/browse";
+import { brandCatalog, productsInCategory } from "@/lib/catalog/queries";
+import { getT, pageMetadata } from "@/lib/i18n/server";
+
+export const generateMetadata = () => pageMetadata("Browse");
+
+type Props = PageProps<"/[lang]/brands/[brand]/[[...path]]">;
+
+export default async function BrowsePage(props: Props) {
+  const t = await getT();
+  return (
+    <div className="flex flex-1 flex-col">
+      <SiteHeader />
+      <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
+        <SearchForm />
+        <Suspense fallback={<p className="text-sm text-muted-foreground">{t("Loading…")}</p>}>
+          <Browse params={props.params} />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
+async function Browse({ params }: { params: Props["params"] }) {
+  const [, t] = await Promise.all([requireUser(), getT()]);
+  const { brand: brandSlug, path = [] } = await params;
+  const catalog = await brandCatalog(brandSlug);
+  if (!catalog) notFound();
+  const { brand, categories, visible, productCounts } = catalog;
+  // Brend bez objavljenih uređaja se ne prikazuje (nema ga ni na početnoj).
+  if (visible.size === 0) notFound();
+
+  const slugs = path.map((s) => decodeURIComponent(s));
+  const chain = resolveCategoryPath(categories, slugs, visible);
+  if (!chain) notFound();
+  const current = chain.at(-1);
+
+  const children = visibleChildren(categories, current?.id ?? null, visible);
+  const products = current ? await productsInCategory(current.id) : [];
+
+  const base = `/brands/${brand.slug}`;
+  const crumbs = [
+    { label: t("Home"), href: "/" },
+    { label: brand.name, href: current ? base : undefined },
+    ...chain.map((c, i) => ({
+      label: c.name,
+      href: i < chain.length - 1 ? `${base}/${slugs.slice(0, i + 1).join("/")}` : undefined,
+    })),
+  ];
+  const here = [base, ...slugs].join("/");
+  const description = current ? current.description : brand.description;
+
+  return (
+    <>
+      <Breadcrumbs items={crumbs} />
+      <div className="flex items-center gap-4">
+        <span
+          className={cn(
+            "flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xl font-bold text-white shadow-sm",
+            tileGradient(current?.name ?? brand.name),
+          )}
+          aria-hidden
+        >
+          {(current?.name ?? brand.name).slice(0, 1).toUpperCase()}
+        </span>
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{current?.name ?? brand.name}</h1>
+          {description && <p className="max-w-2xl text-muted-foreground">{description}</p>}
+        </div>
+      </div>
+
+      {children.length > 0 && (
+        <section className="grid gap-3">
+          {current && products.length > 0 && <h2 className="text-lg font-semibold">{t("Subcategories")}</h2>}
+          <ul className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {children.map((child) => (
+              <li key={child.id}>
+                <CategoryTile
+                  href={`${here}/${child.slug}`}
+                  title={child.name}
+                  description={child.description}
+                  count={productCounts.get(child.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {products.length > 0 && (
+        <section className="grid gap-3">
+          {children.length > 0 && <h2 className="text-lg font-semibold">{t("Devices")}</h2>}
+          <ProductList products={products} />
+        </section>
+      )}
+
+      {children.length === 0 && products.length === 0 && (
+        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{t("Nothing here yet.")}</p>
+      )}
+    </>
+  );
+}

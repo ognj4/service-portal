@@ -2,8 +2,9 @@
 // Dugme "Favorite" na stranici uređaja. Menja se odmah, a server se ažurira u pozadini.
 import { useState, useTransition } from "react";
 import { Heart } from "lucide-react";
-import { setFavorite } from "@/app/favorites/actions";
+import { setFavorite } from "@/app/[lang]/favorites/actions";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function FavoriteButton({
@@ -15,6 +16,7 @@ export function FavoriteButton({
   initial: boolean;
   size?: "sm" | "default";
 }) {
+  const t = useT();
   const [favorite, setFavoriteState] = useState(initial);
   const [pending, startTransition] = useTransition();
   return (
@@ -31,7 +33,7 @@ export function FavoriteButton({
       }}
     >
       <Heart className={cn(favorite && "fill-primary text-primary")} />
-      {favorite ? "In favorites" : "Add to favorites"}
+      {favorite ? t("In favorites") : t("Add to favorites")}
     </Button>
   );
 }

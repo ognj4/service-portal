@@ -1,6 +1,7 @@
 // Specifikacije u kartici (naziv levo, vrednost desno). Prvih nekoliko je uvek vidljivo,
 // ostale se otvaraju klikom na "Show all".
 import { ListChecks } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
 
 export type SpecItem = { id: string; label: string; value: string };
 
@@ -15,14 +16,15 @@ function Rows({ items }: { items: SpecItem[] }) {
   ));
 }
 
-export function SpecList({ items }: { items: SpecItem[] }) {
+export async function SpecList({ items }: { items: SpecItem[] }) {
   if (items.length === 0) return null;
+  const t = await getT();
   const visible = items.slice(0, VISIBLE);
   const rest = items.slice(VISIBLE);
   return (
-    <section aria-label="Specifications" className="rounded-xl border px-4 py-2 text-sm">
+    <section aria-label={t("Specifications")} className="rounded-xl border px-4 py-2 text-sm">
       <h2 className="flex items-center gap-2 py-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        <ListChecks className="size-4 text-primary" aria-hidden /> Specifications
+        <ListChecks className="size-4 text-primary" aria-hidden /> {t("Specifications")}
       </h2>
       <dl>
         <Rows items={visible} />
@@ -30,7 +32,7 @@ export function SpecList({ items }: { items: SpecItem[] }) {
       {rest.length > 0 && (
         <details className="group">
           <summary className="cursor-pointer list-none py-2 text-sm font-medium text-primary hover:underline group-open:hidden">
-            Show all specifications ({items.length})
+            {t("Show all specifications ({count})", { count: items.length })}
           </summary>
           <dl className="border-t">
             <Rows items={rest} />

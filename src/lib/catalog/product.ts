@@ -1,17 +1,19 @@
 // Pravila za uređaje i revizije (Zod i čiste funkcije, bez baze), da bi se lako testirala.
 import * as z from "zod";
 import type { LifecycleStatus, PublishStatus } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
-export const PUBLISH_LABELS: Record<PublishStatus, string> = {
+export const PUBLISH_LABELS = {
   DRAFT: "Draft",
   PUBLISHED: "Published",
   ARCHIVED: "Archived",
-};
+} as const satisfies Record<PublishStatus, MessageKey>;
 
-export const LIFECYCLE_LABELS: Record<LifecycleStatus, string> = {
+export const LIFECYCLE_LABELS = {
   ACTIVE: "Active",
   DISCONTINUED: "Discontinued",
-};
+} as const satisfies Record<LifecycleStatus, MessageKey>;
 
 const required = (label: string, max: number) =>
   z
@@ -41,7 +43,10 @@ export const ProductSchema = z.object({
     .regex(/^(\d{8}|\d{12,14})?$/, { error: "EAN has 8, 12, 13 or 14 digits." })
     .transform((value) => value || null),
   lifecycleStatus: z.enum(["ACTIVE", "DISCONTINUED"], { error: "Select a status." }),
+  ...translationShape({ name: 200, description: 5000 }),
 });
+
+export const PRODUCT_TRANSLATED = ["name", "description"] as const;
 
 export const PRODUCT_FIELDS = [
   "brandId",
@@ -53,6 +58,7 @@ export const PRODUCT_FIELDS = [
   "oemManufacturer",
   "ean",
   "lifecycleStatus",
+  ...translationKeys(PRODUCT_TRANSLATED),
 ] as const;
 
 const year = z

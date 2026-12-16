@@ -1,15 +1,17 @@
 "use client";
 import { useActionState } from "react";
 import Link from "next/link";
-import { register } from "@/app/(auth)/actions";
+import { register } from "@/app/[lang]/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/validation";
 import { FormField, FormMessage } from "./form-field";
 
 type Country = { id: string; name: string };
 
 export function RegisterForm({ countries }: { countries: Country[] }) {
+  const t = useT();
   const [state, action, pending] = useActionState(register, {});
   const errors = state.errors ?? {};
   const values = state.values ?? {};
@@ -19,7 +21,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       <div className="grid gap-4">
         <FormMessage message={state.message} success />
         <Button variant="outline" asChild>
-          <Link href="/login">Back to sign in</Link>
+          <Link href="/login">{t("Back to sign in")}</Link>
         </Button>
       </div>
     );
@@ -31,7 +33,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
           name="firstName"
-          label="First name"
+          label={t("First name")}
           autoComplete="given-name"
           defaultValue={values.firstName}
           errors={errors.firstName}
@@ -39,7 +41,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
         />
         <FormField
           name="lastName"
-          label="Last name"
+          label={t("Last name")}
           autoComplete="family-name"
           defaultValue={values.lastName}
           errors={errors.lastName}
@@ -48,14 +50,14 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       </div>
       <FormField
         name="companyName"
-        label="Company"
+        label={t("Company")}
         autoComplete="organization"
         defaultValue={values.companyName}
         errors={errors.companyName}
         required
       />
       <div className="grid gap-2">
-        <Label htmlFor="countryId">Country</Label>
+        <Label htmlFor="countryId">{t("Country")}</Label>
         <select
           id="countryId"
           name="countryId"
@@ -65,7 +67,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
           required
         >
           <option value="" disabled>
-            Select a country
+            {t("Select a country")}
           </option>
           {countries.map((country) => (
             <option key={country.id} value={country.id}>
@@ -73,11 +75,11 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
             </option>
           ))}
         </select>
-        {errors.countryId && <p className="text-sm text-destructive">{errors.countryId.join(" ")}</p>}
+        {errors.countryId && <p className="text-sm text-destructive">{errors.countryId.map((error) => t.raw(error)).join(" ")}</p>}
       </div>
       <FormField
         name="email"
-        label="Email"
+        label={t("Email")}
         type="email"
         autoComplete="email"
         defaultValue={values.email}
@@ -86,7 +88,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       />
       <FormField
         name="username"
-        label="Username"
+        label={t("Username")}
         autoComplete="username"
         autoCapitalize="none"
         defaultValue={values.username}
@@ -95,7 +97,7 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       />
       <FormField
         name="password"
-        label="Password"
+        label={t("Password")}
         type="password"
         autoComplete="new-password"
         minLength={PASSWORD_MIN_LENGTH}
@@ -104,19 +106,19 @@ export function RegisterForm({ countries }: { countries: Country[] }) {
       />
       <FormField
         name="confirmPassword"
-        label="Confirm password"
+        label={t("Confirm password")}
         type="password"
         autoComplete="new-password"
         errors={errors.confirmPassword}
         required
       />
       <Button type="submit" disabled={pending}>
-        {pending ? "Registering…" : "Register"}
+        {pending ? t("Registering…") : t("Register")}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        {t("Already have an account?")}{" "}
         <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
-          Sign in
+          {t("Sign in")}
         </Link>
       </p>
     </form>

@@ -3,6 +3,7 @@
 // klik vodi na odeljak, a označen je odeljak koji se trenutno čita. Sadržaj se ne sakriva,
 // pa i dalje rade Ctrl+F, štampa i dugme Nazad.
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export type SectionNavItem = { id: string; label: string; count?: number };
@@ -11,6 +12,7 @@ export type SectionNavItem = { id: string; label: string; count?: number };
 const OFFSET = 96;
 
 export function SectionNav({ items }: { items: SectionNavItem[] }) {
+  const t = useT();
   const [active, setActive] = useState(items[0]?.id);
   // Posle klika na odeljak kratko ne menjamo oznaku dok stranica skroluje do njega.
   const lockedUntil = useRef(0);
@@ -58,7 +60,7 @@ export function SectionNav({ items }: { items: SectionNavItem[] }) {
   if (items.length === 0) return null;
   return (
     <nav
-      aria-label="Page sections"
+      aria-label={t("Page sections")}
       className="sticky top-0 z-20 -mx-1 overflow-x-auto rounded-xl border bg-card px-2 shadow-sm"
     >
       <ul className="flex min-w-max">

@@ -3,11 +3,13 @@
 // `pending` je true dok server radi, pa dugme ne može da se pritisne dva puta.
 import { useActionState } from "react";
 import Link from "next/link";
-import { login } from "@/app/(auth)/actions";
+import { login } from "@/app/[lang]/(auth)/actions";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { FormField, FormMessage } from "./form-field";
 
 export function LoginForm() {
+  const t = useT();
   const [state, action, pending] = useActionState(login, {});
 
   return (
@@ -15,7 +17,7 @@ export function LoginForm() {
       <FormMessage message={state.message} />
       <FormField
         name="username"
-        label="Username"
+        label={t("Username")}
         autoComplete="username"
         autoCapitalize="none"
         defaultValue={state.values?.username}
@@ -24,23 +26,23 @@ export function LoginForm() {
       />
       <FormField
         name="password"
-        label="Password"
+        label={t("Password")}
         type="password"
         autoComplete="current-password"
         errors={state.errors?.password}
         required
       />
       <Button type="submit" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? t("Signing in…") : t("Sign in")}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        No account?{" "}
+        {t("No account?")}{" "}
         <Link href="/register" className="font-medium text-foreground underline underline-offset-4">
-          Register
+          {t("Register")}
         </Link>
       </p>
       <p className="text-center text-sm text-muted-foreground">
-        Forgot your password? Contact an administrator to reset it.
+        {t("Forgot your password? Contact an administrator to reset it.")}
       </p>
     </form>
   );

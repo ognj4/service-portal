@@ -3,8 +3,10 @@ import * as z from "zod";
 import { isLanguageCode } from "@/lib/documents/documents";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ServiceInfoType } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
-export const SERVICE_INFO_TYPE_LABELS: Record<ServiceInfoType, string> = {
+export const SERVICE_INFO_TYPE_LABELS = {
   SERVICE_BULLETIN: "Service bulletin",
   TECHNICAL_BULLETIN: "Technical bulletin",
   SERVICE_INFORMATION: "Service information",
@@ -13,7 +15,7 @@ export const SERVICE_INFO_TYPE_LABELS: Record<ServiceInfoType, string> = {
   REPAIR_INSTRUCTIONS: "Repair instructions",
   TECHNICAL_MODIFICATION: "Technical modification",
   REPLACEMENT_INSTRUCTIONS: "Replacement instructions",
-};
+} as const satisfies Record<ServiceInfoType, MessageKey>;
 
 export const SERVICE_INFO_TYPES = Object.keys(SERVICE_INFO_TYPE_LABELS) as ServiceInfoType[];
 
@@ -36,6 +38,7 @@ export const ServiceInfoSchema = z.object({
   title: z.string().trim().min(1, { error: "Title is required." }).max(200, { error: "Title is too long." }),
   type: z.string().refine(isServiceInfoType, { error: "Select a type." }),
   summary: optionalText("Summary", 5000),
+  ...translationShape({ title: 200, summary: 5000 }),
   serialApplicability: optionalText("Serial numbers", 500),
   issueDate: z
     .string()
@@ -50,7 +53,17 @@ export const ServiceInfoSchema = z.object({
     .refine((codes) => codes.every(isLanguageCode), { error: "Unknown language." }),
 });
 
-export const SERVICE_INFO_FIELDS = ["number", "title", "type", "summary", "serialApplicability", "issueDate", "brandId"] as const;
+export const SERVICE_INFO_TRANSLATED = ["title", "summary"] as const;
+export const SERVICE_INFO_FIELDS = [
+  "number",
+  "title",
+  "type",
+  "summary",
+  "serialApplicability",
+  "issueDate",
+  "brandId",
+  ...translationKeys(SERVICE_INFO_TRANSLATED),
+] as const;
 
 /** Šta korisnici vide: objavljeno, a brend (ako ga ima) je aktivan. */
 export const PUBLIC_SERVICE_INFO: Prisma.ServiceInfoWhereInput = {

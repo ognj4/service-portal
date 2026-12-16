@@ -3,13 +3,15 @@
 // objavljene servisne informacije i delovi koji nisu arhivirani.
 // Brzina: dva mala upita po vrsti (počinje upitom + sadrži upit), pa rangiranje u memoriji.
 import "server-only";
-import { db } from "@/lib/db";
+import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, searchRank } from "./browse";
 import { partPath, productPath } from "./links";
 import { PRODUCT_CARD, PUBLIC_PRODUCT, PUBLIC_DOCUMENT } from "./queries";
 import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
 import { fitsLabel, uniqueById, type SuggestScope, type Suggestion } from "./suggest";
+import { getT } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n/translate";
 
 // Koliko redova "sadrži" upita se rangira. Tačne i početne šifre dolaze posebnim upitom,
 // pa ne ispadnu ni kad upit od dva slova pogodi hiljade delova.
@@ -22,11 +24,12 @@ const LIMITS: Record<SuggestScope, { products: number; documents: number; servic
 
 export async function suggest(query: string, scope: SuggestScope): Promise<Suggestion[]> {
   const limits = LIMITS[scope];
+  const t = await getT();
   const [products, documents, serviceInfo, parts] = await Promise.all([
     limits.products ? suggestProducts(query, limits.products) : [],
-    limits.documents ? suggestDocuments(query, limits.documents) : [],
-    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo) : [],
-    limits.parts ? suggestParts(query, limits.parts) : [],
+    limits.documents ? suggestDocuments(query, limits.documents, t) : [],
+    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo, t) : [],
+    limits.parts ? suggestParts(query, limits.parts, t) : [],
   ]);
   return [...products, ...documents, ...serviceInfo, ...parts];
 }
@@ -37,8 +40,8 @@ async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> 
   const find = (where: Prisma.ProductModelWhereInput, take: number) =>
     db.productModel.findMany({ where: { ...PUBLIC_PRODUCT, ...where }, select: PRODUCT_CARD, take });
   const [prefix, other] = await Promise.all([
-    find({ OR: [{ articleNumber: starts }, { modelDesignation: starts }, { ean: starts }, { name: starts }] }, limit),
-    find({ OR: [{ name: contains }, { modelDesignation: contains }, { articleNumber: contains }, { ean: contains }] }, CONTAINS_TAKE),
+    find({ OR: [{ articleNumber: starts }, { modelDesignation: starts }, { ean: starts }, { name: starts }, { nameEn: starts }, { nameSl: starts }] }, limit),
+    find({ OR: [{ name: contains }, { nameEn: contains }, { nameSl: contains }, { modelDesignation: contains }, { articleNumber: contains }, { ean: contains }] }, CONTAINS_TAKE),
   ]);
   return uniqueById(prefix, other)
     .map((product) => ({ product, rank: searchRank(product, q) }))
@@ -57,9 +60,9 @@ async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> 
 // Za dokument: prvi uređaji na koje se odnosi (link vodi na dokumente prvog), +1 da se zna da ih ima još.
 const DOCUMENT_PRODUCTS_TAKE = 3;
 
-async function suggestDocuments(q: string, limit: number): Promise<Suggestion[]> {
+async function suggestDocuments(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
   const documents = await db.document.findMany({
-    where: { ...PUBLIC_DOCUMENT, title: { contains: q, mode: "insensitive" } },
+    where: { ...PUBLIC_DOCUMENT, OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
     select: {
       id: true,
       title: true,
@@ -88,16 +91,16 @@ async function suggestDocuments(q: string, limit: number): Promise<Suggestion[]>
         href: `${productPath(products[0])}#documents`,
         title: document.title,
         code: languages ? `${document.type.name} · ${languages}` : document.type.name,
-        detail: fitsLabel(products.map((p) => p.name), products.length === DOCUMENT_PRODUCTS_TAKE, "For"),
+        detail: fitsLabel(products.map((p) => p.name), products.length === DOCUMENT_PRODUCTS_TAKE, t("For"), t("more")),
         imageFileId: null,
       };
     });
 }
 
-async function suggestServiceInfo(q: string, limit: number): Promise<Suggestion[]> {
+async function suggestServiceInfo(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
   const contains = { contains: q, mode: "insensitive" } as const;
   const items = await db.serviceInfo.findMany({
-    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }] }] },
+    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: { id: true, number: true, title: true, type: true, brand: { select: { name: true } } },
     take: CONTAINS_TAKE,
@@ -114,7 +117,7 @@ async function suggestServiceInfo(q: string, limit: number): Promise<Suggestion[
       href: `/service-info/${item.id}`,
       title: item.title,
       code: item.number,
-      detail: [SERVICE_INFO_TYPE_LABELS[item.type], item.brand?.name].filter(Boolean).join(" · ") || null,
+      detail: [t(SERVICE_INFO_TYPE_LABELS[item.type]), item.brand?.name].filter(Boolean).join(" · ") || null,
       imageFileId: null,
     }));
 }
@@ -132,14 +135,14 @@ const PART_FIELDS = {
 // Za red predloga dovoljne su prve mašine; +1 da se zna da ih ima još.
 const FITS_TAKE = 3;
 
-async function suggestParts(q: string, limit: number): Promise<Suggestion[]> {
+async function suggestParts(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
   const starts = { startsWith: q, mode: "insensitive" } as const;
   const contains = { contains: q, mode: "insensitive" } as const;
   const find = (where: Prisma.SparePartWhereInput, take: number) =>
     db.sparePart.findMany({ where: { status: { not: "ARCHIVED" }, ...where }, select: PART_FIELDS, take });
   const [prefix, other] = await Promise.all([
-    find({ OR: [{ partNumber: starts }, { oemPartNumber: starts }, { name: starts }] }, limit),
-    find({ OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }] }, CONTAINS_TAKE),
+    find({ OR: [{ partNumber: starts }, { oemPartNumber: starts }, { name: starts }, { nameEn: starts }, { nameSl: starts }] }, limit),
+    find({ OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }, { nameEn: contains }, { nameSl: contains }] }, CONTAINS_TAKE),
   ]);
   const top = uniqueById(prefix, other)
     .map((part) => ({ part, rank: codeSearchRank([part.partNumber, part.oemPartNumber], part.name, q) }))
@@ -165,8 +168,8 @@ async function suggestParts(q: string, limit: number): Promise<Suggestion[]> {
     const uses = fitsById.get(part.id);
     const names = uses ? [...uses.productParts, ...uses.compatibleProducts].map((u) => u.productModel.name) : [];
     const more = Boolean(uses && (uses.productParts.length === FITS_TAKE || uses.compatibleProducts.length === FITS_TAKE));
-    const fitsText = fitsLabel(names, more);
-    const detail = [part.status === "DISCONTINUED" ? "Discontinued" : null, fitsText].filter(Boolean).join(" · ");
+    const fitsText = fitsLabel(names, more, t("Fits"), t("more"));
+    const detail = [part.status === "DISCONTINUED" ? t("Discontinued") : null, fitsText].filter(Boolean).join(" · ");
     return {
       kind: "part",
       href: partPath(part),

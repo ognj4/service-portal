@@ -7,7 +7,9 @@ import { db } from "@/lib/db";
 import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
 import type { Prisma } from "@/generated/prisma/client";
 import type { NotificationKind } from "@/generated/prisma/enums";
-import { absoluteUrl, notificationEmail, unreadSince } from "./content";
+import { isLocale, localeForCountry, type Locale } from "@/lib/i18n/config";
+import { translatorFor } from "@/lib/i18n/server";
+import { NOTIFICATION_SOURCE_SELECT, absoluteUrl, notificationEmail, notificationText, unreadSince, type EmailContent } from "./content";
 
 /** SMTP podešavanja iz .env. Bez njih mejlovi čekaju (PENDING) dok se ne podese. */
 function smtpConfig() {
@@ -100,25 +102,38 @@ export async function sendPendingEmails(notificationId: string, baseUrl: string)
   try {
     const notification = await db.notification.findUnique({
       where: { id: notificationId },
-      select: { title: true, message: true, url: true },
+      select: { url: true, ...NOTIFICATION_SOURCE_SELECT },
     });
     if (!notification) return;
-    const content = notificationEmail({
-      title: notification.title,
-      message: notification.message,
-      url: absoluteUrl(baseUrl, notification.url),
-      settingsUrl: absoluteUrl(baseUrl, "/notifications"),
-    });
+    // Mejl je na jeziku primaoca (izabran jezik naloga, inače po zemlji); sadržaj se pravi jednom po jeziku.
+    const contents = new Map<Locale, EmailContent>();
+    const contentFor = (locale: Locale) => {
+      let content = contents.get(locale);
+      if (!content) {
+        const t = translatorFor(locale);
+        content = notificationEmail({
+          ...notificationText(notification, t),
+          url: absoluteUrl(baseUrl, notification.url),
+          settingsUrl: absoluteUrl(baseUrl, "/notifications"),
+          t,
+        });
+        contents.set(locale, content);
+      }
+      return content;
+    };
     transporter = nodemailer.createTransport(config.transport);
     for (;;) {
       const batch = await db.emailDelivery.findMany({
         where: { notificationId, status: "PENDING" },
         orderBy: { createdAt: "asc" },
         take: 50,
-        select: { id: true, email: true, attempts: true },
+        select: { id: true, email: true, attempts: true, user: { select: { language: true, country: { select: { code: true } } } } },
       });
       if (batch.length === 0) break;
       for (const delivery of batch) {
+        const content = contentFor(
+          isLocale(delivery.user.language) ? delivery.user.language : localeForCountry(delivery.user.country.code),
+        );
         let error: string | null = null;
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {

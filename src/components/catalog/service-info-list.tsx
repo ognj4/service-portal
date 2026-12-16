@@ -5,6 +5,7 @@ import { Download, Eye } from "lucide-react";
 import { formatIssueDate } from "@/lib/documents/documents";
 import { SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
 import type { ServiceInfoType } from "@/generated/prisma/enums";
+import { getT } from "@/lib/i18n/server";
 
 export type ServiceInfoItem = {
   id: string;
@@ -19,7 +20,8 @@ export type ServiceInfoItem = {
 const buttonClass =
   "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm font-medium hover:border-primary";
 
-export function ServiceInfoList({ items, showBrand }: { items: ServiceInfoItem[]; showBrand?: boolean }) {
+export async function ServiceInfoList({ items, showBrand }: { items: ServiceInfoItem[]; showBrand?: boolean }) {
+  const t = await getT();
   return (
     <ul className="divide-y rounded-xl border">
       {items.map((item) => (
@@ -33,9 +35,9 @@ export function ServiceInfoList({ items, showBrand }: { items: ServiceInfoItem[]
             </div>
             <p className="text-sm text-muted-foreground">
               {[
-                SERVICE_INFO_TYPE_LABELS[item.type],
+                t(SERVICE_INFO_TYPE_LABELS[item.type]),
                 showBrand && item.brand?.name,
-                item.issueDate && formatIssueDate(item.issueDate),
+                item.issueDate && formatIssueDate(item.issueDate, t.locale),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -45,11 +47,11 @@ export function ServiceInfoList({ items, showBrand }: { items: ServiceInfoItem[]
             <div className="flex gap-2">
               {item.file.mimeType === "application/pdf" && (
                 <a href={`/api/files/${item.file.id}`} target="_blank" rel="noreferrer" className={buttonClass}>
-                  <Eye className="size-4" aria-hidden /> View
+                  <Eye className="size-4" aria-hidden /> {t("View")}
                 </a>
               )}
               <a href={`/api/files/${item.file.id}?download`} className={buttonClass}>
-                <Download className="size-4" aria-hidden /> Download
+                <Download className="size-4" aria-hidden /> {t("Download")}
               </a>
             </div>
           )}

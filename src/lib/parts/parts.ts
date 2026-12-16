@@ -2,12 +2,14 @@
 // Čiste funkcije (bez baze), da bi se lako testirale.
 import * as z from "zod";
 import type { PartStatus } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
-export const PART_STATUS_LABELS: Record<PartStatus, string> = {
+export const PART_STATUS_LABELS = {
   ACTIVE: "Active",
   DISCONTINUED: "Discontinued",
   ARCHIVED: "Archived",
-};
+} as const satisfies Record<PartStatus, MessageKey>;
 
 const optionalText = (label: string, max: number) =>
   z
@@ -33,7 +35,10 @@ export const PartSchema = z.object({
   // Šifra zamenskog dela; server je pretvara u ID.
   replacementPartNumber: z.string().trim().toUpperCase().max(50, { error: "Part number is too long." }),
   supersessionNote: optionalText("Note", 500),
+  ...translationShape({ name: 200, description: 2000 }),
 });
+
+export const PART_TRANSLATED = ["name", "description"] as const;
 
 export const PART_FIELDS = [
   "partNumber",
@@ -43,6 +48,7 @@ export const PART_FIELDS = [
   "status",
   "replacementPartNumber",
   "supersessionNote",
+  ...translationKeys(PART_TRANSLATED),
 ] as const;
 
 const positionSchema = z

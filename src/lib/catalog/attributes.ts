@@ -3,13 +3,15 @@
 import * as z from "zod";
 import type { AttributeDataType } from "@/generated/prisma/enums";
 import { slugify } from "./slug";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
-export const DATA_TYPE_LABELS: Record<AttributeDataType, string> = {
+export const DATA_TYPE_LABELS = {
   TEXT: "Text",
   NUMBER: "Number",
   BOOLEAN: "Yes / No",
   SELECT: "Choice from a list",
-};
+} as const satisfies Record<AttributeDataType, MessageKey>;
 
 export type Definition = {
   id: string;
@@ -104,10 +106,14 @@ export function attributeInputValue(definition: Definition, value: ParsedValue |
 }
 
 /** Vrednost za prikaz: "2.2 kW", "Yes", "4-stroke". */
-export function formatAttributeValue(definition: Definition, value: ParsedValue | undefined): string {
+export function formatAttributeValue(
+  definition: Definition,
+  value: ParsedValue | undefined,
+  labels: { yes: string; no: string } = { yes: "Yes", no: "No" },
+): string {
   const input = attributeInputValue(definition, value);
   if (!input) return "—";
-  if (definition.dataType === "BOOLEAN") return input === "yes" ? "Yes" : "No";
+  if (definition.dataType === "BOOLEAN") return input === "yes" ? labels.yes : labels.no;
   if (definition.dataType === "NUMBER" && definition.unit) return `${input} ${definition.unit}`;
   return input;
 }
@@ -117,6 +123,7 @@ const KEY_PATTERN = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 export const AttributeDefinitionSchema = z
   .object({
     label: z.string().trim().min(1, { error: "Name is required." }).max(100, { error: "Name is too long." }),
+    ...translationShape({ label: 100 }),
     key: z.string().trim().toLowerCase(),
     dataType: z.enum(["TEXT", "NUMBER", "BOOLEAN", "SELECT"], { error: "Select a type." }),
     unit: z
@@ -152,5 +159,16 @@ export const AttributeDefinitionSchema = z
     unit: data.dataType === "NUMBER" ? data.unit : null,
   }));
 
-export const ATTRIBUTE_FIELDS = ["label", "key", "dataType", "unit", "options", "required", "filterable", "sortOrder"] as const;
+export const ATTRIBUTE_TRANSLATED = ["label"] as const;
+export const ATTRIBUTE_FIELDS = [
+  "label",
+  "key",
+  "dataType",
+  "unit",
+  "options",
+  "required",
+  "filterable",
+  "sortOrder",
+  ...translationKeys(ATTRIBUTE_TRANSLATED),
+] as const;
 

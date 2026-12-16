@@ -4,9 +4,11 @@
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { Archive, EyeOff, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { setProductsStatus } from "@/app/admin/products/actions";
+import { setProductsStatus } from "@/app/[lang]/admin/products/actions";
 import type { ProductListFilter } from "@/lib/catalog/product-filter";
 import type { PublishStatus } from "@/generated/prisma/enums";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 type Selection = {
   pageIds: string[];
@@ -39,6 +41,7 @@ export function ProductBulkActions({
   filter: ProductListFilter;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -69,18 +72,20 @@ export function ProductBulkActions({
   const count = allMatching ? total : selected.size;
   const wholePageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
 
-  const run = (status: PublishStatus, verb: string, done: string) => {
-    const what = allMatching ? `all ${total} products that match the filter` : `${count} selected product${count === 1 ? "" : "s"}`;
-    if (!window.confirm(`${verb} ${what}?`)) return;
+  const run = (status: PublishStatus, question: MessageKey, done: MessageKey) => {
+    const what = allMatching
+      ? t("all products that match the filter ({count})", { count: total })
+      : t("selected products ({count})", { count });
+    if (!window.confirm(t(question, { what }))) return;
     setMessage(null);
     startTransition(async () => {
       const result = await setProductsStatus(allMatching ? { filter } : { ids: [...selected] }, status);
       if (result.error) {
-        setMessage({ text: result.error, error: true });
+        setMessage({ text: t.raw(result.error), error: true });
         return;
       }
       const changed = result.changed ?? 0;
-      setMessage({ text: `${done} ${changed} product${changed === 1 ? "" : "s"}.` });
+      setMessage({ text: t(done, { count: changed }) });
       setSelected(new Set());
       setAllMatching(false);
     });
@@ -92,18 +97,18 @@ export function ProductBulkActions({
         <div className="sticky top-2 z-10 grid gap-2 rounded-xl border bg-background p-3 shadow-sm" aria-live="polite">
           {count > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-2 text-sm font-medium">{count} selected</span>
-              <Button size="sm" disabled={pending} onClick={() => run("PUBLISHED", "Publish", "Published")}>
+              <span className="mr-2 text-sm font-medium">{t("Selected: {count}", { count })}</span>
+              <Button size="sm" disabled={pending} onClick={() => run("PUBLISHED", "Publish {what}?", "Published: {count}.")}>
                 <Send />
-                Publish
+                {t("Publish")}
               </Button>
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => run("DRAFT", "Unpublish", "Unpublished")}>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => run("DRAFT", "Unpublish {what}?", "Unpublished: {count}.")}>
                 <EyeOff />
-                Unpublish
+                {t("Unpublish")}
               </Button>
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => run("ARCHIVED", "Archive", "Archived")}>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => run("ARCHIVED", "Archive {what}?", "Archived: {count}.")}>
                 <Archive />
-                Archive
+                {t("Archive")}
               </Button>
               <Button
                 size="sm"
@@ -115,21 +120,21 @@ export function ProductBulkActions({
                 }}
               >
                 <X />
-                Clear
+                {t("Clear")}
               </Button>
-              {pending && <span className="text-sm text-muted-foreground">Saving…</span>}
+              {pending && <span className="text-sm text-muted-foreground">{t("Saving…")}</span>}
             </div>
           )}
           {wholePageSelected && !allMatching && total > pageIds.length && (
             <p className="text-sm text-muted-foreground">
-              All {pageIds.length} on this page are selected.{" "}
+              {t("All {count} on this page are selected.", { count: pageIds.length })}{" "}
               <button type="button" className="font-medium text-foreground underline" onClick={() => setAllMatching(true)}>
-                Select all {total} products that match the filter
+                {t("Select all {count} products that match the filter", { count: total })}
               </button>
             </p>
           )}
           {allMatching && (
-            <p className="text-sm text-muted-foreground">All {total} products that match the filter are selected, on all pages.</p>
+            <p className="text-sm text-muted-foreground">{t("All {count} products that match the filter are selected, on all pages.", { count: total })}</p>
           )}
           {message && (
             <p role={message.error ? "alert" : "status"} className={message.error ? "text-sm text-destructive" : "text-sm"}>
@@ -144,6 +149,7 @@ export function ProductBulkActions({
 }
 
 export function SelectPageCheckbox() {
+  const t = useT();
   const { pageIds, selected, allMatching, togglePage } = useSelection();
   const checked = allMatching || (pageIds.length > 0 && pageIds.every((id) => selected.has(id)));
   const some = !checked && pageIds.some((id) => selected.has(id));
@@ -151,7 +157,7 @@ export function SelectPageCheckbox() {
     <input
       type="checkbox"
       className={checkboxClass}
-      aria-label="Select all products on this page"
+      aria-label={t("Select all products on this page")}
       checked={checked}
       ref={(el) => {
         if (el) el.indeterminate = some;
@@ -162,12 +168,13 @@ export function SelectPageCheckbox() {
 }
 
 export function SelectRowCheckbox({ id, label }: { id: string; label: string }) {
+  const t = useT();
   const { selected, allMatching, toggle } = useSelection();
   return (
     <input
       type="checkbox"
       className={checkboxClass}
-      aria-label={`Select ${label}`}
+      aria-label={t("Select {name}", { name: label })}
       checked={allMatching || selected.has(id)}
       onChange={(event) => toggle(id, event.target.checked)}
     />

@@ -1,0 +1,102 @@
+// Prijava, registracija, promena lozinke i poruke provere formi (src/lib/auth/validation.ts).
+export default {
+  Username: ["Korisničko ime", "Uporabniško ime"],
+  Password: ["Lozinka", "Geslo"],
+  "Signing in…": ["Prijavljivanje…", "Prijavljanje…"],
+  "No account?": ["Nemate nalog?", "Nimate računa?"],
+  "Forgot your password? Contact an administrator to reset it.": [
+    "Zaboravili ste lozinku? Javite se administratoru da je resetuje.",
+    "Ste pozabili geslo? Obrnite se na skrbnika, da ga ponastavi.",
+  ],
+  "Use the username and password you registered with.": [
+    "Unesite korisničko ime i lozinku sa kojima ste se registrovali.",
+    "Vnesite uporabniško ime in geslo, s katerima ste se registrirali.",
+  ],
+  "Create an account": ["Napravite nalog", "Ustvarite račun"],
+  "An administrator reviews every new account. You can sign in after approval.": [
+    "Administrator pregleda svaki novi nalog. Prijava je moguća posle odobrenja.",
+    "Skrbnik pregleda vsak nov račun. Prijava je mogoča po odobritvi.",
+  ],
+  "Back to sign in": ["Nazad na prijavu", "Nazaj na prijavo"],
+  "First name": ["Ime", "Ime"],
+  "Last name": ["Prezime", "Priimek"],
+  Company: ["Firma", "Podjetje"],
+  Country: ["Zemlja", "Država"],
+  "Select a country": ["Izaberite zemlju", "Izberite državo"],
+  Email: ["Email", "E-pošta"],
+  "Confirm password": ["Ponovite lozinku", "Ponovite geslo"],
+  "Registering…": ["Registracija…", "Registracija…"],
+  "Already have an account?": ["Već imate nalog?", "Že imate račun?"],
+  "Current password": ["Trenutna lozinka", "Trenutno geslo"],
+  "New password": ["Nova lozinka", "Novo geslo"],
+  "Confirm new password": ["Ponovite novu lozinku", "Ponovite novo geslo"],
+  "You signed in with a temporary password. Choose a new one to continue.": [
+    "Prijavili ste se privremenom lozinkom. Izaberite novu da biste nastavili.",
+    "Prijavili ste se z začasnim geslom. Za nadaljevanje izberite novo.",
+  ],
+  "Choose a new password. Other devices will be signed out.": [
+    "Izaberite novu lozinku. Ostali uređaji će biti odjavljeni.",
+    "Izberite novo geslo. Druge naprave bodo odjavljene.",
+  ],
+  // Poruke servera
+  "Too many failed sign-in attempts. Try again in 15 minutes.": [
+    "Previše neuspešnih pokušaja prijave. Pokušajte ponovo za 15 minuta.",
+    "Preveč neuspešnih poskusov prijave. Poskusite znova čez 15 minut.",
+  ],
+  "Invalid username or password.": ["Pogrešno korisničko ime ili lozinka.", "Napačno uporabniško ime ali geslo."],
+  "Your account is waiting for approval by an administrator.": [
+    "Vaš nalog čeka odobrenje administratora.",
+    "Vaš račun čaka na odobritev skrbnika.",
+  ],
+  "Your account has been deactivated. Contact an administrator.": [
+    "Vaš nalog je deaktiviran. Javite se administratoru.",
+    "Vaš račun je deaktiviran. Obrnite se na skrbnika.",
+  ],
+  "Too many registrations from your network. Try again in an hour.": [
+    "Previše registracija sa vaše mreže. Pokušajte ponovo za sat vremena.",
+    "Preveč registracij iz vašega omrežja. Poskusite znova čez eno uro.",
+  ],
+  "Select a country.": ["Izaberite zemlju.", "Izberite državo."],
+  "This username is already taken.": ["Ovo korisničko ime je zauzeto.", "To uporabniško ime je že zasedeno."],
+  "An account with this email already exists.": ["Nalog sa ovim emailom već postoji.", "Račun s tem e-poštnim naslovom že obstaja."],
+  "Registration received. You can sign in once an administrator approves your account.": [
+    "Registracija je primljena. Moći ćete da se prijavite kada administrator odobri nalog.",
+    "Registracija je prejeta. Prijavite se lahko, ko skrbnik odobri vaš račun.",
+  ],
+  "Current password is not correct.": ["Trenutna lozinka nije tačna.", "Trenutno geslo ni pravilno."],
+  "Password changed. Other devices were signed out.": [
+    "Lozinka je promenjena. Ostali uređaji su odjavljeni.",
+    "Geslo je spremenjeno. Druge naprave so bile odjavljene.",
+  ],
+  "Use at least 10 characters.": ["Unesite bar 10 znakova.", "Vnesite vsaj 10 znakov."],
+  "Password is too long.": ["Lozinka je predugačka.", "Geslo je predolgo."],
+  "First name is required.": ["Ime je obavezno.", "Ime je obvezno."],
+  "First name is too long.": ["Ime je predugačko.", "Ime je predolgo."],
+  "Last name is required.": ["Prezime je obavezno.", "Priimek je obvezen."],
+  "Last name is too long.": ["Prezime je predugačko.", "Priimek je predolg."],
+  "Company is required.": ["Firma je obavezna.", "Podjetje je obvezno."],
+  "Company is too long.": ["Naziv firme je predugačak.", "Ime podjetja je predolgo."],
+  "Username must have at least 3 characters.": [
+    "Korisničko ime mora imati bar 3 znaka.",
+    "Uporabniško ime mora imeti vsaj 3 znake.",
+  ],
+  "Username must have at most 30 characters.": [
+    "Korisničko ime može imati najviše 30 znakova.",
+    "Uporabniško ime ima lahko največ 30 znakov.",
+  ],
+  "Use only letters, numbers, dots, dashes and underscores.": [
+    "Koristite samo slova, brojeve, tačke, crtice i donje crte.",
+    "Uporabite le črke, številke, pike, vezaje in podčrtaje.",
+  ],
+  "Enter a valid email address.": ["Unesite ispravnu email adresu.", "Vnesite veljaven e-poštni naslov."],
+  "Passwords do not match.": ["Lozinke se ne poklapaju.", "Gesli se ne ujemata."],
+  "Enter your username.": ["Unesite korisničko ime.", "Vnesite uporabniško ime."],
+  "Enter your password.": ["Unesite lozinku.", "Vnesite geslo."],
+  "Enter your current password.": ["Unesite trenutnu lozinku.", "Vnesite trenutno geslo."],
+  "New password must be different from the current one.": [
+    "Nova lozinka mora biti drugačija od trenutne.",
+    "Novo geslo se mora razlikovati od trenutnega.",
+  ],
+  "Registered user": ["Registrovani korisnik", "Registrirani uporabnik"],
+  "Super Admin": ["Super Admin", "Super Admin"],
+} as const;

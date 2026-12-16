@@ -2,12 +2,20 @@
 // Čiste funkcije, lako se testiraju.
 import { formatBytes } from "@/lib/storage/file-type";
 
-type Sortable = { title: string; type: { name: string; sortOrder: number } };
+type Sortable = { title: string; type: { name: string; sortOrder: number }; languages?: string[] };
 
-/** Dokumenti po vrsti (redosled vrsta iz admina), pa po nazivu. */
-export function sortDocuments<D extends Sortable>(documents: D[]): D[] {
+/**
+ * Dokumenti po vrsti (redosled vrsta iz admina), pa po nazivu.
+ * Sa jezikom: unutar iste vrste prvo dokumenti na tom jeziku (jezik korisnika).
+ */
+export function sortDocuments<D extends Sortable>(documents: D[], language?: string | null): D[] {
+  const inLanguage = (d: D) => (language && d.languages?.includes(language) ? 1 : 0);
   return [...documents].sort(
-    (a, b) => a.type.sortOrder - b.type.sortOrder || a.type.name.localeCompare(b.type.name) || a.title.localeCompare(b.title),
+    (a, b) =>
+      a.type.sortOrder - b.type.sortOrder ||
+      a.type.name.localeCompare(b.type.name) ||
+      inLanguage(b) - inLanguage(a) ||
+      a.title.localeCompare(b.title),
   );
 }
 

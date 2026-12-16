@@ -1,5 +1,6 @@
 // Predlozi dok korisnik kuca u polje za pretragu (padajući prozor ispod polja).
 // Ovde su samo tipovi i pravila bez baze, pa ih koriste i server i browser.
+import type { MessageKey } from "@/lib/i18n/translate";
 
 /** Od koliko slova počinju predlozi. */
 export const SUGGEST_MIN_LENGTH = 2;
@@ -10,12 +11,12 @@ export type SuggestScope = "all" | "parts";
 export type SuggestionKind = "product" | "document" | "service-info" | "part";
 
 /** Naslov grupe u prozoru sa predlozima, redom kojim se grupe prikazuju. */
-export const SUGGESTION_GROUPS: Record<SuggestionKind, string> = {
+export const SUGGESTION_GROUPS = {
   product: "Devices",
   document: "Documents",
   "service-info": "Service info",
   part: "Spare parts",
-};
+} as const satisfies Record<SuggestionKind, MessageKey>;
 
 export type Suggestion = {
   kind: SuggestionKind;
@@ -50,10 +51,10 @@ export function uniqueById<T extends { id: string }>(...lists: T[][]): T[] {
  * "Fits: VGB 2500, VGB 3000 +2" za deo (ili "For: ..." za dokument, uz drugi natpis);
  * null kad nije vezan ni za jednu mašinu.
  */
-export function fitsLabel(names: string[], more = false, label = "Fits"): string | null {
+export function fitsLabel(names: string[], more = false, label = "Fits", moreText = "more"): string | null {
   const unique = [...new Set(names)];
   if (unique.length === 0) return null;
   const shown = unique.slice(0, 2).join(", ");
   const rest = unique.length - 2;
-  return `${label}: ${shown}${rest > 0 ? ` +${rest}${more ? "+" : ""}` : more ? " +more" : ""}`;
+  return `${label}: ${shown}${rest > 0 ? ` +${rest}${more ? "+" : ""}` : more ? ` +${moreText}` : ""}`;
 }

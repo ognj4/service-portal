@@ -6,10 +6,11 @@ import { Package } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
 import { CollapsibleSidePanel } from "@/components/catalog/collapsible-side-panel";
 import { Button } from "@/components/ui/button";
-import { clearRecentlyViewed } from "@/app/favorites/actions";
+import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
 import { requireUser } from "@/lib/auth/dal";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_COUNT = 12;
@@ -24,13 +25,13 @@ export function RecentlyViewedSidebar({ currentId, className }: { currentId?: st
 
 async function Panel({ currentId, className }: { currentId?: string; className?: string }) {
   const user = await requireUser();
-  const products = await recentProducts(user.id, SIDEBAR_COUNT);
+  const [products, t] = await Promise.all([recentProducts(user.id, SIDEBAR_COUNT), getT()]);
   if (products.length === 0) return null;
 
   return (
-    <aside aria-label="Recently viewed" className={cn("hidden shrink-0 lg:block", className)}>
+    <aside aria-label={t("Recently viewed")} className={cn("hidden shrink-0 lg:block", className)}>
       <div className="sticky top-4">
-        <CollapsibleSidePanel title="Recently viewed">
+        <CollapsibleSidePanel title={t("Recently viewed")}>
           <ul className="grid gap-0.5 overflow-y-auto p-1.5">
             {products.map((product) => {
               const fileId = product.coverFileId ?? product.images[0]?.fileId;
@@ -67,7 +68,7 @@ async function Panel({ currentId, className }: { currentId?: string; className?:
           </ul>
           <form action={clearRecentlyViewed} className="border-t p-1.5">
             <Button type="submit" variant="ghost" size="sm" className="w-full text-muted-foreground">
-              Clear history
+              {t("Clear history")}
             </Button>
           </form>
         </CollapsibleSidePanel>

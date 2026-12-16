@@ -1,11 +1,13 @@
 // Putanja na vrhu stranice: Home / Villager / Garden tools / Cultivators.
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 
 export type Crumb = { label: string; href?: string };
 
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
+export async function Breadcrumbs({ items }: { items: Crumb[] }) {
+  const t = await getT();
   return (
-    <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+    <nav aria-label={t("Breadcrumb")} className="text-sm text-muted-foreground">
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, index) => (
           <li key={index} className="flex items-center gap-1.5">

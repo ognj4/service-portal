@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
 import type { FormState } from "@/lib/auth/validation";
+import { useT } from "@/lib/i18n/client";
 
 export type SpecField = {
   id: string;
@@ -28,6 +29,7 @@ export function ProductSpecsForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   fields: SpecField[];
 }) {
+  const t = useT();
   const [state, action, pending] = useActionState(serverAction, {});
   const errors = state.errors ?? {};
   const value = (field: SpecField) => state.values?.[`attr_${field.id}`] ?? field.value;
@@ -43,7 +45,7 @@ export function ProductSpecsForm({
       <FormMessage message={state.message} success={state.success} />
       {Object.entries(groups).map(([categoryName, group]) => (
         <fieldset key={categoryName} className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
-          <legend className="px-1 text-sm font-medium text-muted-foreground">From {categoryName}</legend>
+          <legend className="px-1 text-sm font-medium text-muted-foreground">{t("From {name}", { name: categoryName })}</legend>
           {group.map((field) => {
             const name = `attr_${field.id}`;
             const fieldErrors = errors[name];
@@ -62,7 +64,7 @@ export function ProductSpecsForm({
                     <option value="">—</option>
                     {(field.dataType === "BOOLEAN" ? ["yes", "no"] : field.options).map((option) => (
                       <option key={option} value={option}>
-                        {field.dataType === "BOOLEAN" ? (option === "yes" ? "Yes" : "No") : option}
+                        {field.dataType === "BOOLEAN" ? (option === "yes" ? t("Yes") : t("No")) : option}
                       </option>
                     ))}
                   </select>
@@ -81,7 +83,7 @@ export function ProductSpecsForm({
           })}
         </fieldset>
       ))}
-      <FormActions pending={pending} submitLabel="Save specifications" />
+      <FormActions pending={pending} submitLabel={t("Save specifications")} />
     </form>
   );
 }

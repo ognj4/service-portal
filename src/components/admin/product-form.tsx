@@ -3,14 +3,17 @@
 // lista kategorija se odmah menja (to je jedini deo forme koji ima stanje u browseru).
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { saveProduct } from "@/app/admin/products/actions";
+import { saveProduct } from "@/app/[lang]/admin/products/actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
 import { FormActions } from "./form-actions";
 import { Panel } from "./form-layout";
-import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
+import { TranslationFields } from "./translation-fields";
+import { translationValues } from "@/lib/i18n/translation-fields";
+import { LIFECYCLE_LABELS, PRODUCT_TRANSLATED } from "@/lib/catalog/product";
 import type { FormState } from "@/lib/auth/validation";
+import { useT } from "@/lib/i18n/client";
 
 export type CategoryOption = { id: string; brandId: string; label: string; depth: number };
 
@@ -27,6 +30,7 @@ type Initial = {
   lifecycleStatus?: string;
   categoryIds?: string[];
   primaryCategoryId?: string | null;
+  [translation: string]: unknown;
 };
 
 const inputClass =
@@ -64,8 +68,10 @@ function ProductFields({
   state,
   pending,
 }: Props & { state: State; pending: boolean }) {
+  const t = useT();
   const errors = state.errors ?? {};
   const values = state.values ?? {
+    ...translationValues(PRODUCT_TRANSLATED, initial),
     brandId: initial.brandId ?? "",
     name: initial.name ?? "",
     modelDesignation: initial.modelDesignation ?? "",
@@ -99,44 +105,44 @@ function ProductFields({
       <FormMessage message={state.message} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <Panel title="Details">
-          <FormField name="name" label="Name" defaultValue={values.name} errors={errors.name} required autoFocus={!initial.id} />
+        <Panel title={t("Details")}>
+          <FormField name="name" label={t("Name")} defaultValue={values.name} errors={errors.name} required autoFocus={!initial.id} />
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               name="modelDesignation"
-              label="Model designation"
+              label={t("Model designation")}
               defaultValue={values.modelDesignation}
               errors={errors.modelDesignation}
               required
             />
             <FormField
               name="articleNumber"
-              label="Article number"
+              label={t("Article number")}
               defaultValue={values.articleNumber}
               errors={errors.articleNumber}
               required
             />
             <FormField
               name="oemDesignation"
-              label="OEM designation (optional)"
+              label={t("OEM designation (optional)")}
               defaultValue={values.oemDesignation}
               errors={errors.oemDesignation}
             />
             <FormField
               name="oemManufacturer"
-              label="OEM manufacturer (optional)"
+              label={t("OEM manufacturer (optional)")}
               defaultValue={values.oemManufacturer}
               errors={errors.oemManufacturer}
             />
             <FormField
               name="ean"
-              label="EAN (optional)"
+              label={t("EAN (optional)")}
               inputMode="numeric"
               defaultValue={values.ean}
               errors={errors.ean}
             />
             <div className="grid gap-2">
-              <Label htmlFor="lifecycleStatus">Lifecycle</Label>
+              <Label htmlFor="lifecycleStatus">{t("Lifecycle")}</Label>
               <select
                 id="lifecycleStatus"
                 name="lifecycleStatus"
@@ -145,7 +151,7 @@ function ProductFields({
               >
                 {Object.entries(LIFECYCLE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </select>
@@ -153,7 +159,7 @@ function ProductFields({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="description">Description (optional)</Label>
+            <Label htmlFor="description">{t("Description (optional)")}</Label>
             <textarea
               id="description"
               name="description"
@@ -162,13 +168,13 @@ function ProductFields({
               aria-invalid={errors.description ? true : undefined}
               className={`py-2 ${inputClass}`}
             />
-            {errors.description && <p className="text-sm text-destructive">{errors.description.join(" ")}</p>}
+            {errors.description && <p className="text-sm text-destructive">{errors.description.map((e) => t.raw(e)).join(" ")}</p>}
           </div>
 
         </Panel>
-        <Panel title="Brand and categories">
+        <Panel title={t("Brand and categories")}>
           <div className="grid gap-2">
-            <Label htmlFor="brandId">Brand</Label>
+            <Label htmlFor="brandId">{t("Brand")}</Label>
             <select
               id="brandId"
               name="brandId"
@@ -183,7 +189,7 @@ function ProductFields({
               required
             >
               <option value="" disabled>
-                Select a brand
+                {t("Select a brand")}
               </option>
               {brands.map((brand) => (
                 <option key={brand.id} value={brand.id}>
@@ -191,20 +197,19 @@ function ProductFields({
                 </option>
               ))}
             </select>
-            {errors.brandId && <p className="text-sm text-destructive">{errors.brandId.join(" ")}</p>}
+            {errors.brandId && <p className="text-sm text-destructive">{errors.brandId.map((e) => t.raw(e)).join(" ")}</p>}
           </div>
 
           <fieldset className="grid gap-2">
-            <legend className="mb-2 text-sm font-medium">Categories</legend>
+            <legend className="mb-2 text-sm font-medium">{t("Categories")}</legend>
             {!brandId ? (
-              <p className="text-sm text-muted-foreground">Select a brand first.</p>
+              <p className="text-sm text-muted-foreground">{t("Select a brand first.")}</p>
             ) : brandCategories.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                This brand has no categories yet.{" "}
+                {t("This brand has no categories yet.")}{" "}
                 <Link href="/admin/categories" className="underline underline-offset-4">
-                  Add categories
-                </Link>{" "}
-                first.
+                  {t("Add categories")}
+                </Link>
               </p>
             ) : (
               <div className="grid max-h-96 gap-1 overflow-y-auto rounded-md border p-2">
@@ -235,7 +240,7 @@ function ProductFields({
                             checked={primary === category.id}
                             onChange={() => setPrimary(category.id)}
                           />
-                          Main
+                          {t("Main")}
                         </label>
                       )}
                     </div>
@@ -244,19 +249,27 @@ function ProductFields({
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              A product can be in several categories. The main one sets its path, e.g. Villager › Garden tools ›
-              Cultivators.
+              {t("A product can be in several categories. The main one sets its path, e.g. Villager › Garden tools › Cultivators.")}
             </p>
-            {errors.categoryIds && <p className="text-sm text-destructive">{errors.categoryIds.join(" ")}</p>}
+            {errors.categoryIds && <p className="text-sm text-destructive">{errors.categoryIds.map((e) => t.raw(e)).join(" ")}</p>}
           </fieldset>
 
         </Panel>
       </div>
 
+      <TranslationFields
+        fields={[
+          { name: "name", label: "Name", maxLength: 200 },
+          { name: "description", label: "Description", rows: 4 },
+        ]}
+        values={values}
+        errors={errors}
+      />
+
       <FormActions pending={pending} cancelHref={initial.id ? `/admin/products/${initial.id}` : "/admin/products"}>
         {!initial.id && (
           <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
-            Save &amp; add next
+            {t("Save & add next")}
           </Button>
         )}
       </FormActions>

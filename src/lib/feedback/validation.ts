@@ -1,15 +1,16 @@
 // Povratne informacije: vrste, provera unosa i tekst mejla adminu.
 import { z } from "zod";
 import type { FeedbackKind } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 export const FEEDBACK_KINDS = ["BUG", "DATA_ERROR", "IDEA", "OTHER"] as const satisfies readonly FeedbackKind[];
 
-export const FEEDBACK_KIND_LABELS: Record<FeedbackKind, string> = {
+export const FEEDBACK_KIND_LABELS = {
   BUG: "Something doesn't work",
   DATA_ERROR: "Wrong or missing data",
   IDEA: "Idea or suggestion",
   OTHER: "Other",
-};
+} as const satisfies Record<FeedbackKind, MessageKey>;
 
 export const FEEDBACK_MAX_LENGTH = 4000;
 /** Najviše poruka po korisniku na sat, da forma ne može da se zloupotrebi. */

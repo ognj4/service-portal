@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Expand, Maximize, Minus, Plus, Shrink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { findPositionElements } from "@/lib/drawings/positions";
+import { useT } from "@/lib/i18n/client";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -49,6 +50,7 @@ export function DrawingViewer({
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const [fullscreen, setFullscreen] = useState(false);
   const viewRef = useRef<View | null>(null);
   const [tooltip, setTooltip] = useState<{ key: string; x: number; y: number } | null>(null);
@@ -212,24 +214,24 @@ export function DrawingViewer({
           className="pointer-events-none absolute z-10 max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow"
           style={{ left: tooltip.x + 12, top: tooltip.y + 12 }}
         >
-          <span className="font-semibold">Pos. {tooltip.key}</span> · {labels.get(tooltip.key)}
+          <span className="font-semibold">{t("Pos.")} {tooltip.key}</span> · {labels.get(tooltip.key)}
         </div>
       )}
       <p className="pointer-events-none absolute bottom-2 left-3 hidden text-xs text-muted-foreground sm:block">
-        Scroll to zoom · drag to move · click a number to find the part
+        {t("Scroll to zoom · drag to move · click a number to find the part")}
       </p>
       <div className="absolute top-2 right-2 flex flex-col gap-1">
-        <Button type="button" size="icon" variant="outline" aria-label="Zoom in" onClick={() => zoom(1 / 1.4)}>
+        <Button type="button" size="icon" variant="outline" aria-label={t("Zoom in")} onClick={() => zoom(1 / 1.4)}>
           <Plus />
         </Button>
-        <Button type="button" size="icon" variant="outline" aria-label="Zoom out" onClick={() => zoom(1.4)}>
+        <Button type="button" size="icon" variant="outline" aria-label={t("Zoom out")} onClick={() => zoom(1.4)}>
           <Minus />
         </Button>
         <Button
           type="button"
           size="icon"
           variant="outline"
-          aria-label="Fit to view"
+          aria-label={t("Fit to view")}
           onClick={() => viewRef.current && apply(viewRef.current.base)}
         >
           <Maximize />
@@ -238,7 +240,7 @@ export function DrawingViewer({
           type="button"
           size="icon"
           variant="outline"
-          aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+          aria-label={fullscreen ? t("Exit full screen") : t("Full screen")}
           onClick={toggleFullscreen}
         >
           {fullscreen ? <Shrink /> : <Expand />}

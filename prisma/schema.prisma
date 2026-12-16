@@ -52,6 +52,7 @@ model User {
   status              UserStatus @default(PENDING)
   mustChangePassword  Boolean    @default(false) // true posle privremene lozinke koju je dao admin
   emailNotifications  Boolean    @default(true)
+  language            String? // izabrani jezik sajta: sr, en, sl (prazno = po zemlji)
   notificationsSeenAt DateTime? // kada je korisnik poslednji put otvorio Notifications (sve starije su pročitane)
   approvedAt          DateTime?
   lastLoginAt         DateTime?
@@ -133,14 +134,16 @@ enum RecordStatus {
 
 // Brend je prvi korak pregleda (Brend → Program → Vrsta proizvoda → Modeli).
 model Brand {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique // deo adrese: /brands/<slug>
-  description String?
-  status      RecordStatus @default(ACTIVE)
-  sortOrder   Int          @default(0) // manji broj = prikazuje se ranije
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id            String       @id @default(cuid())
+  name          String
+  slug          String       @unique // deo adrese: /brands/<slug>
+  description   String?
+  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
+  status        RecordStatus @default(ACTIVE)
+  sortOrder     Int          @default(0) // manji broj = prikazuje se ranije
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   logoFileId String?
   logo       StoredFile? @relation("BrandLogo", fields: [logoFileId], references: [id])
@@ -156,14 +159,18 @@ model Brand {
 // parentId pokazuje na drugu kategoriju u istoj tabeli; null znači da je kategorija na vrhu.
 // Podkategorija uvek pripada istom brendu kao njen roditelj (to proverava saveCategory).
 model Category {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String // jedinstven unutar brenda: /brands/villager/power-tools
-  description String?
-  status      RecordStatus @default(ACTIVE)
-  sortOrder   Int          @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id            String       @id @default(cuid())
+  name          String
+  nameEn        String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl        String? // prevod na slovenački; prazno = prikazuje se srpski
+  slug          String // jedinstven unutar brenda: /brands/villager/power-tools
+  description   String?
+  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
+  status        RecordStatus @default(ACTIVE)
+  sortOrder     Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   brandId String
   brand   Brand  @relation(fields: [brandId], references: [id])
@@ -200,10 +207,14 @@ enum LifecycleStatus {
 model ProductModel {
   id               String          @id @default(cuid())
   name             String // komercijalni naziv
+  nameEn           String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl           String? // prevod na slovenački; prazno = prikazuje se srpski
   modelDesignation String // oznaka modela
   articleNumber    String          @unique // šifra artikla, jedinstvena u celom portalu
   slug             String          @unique // šifra artikla u adresi: /products/<brend>-<slug>-<naziv>
   description      String?
+  descriptionEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl    String? // prevod na slovenački; prazno = prikazuje se srpski
   oemDesignation   String? // fabrička oznaka proizvođača
   oemManufacturer  String?
   ean              String?
@@ -348,6 +359,8 @@ model AttributeDefinition {
   id         String            @id @default(cuid())
   key        String // interni naziv, npr. "power"; jedinstven u kategoriji
   label      String // naziv koji korisnik vidi, npr. "Power"
+  labelEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  labelSl    String? // prevod na slovenački; prazno = prikazuje se srpski
   dataType   AttributeDataType
   unit       String? // npr. "kW", "cm", "kg"
   options    String[] // samo za SELECT: ponuđene vrednosti
@@ -390,6 +403,8 @@ model AttributeValue {
 model DocumentType {
   id        String     @id @default(cuid())
   name      String     @unique
+  nameEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl    String? // prevod na slovenački; prazno = prikazuje se srpski
   sortOrder Int        @default(0)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -401,7 +416,11 @@ model DocumentType {
 model Document {
   id            String        @id @default(cuid())
   title         String
+  titleEn       String? // prevod na engleski; prazno = prikazuje se srpski
+  titleSl       String? // prevod na slovenački; prazno = prikazuje se srpski
   description   String?
+  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
   languages     String[] // kodovi jezika u fajlu: en, sr, sl, hu... Jedan PDF može imati više jezika.
   market        String? // tržište, ako je dokument samo za neko (npr. "Serbia")
   publishStatus PublishStatus @default(DRAFT)
@@ -477,7 +496,11 @@ model SparePart {
   partNumber    String     @unique // šifra dela
   slug          String     @unique // šifra dela u adresi: /parts/<slug>-<naziv>
   name          String
+  nameEn        String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl        String? // prevod na slovenački; prazno = prikazuje se srpski
   description   String?
+  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
   oemPartNumber String? // fabrička šifra proizvođača
   status        PartStatus @default(ACTIVE)
   createdAt     DateTime   @default(now())
@@ -550,6 +573,8 @@ model ProductPart {
 model Drawing {
   id        String   @id @default(cuid())
   title     String
+  titleEn   String? // prevod na engleski; prazno = prikazuje se srpski
+  titleSl   String? // prevod na slovenački; prazno = prikazuje se srpski
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -642,7 +667,11 @@ model ServiceInfo {
   id                  String          @id @default(cuid())
   number              String          @unique // npr. SB-2026-001
   title               String
+  titleEn             String? // prevod na engleski; prazno = prikazuje se srpski
+  titleSl             String? // prevod na slovenački; prazno = prikazuje se srpski
   summary             String?
+  summaryEn           String? // prevod na engleski; prazno = prikazuje se srpski
+  summarySl           String? // prevod na slovenački; prazno = prikazuje se srpski
   type                ServiceInfoType
   serialApplicability String? // za koje serijske brojeve važi (samo tekst, ne služi za pretragu)
   issueDate           DateTime?       @db.Date
@@ -773,8 +802,14 @@ model Feedback {
 model HomeSlide {
   id        String       @id @default(cuid())
   title     String
+  titleEn   String? // prevod na engleski; prazno = prikazuje se srpski
+  titleSl   String? // prevod na slovenački; prazno = prikazuje se srpski
   text      String? // kratak tekst ispod naslova
+  textEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  textSl    String? // prevod na slovenački; prazno = prikazuje se srpski
   tag       String? // mala oznaka iznad naslova, npr. NEW
+  tagEn     String? // prevod na engleski; prazno = prikazuje se srpski
+  tagSl     String? // prevod na slovenački; prazno = prikazuje se srpski
   linkUrl   String? // klik na slajd: adresa na portalu (/products/...) ili spolja (https://...)
   status    RecordStatus @default(ACTIVE) // ARCHIVED = ne prikazuje se
   sortOrder Int          @default(0) // manji broj = prikazuje se ranije

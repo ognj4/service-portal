@@ -1,8 +1,9 @@
 // Zajednička logika admin listi: broj strane, broj stavki po strani, sortiranje i linkovi koji čuvaju filtere.
+import type { MessageKey } from "@/lib/i18n/translate";
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 
-export type SortOption<T> = { value: string; label: string; orderBy: T };
+export type SortOption<T> = { value: string; label: MessageKey; orderBy: T };
 
 type QueryValue = string | number | undefined;
 export type ListQuery = Record<string, QueryValue>;

@@ -1,7 +1,10 @@
+"use client";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { RecordStatus } from "@/generated/prisma/enums";
 
 export function RecordStatusBadge({ status }: { status: RecordStatus }) {
+  const t = useT();
   return (
     <span
       className={cn(
@@ -9,7 +12,7 @@ export function RecordStatusBadge({ status }: { status: RecordStatus }) {
         status === "ACTIVE" ? "bg-green-600/15 text-green-700" : "bg-muted text-muted-foreground",
       )}
     >
-      {status === "ACTIVE" ? "Active" : "Archived"}
+      {status === "ACTIVE" ? t("Active") : t("Archived")}
     </span>
   );
 }

@@ -4,7 +4,7 @@
 // Deo sa korisnikom čita sesiju, pa je u Suspense (ostatak zaglavlja se prikaže odmah).
 import { Suspense } from "react";
 import Link from "next/link";
-import { logout } from "@/app/(auth)/actions";
+import { logout } from "@/app/[lang]/(auth)/actions";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -15,6 +15,7 @@ import { FeedbackLink } from "@/components/feedback/feedback-link";
 import { HeaderSearch, HeaderSearchToggle } from "@/components/header-search";
 import { LanguageButton } from "@/components/language-button";
 import { initials } from "@/lib/auth/initials";
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ search = true }: { search?: boolean }) {
@@ -39,22 +40,22 @@ export function SiteHeader({ search = true }: { search?: boolean }) {
 async function UserMenu() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const unread = await unreadNotificationCount(user.id);
+  const [unread, t] = await Promise.all([unreadNotificationCount(user.id), getT()]);
   return (
     <>
       {canAccessAdmin(user.role) && (
         <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
-          <Link href="/admin">Admin</Link>
+          <Link href="/admin">{t("Admin")}</Link>
         </Button>
       )}
       <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
-        <Link href="/service-info">Service info</Link>
+        <Link href="/service-info">{t("Service info")}</Link>
       </Button>
       <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
-        <Link href="/favorites">Favorites</Link>
+        <Link href="/favorites">{t("Favorites")}</Link>
       </Button>
       <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
-        <Link href="/notifications" prefetch={false} aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"} className="relative">
+        <Link href="/notifications" prefetch={false} aria-label={unread > 0 ? t("Notifications, {count} new", { count: unread }) : t("Notifications")} className="relative">
           <Bell className="size-4" aria-hidden />
           {unread > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground">
@@ -70,15 +71,15 @@ async function UserMenu() {
       <Link
         href="/profile"
         prefetch={false}
-        title={`${user.firstName} ${user.lastName}${user.role !== "USER" ? ` · ${ROLE_LABELS[user.role]}` : ""}`}
-        aria-label={`Profile: ${user.firstName} ${user.lastName}`}
+        title={`${user.firstName} ${user.lastName}${user.role !== "USER" ? ` · ${t(ROLE_LABELS[user.role])}` : ""}`}
+        aria-label={t("Profile: {name}", { name: `${user.firstName} ${user.lastName}` })}
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ring-2 ring-white/15 transition hover:ring-white/40 focus-visible:ring-white/60 focus-visible:outline-none"
       >
         {initials(user.firstName, user.lastName)}
       </Link>
       <form action={logout}>
         <Button type="submit" variant="outline" size="sm" className="border-stone-600 bg-transparent text-stone-100 hover:bg-primary hover:text-primary-foreground">
-          Sign out
+          {t("Sign out")}
         </Button>
       </form>
     </>

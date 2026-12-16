@@ -4,10 +4,12 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import type { ImportState } from "@/app/admin/import/actions";
+import type { ImportState } from "@/app/[lang]/admin/import/actions";
 import type { ImportPreview } from "@/lib/import/import";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-const KIND_LABELS: Record<string, string> = {
+const KIND_LABELS: Record<string, MessageKey> = {
   brands: "Brands",
   categories: "Categories",
   products: "Products",
@@ -16,7 +18,7 @@ const KIND_LABELS: Record<string, string> = {
   webshopCodes: "Webshop codes",
 };
 
-const ACTION_LABELS = { create: "New", update: "Update", delete: "Remove" } as const;
+const ACTION_LABELS = { create: "New", update: "Update", delete: "Remove" } as const satisfies Record<string, MessageKey>;
 
 export function ImportForm({
   check,
@@ -25,6 +27,7 @@ export function ImportForm({
   check: (formData: FormData) => Promise<ImportState>;
   run: (formData: FormData) => Promise<ImportState>;
 }) {
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [replaceLists, setReplaceLists] = useState(false);
   const [state, setState] = useState<ImportState>({});
@@ -53,7 +56,7 @@ export function ImportForm({
     <div className="grid gap-4">
       <div className="grid gap-4 rounded-xl border p-5">
         <div className="grid gap-2">
-          <Label htmlFor="import-file">File (.xlsx or .csv, up to 10 MB)</Label>
+          <Label htmlFor="import-file">{t("File (.xlsx or .csv, up to 10 MB)")}</Label>
           <input
             key={inputKey}
             id="import-file"
@@ -77,28 +80,27 @@ export function ImportForm({
             }}
           />
           <span>
-            Replace whole parts lists
+            {t("Replace whole parts lists")}
             <span className="block text-muted-foreground">
-              For each product in the Product parts sheet, rows that are not in the file are removed and the order follows
-              the file. Without this, rows are only added or updated.
+              {t("For each product in the Product parts sheet, rows that are not in the file are removed and the order follows the file. Without this, rows are only added or updated.")}
             </span>
           </span>
         </label>
         <div>
           <Button type="button" onClick={() => send(check)} disabled={!file || pending}>
-            {pending && !preview ? "Checking…" : "Check file"}
+            {pending && !preview ? t("Checking…") : t("Check file")}
           </Button>
         </div>
       </div>
 
       {state.error && (
         <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {state.error}
+          {t.raw(state.error)}
         </p>
       )}
       {state.applied && state.message && (
         <p role="status" className="rounded-md border border-green-600/40 bg-green-600/10 px-3 py-2 text-sm text-green-800 dark:text-green-300">
-          {state.message}
+          {t.raw(state.message)}
         </p>
       )}
       {state.applied && state.preview && <SheetTable preview={state.preview} />}
@@ -108,7 +110,7 @@ export function ImportForm({
           preview={preview}
           pending={pending}
           onImport={() => {
-            if (window.confirm(`Import ${preview.totalChanges} changes from ${preview.fileName}?`)) send(run, preview.sha256);
+            if (window.confirm(t("Import {count} changes from {file}?", { count: preview.totalChanges, file: preview.fileName }))) send(run, preview.sha256);
           }}
         />
       )}
@@ -117,26 +119,27 @@ export function ImportForm({
 }
 
 function SheetTable({ preview }: { preview: ImportPreview }) {
+  const t = useT();
   if (preview.sheets.length === 0) return null;
   return (
     <div className="overflow-x-auto rounded-xl border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
-            <th className="px-3 py-2 font-medium">Sheet</th>
-            <th className="px-3 py-2 font-medium">Data</th>
-            <th className="px-3 py-2 text-right font-medium">Rows</th>
-            <th className="px-3 py-2 text-right font-medium">New</th>
-            <th className="px-3 py-2 text-right font-medium">Updated</th>
-            <th className="px-3 py-2 text-right font-medium">Unchanged</th>
-            <th className="px-3 py-2 text-right font-medium">Removed</th>
+            <th className="px-3 py-2 font-medium">{t("Sheet")}</th>
+            <th className="px-3 py-2 font-medium">{t("Data")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("Rows")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("New")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("Updated")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("Unchanged")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("Removed")}</th>
           </tr>
         </thead>
         <tbody className="divide-y">
           {preview.sheets.map((s) => (
             <tr key={s.sheet}>
               <td className="px-3 py-2">{s.sheet}</td>
-              <td className="px-3 py-2 text-muted-foreground">{KIND_LABELS[s.kind]}</td>
+              <td className="px-3 py-2 text-muted-foreground">{KIND_LABELS[s.kind] ? t(KIND_LABELS[s.kind]) : s.kind}</td>
               <td className="px-3 py-2 text-right">{s.rows}</td>
               <td className="px-3 py-2 text-right">{s.create}</td>
               <td className="px-3 py-2 text-right">{s.update}</td>
@@ -151,19 +154,20 @@ function SheetTable({ preview }: { preview: ImportPreview }) {
 }
 
 function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; pending: boolean; onImport: () => void }) {
+  const t = useT();
   const errors = preview.issues.filter((i) => i.level === "error");
   const warnings = preview.issues.filter((i) => i.level === "warning");
-  const where = (i: { sheet: string; row: number | null }) => [i.sheet, i.row ? `row ${i.row}` : ""].filter(Boolean).join(", ");
+  const where = (i: { sheet: string; row: number | null }) => [i.sheet, i.row ? t("row {row}", { row: i.row }) : ""].filter(Boolean).join(", ");
 
   return (
     <section className="grid gap-4">
-      <h2 className="text-lg font-semibold">Preview: {preview.fileName}</h2>
+      <h2 className="text-lg font-semibold">{t("Preview: {file}", { file: preview.fileName })}</h2>
       <SheetTable preview={preview} />
 
       {errors.length > 0 && (
         <div className="grid gap-2 rounded-xl border border-destructive/40 p-4">
           <p className="font-medium text-destructive">
-            {errors.length} {errors.length === 1 ? "error" : "errors"}. Fix the file and check it again; nothing will be imported.
+            {t("Errors: {count}. Fix the file and check it again; nothing will be imported.", { count: errors.length })}
           </p>
           <IssueList items={errors} where={where} />
         </div>
@@ -171,20 +175,20 @@ function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; p
       {warnings.length > 0 && (
         <div className="grid gap-2 rounded-xl border border-amber-500/50 p-4">
           <p className="font-medium text-amber-700 dark:text-amber-400">
-            {warnings.length} {warnings.length === 1 ? "warning" : "warnings"}
+            {t("Warnings: {count}", { count: warnings.length })}
           </p>
           <IssueList items={warnings} where={where} />
         </div>
       )}
       {preview.totalIssues > preview.issues.length && (
-        <p className="text-sm text-muted-foreground">Showing the first {preview.issues.length} of {preview.totalIssues} messages.</p>
+        <p className="text-sm text-muted-foreground">{t("Showing the first {shown} of {total} messages.", { shown: preview.issues.length, total: preview.totalIssues })}</p>
       )}
 
       {preview.totalChanges === 0 ? (
-        errors.length === 0 && <p className="text-sm text-muted-foreground">No changes: the portal already has this data.</p>
+        errors.length === 0 && <p className="text-sm text-muted-foreground">{t("No changes: the portal already has this data.")}</p>
       ) : (
         <div className="grid gap-2">
-          <h3 className="font-medium">Changes ({preview.totalChanges})</h3>
+          <h3 className="font-medium">{t("Changes ({count})", { count: preview.totalChanges })}</h3>
           <ul className="max-h-96 divide-y overflow-y-auto rounded-xl border text-sm">
             {preview.changes.map((c, i) => (
               <li key={i} className="flex gap-3 px-3 py-1.5">
@@ -197,15 +201,15 @@ function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; p
                         : "w-16 shrink-0 text-muted-foreground"
                   }
                 >
-                  {ACTION_LABELS[c.action]}
+                  {t(ACTION_LABELS[c.action])}
                 </span>
-                <span className="min-w-0 flex-1">{c.text}</span>
+                <span className="min-w-0 flex-1">{t.raw(c.text)}</span>
                 <span className="shrink-0 text-muted-foreground">{where(c)}</span>
               </li>
             ))}
           </ul>
           {preview.totalChanges > preview.changes.length && (
-            <p className="text-sm text-muted-foreground">Showing the first {preview.changes.length} of {preview.totalChanges} changes.</p>
+            <p className="text-sm text-muted-foreground">{t("Showing the first {shown} of {total} changes.", { shown: preview.changes.length, total: preview.totalChanges })}</p>
           )}
         </div>
       )}
@@ -213,7 +217,7 @@ function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; p
       {preview.canApply && (
         <div>
           <Button type="button" onClick={onImport} disabled={pending}>
-            {pending ? "Importing…" : `Import ${preview.totalChanges} changes`}
+            {pending ? t("Importing…") : t("Import {count} changes", { count: preview.totalChanges })}
           </Button>
         </div>
       )}
@@ -222,12 +226,13 @@ function PreviewView({ preview, pending, onImport }: { preview: ImportPreview; p
 }
 
 function IssueList({ items, where }: { items: { sheet: string; row: number | null; message: string }[]; where: (i: { sheet: string; row: number | null }) => string }) {
+  const t = useT();
   return (
     <ul className="grid max-h-72 gap-1 overflow-y-auto text-sm">
       {items.map((item, i) => (
         <li key={i}>
           {where(item) && <span className="text-muted-foreground">{where(item)}: </span>}
-          {item.message}
+          {t.raw(item.message)}
         </li>
       ))}
     </ul>

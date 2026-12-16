@@ -1,10 +1,11 @@
 // Jedna slika (logo brenda, slika kategorije, cover uređaja, slika dela ili slajda): pregled, slanje nove i uklanjanje.
 import { FramedImage } from "@/components/framed-image";
-import { removeSingleImage, uploadSingleImage } from "@/app/admin/images/actions";
+import { removeSingleImage, uploadSingleImage } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "./image-upload";
+import { getT } from "@/lib/i18n/server";
 
-export function SingleImageField({
+export async function SingleImageField({
   owner,
   fileId,
   title,
@@ -17,6 +18,7 @@ export function SingleImageField({
   description?: string;
   ratio?: "tile" | "product";
 }) {
+  const t = await getT();
   return (
     <section className="grid gap-3 rounded-xl border p-4 sm:p-5">
       <div>
@@ -30,16 +32,16 @@ export function SingleImageField({
           </div>
           <form action={removeSingleImage.bind(null, owner)}>
             <Button type="submit" variant="outline" size="sm">
-              Remove
+              {t("Remove")}
             </Button>
           </form>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No image yet.</p>
+        <p className="text-sm text-muted-foreground">{t("No image yet.")}</p>
       )}
       <ImageUpload
         action={uploadSingleImage.bind(null, owner)}
-        label={fileId ? "Replace image" : "Upload image"}
+        label={fileId ? t("Replace image") : t("Upload image")}
       />
     </section>
   );

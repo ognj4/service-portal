@@ -6,20 +6,21 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const PLACEHOLDER = "Search devices, documents and parts";
 const INPUT_CLASS =
   "h-9 border-stone-700 bg-white/10 pl-9 text-stone-100 placeholder:text-stone-400 focus-visible:bg-white/15 dark:bg-white/10";
 
 function SearchField({ id, autoFocus, className }: { id: string; autoFocus?: boolean; className?: string }) {
+  const t = useT();
   return (
     <form action="/search" role="search" className={cn("relative", className)}>
       <label htmlFor={id} className="sr-only">
-        Search the portal
+        {t("Search the portal")}
       </label>
       <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-stone-400" aria-hidden />
-      <SearchSuggest scope="all" id={id} name="q" placeholder={PLACEHOLDER} maxLength={100} autoFocus={autoFocus} className={INPUT_CLASS} />
+      <SearchSuggest scope="all" id={id} name="q" placeholder={t("Search devices, documents and parts")} maxLength={100} autoFocus={autoFocus} className={INPUT_CLASS} />
     </form>
   );
 }
@@ -35,6 +36,7 @@ export function HeaderSearch() {
 
 /** Ikonica za uži ekran: otvara red sa poljem ispod zaglavlja. */
 export function HeaderSearchToggle() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="ml-auto xl:hidden">
@@ -42,7 +44,7 @@ export function HeaderSearchToggle() {
         type="button"
         variant="ghost"
         size="sm"
-        aria-label={open ? "Close search" : "Search"}
+        aria-label={open ? t("Close search") : t("Search")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="text-stone-200 hover:bg-white/10 hover:text-white"

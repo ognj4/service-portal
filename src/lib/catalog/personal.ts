@@ -1,6 +1,6 @@
 // Omiljeni i nedavno gledani uređaji prijavljenog korisnika.
 import "server-only";
-import { db } from "@/lib/db";
+import { contentDb as db } from "@/lib/db";
 import { PRODUCT_CARD, PUBLIC_PRODUCT } from "./queries";
 
 /** Koliko poslednjih gledanih uređaja čuvamo po korisniku. */

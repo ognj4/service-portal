@@ -4,7 +4,8 @@ import { buildPlan, canApply, parseSheets, type Sheet, type Snapshot } from "./p
 
 const sheet = (name: string, rows: string[][]): Sheet => ({ name, rows: rows.map((cells, i) => ({ row: i + 1, cells })) });
 
-const cat = { description: null, sortOrder: 0, status: "ACTIVE" as const };
+const tr = { nameEn: null, nameSl: null, descriptionEn: null, descriptionSl: null };
+const cat = { description: null, ...tr, sortOrder: 0, status: "ACTIVE" as const };
 
 const snapshot = (): Snapshot => ({
   brands: [
@@ -13,6 +14,8 @@ const snapshot = (): Snapshot => ({
       name: "Villager",
       slug: "villager",
       description: null,
+      descriptionEn: null,
+      descriptionSl: null,
       sortOrder: 0,
       status: "ACTIVE",
       categories: [
@@ -30,6 +33,7 @@ const snapshot = (): Snapshot => ({
       name: "Cultivator",
       modelDesignation: "VTB 850",
       brandId: "b1",
+      ...tr,
       description: null,
       oemDesignation: null,
       oemManufacturer: null,
@@ -44,8 +48,8 @@ const snapshot = (): Snapshot => ({
     },
   ],
   parts: [
-    { id: "s1", partNumber: "A-1", name: "Screw", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
-    { id: "s2", partNumber: "A-2", name: "Nut", description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
+    { id: "s1", partNumber: "A-1", name: "Screw", ...tr, description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
+    { id: "s2", partNumber: "A-2", name: "Nut", ...tr, description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
   ],
   supersessions: [["A-2", "A-1"]],
   webshops: [{ id: "w1", name: "Webshop SI" }],
@@ -106,6 +110,29 @@ describe("buildPlan", () => {
     expect(result.operations.updateCategories).toEqual([{ id: "c2", data: { sortOrder: 5 } }]);
     expect(result.operations.createProducts[0]).toMatchObject({ brandId: "new:brand:nova", categoryId: "new:category:new:brand:nova:saws" });
     expect(result.sheets.map((s) => s.kind)).toEqual(["brands", "categories", "products"]);
+  });
+
+  it("imports EN and SI translations from their columns", () => {
+    const result = plan([
+      sheet("Categories", [
+        ["Brand", "Category", "Naziv EN", "Name SI", "Opis_en"],
+        ["Villager", "Garden tools > Hedge trimmers", "Hedge trimmers", "Škarje za živo mejo", "For hedges"],
+        ["Villager", "Garden tools > Cultivators", "Cultivators", "", ""],
+      ]),
+      sheet("Parts", [
+        ["Part number", "Name", "Name EN", "Description SL"],
+        ["A-1", "", "Screw", "-"],
+        ["B-1", "Opruga", "Spring", ""],
+      ]),
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.operations.createCategories).toMatchObject([
+      { name: "Hedge trimmers", nameEn: "Hedge trimmers", nameSl: "Škarje za živo mejo", descriptionEn: "For hedges", descriptionSl: null },
+    ]);
+    expect(result.operations.updateCategories).toEqual([{ id: "c2", data: { nameEn: "Cultivators" } }]);
+    // "-" briše prevod koji ne postoji: nema izmene.
+    expect(result.operations.updateParts).toEqual([{ id: "s1", data: { nameEn: "Screw" } }]);
+    expect(result.operations.createParts).toMatchObject([{ partNumber: "B-1", nameEn: "Spring", nameSl: null }]);
   });
 
   it("rejects a brand address that is taken and an unknown brand", () => {

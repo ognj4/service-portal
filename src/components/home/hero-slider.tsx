@@ -8,10 +8,12 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import type { HeroSlide } from "@/lib/slides/home-slides";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 const INTERVAL_MS = 6000;
 
 export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = slides.length;
@@ -29,7 +31,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="News"
+      aria-label={t("News")}
       className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-stone-700 bg-stone-800 shadow-lg"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -41,7 +43,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
           key={slide.id}
           role="group"
           aria-roledescription="slide"
-          aria-label={`${i + 1} of ${count}`}
+          aria-label={t("{number} of {count}", { number: i + 1, count })}
           aria-hidden={i !== index}
           className={cn(
             "absolute inset-0 transition-opacity duration-700",
@@ -61,7 +63,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
               <button
                 key={slide.id}
                 type="button"
-                aria-label={`Show slide ${i + 1}`}
+                aria-label={t("Show slide {number}", { number: i + 1 })}
                 aria-current={i === index}
                 onClick={() => go(i)}
                 className={cn(
@@ -120,12 +122,13 @@ function SlideBody({ slide, active }: { slide: HeroSlide; active: boolean }) {
 }
 
 function ArrowButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const t = useT();
   const Icon = side === "left" ? ChevronLeft : ChevronRight;
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={side === "left" ? "Previous slide" : "Next slide"}
+      aria-label={side === "left" ? t("Previous slide") : t("Next slide")}
       className={cn(
         "absolute top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-primary",
         side === "left" ? "left-3" : "right-3",

@@ -8,8 +8,9 @@ import type { ShopLink } from "@/lib/webshops/queries";
 import { partPath } from "@/lib/catalog/links";
 import { PART_STATUS_LABELS } from "@/lib/parts/parts";
 import type { PartStatus } from "@/generated/prisma/enums";
+import { getT } from "@/lib/i18n/server";
 
-export function CompatiblePartsList({
+export async function CompatiblePartsList({
   id,
   parts,
   shopLinks,
@@ -19,22 +20,23 @@ export function CompatiblePartsList({
   shopLinks: Record<string, ShopLink[]>;
 }) {
   if (parts.length === 0) return null;
+  const t = await getT();
   return (
     <section id={id} className="grid scroll-mt-20 gap-3">
       <div className="grid gap-1">
         <SectionTitle icon={Puzzle} count={parts.length}>
-          Other compatible parts
+          {t("Other compatible parts")}
         </SectionTitle>
-        <p className="text-sm text-muted-foreground">Parts that also fit this device but are not shown on its drawings.</p>
+        <p className="text-sm text-muted-foreground">{t("Parts that also fit this device but are not shown on its drawings.")}</p>
       </div>
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-muted-foreground">
             <tr>
-              <th className="px-4 py-2 font-medium">Part number</th>
-              <th className="px-4 py-2 font-medium">Name</th>
-              <th className="px-4 py-2 font-medium">Status</th>
-              <th className="px-4 py-2 text-right font-medium">Webshop</th>
+              <th className="px-4 py-2 font-medium">{t("Part number")}</th>
+              <th className="px-4 py-2 font-medium">{t("Name")}</th>
+              <th className="px-4 py-2 font-medium">{t("Status")}</th>
+              <th className="px-4 py-2 text-right font-medium">{t("Webshop")}</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -51,7 +53,7 @@ export function CompatiblePartsList({
                   </Link>
                 </td>
                 <td className="px-4 py-2.5">
-                  <StatusPill active={part.status === "ACTIVE"}>{PART_STATUS_LABELS[part.status]}</StatusPill>
+                  <StatusPill active={part.status === "ACTIVE"}>{t(PART_STATUS_LABELS[part.status])}</StatusPill>
                 </td>
                 <td className="px-4 py-2.5 text-right">
                   <BuyButton links={shopLinks[part.id] ?? []} />

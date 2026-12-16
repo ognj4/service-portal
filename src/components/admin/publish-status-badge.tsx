@@ -1,3 +1,5 @@
+"use client";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { PUBLISH_LABELS } from "@/lib/catalog/product";
 import type { PublishStatus } from "@/generated/prisma/enums";
@@ -9,9 +11,10 @@ const STYLES: Record<PublishStatus, string> = {
 };
 
 export function PublishStatusBadge({ status }: { status: PublishStatus }) {
+  const t = useT();
   return (
     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", STYLES[status])}>
-      {PUBLISH_LABELS[status]}
+      {t(PUBLISH_LABELS[status])}
     </span>
   );
 }

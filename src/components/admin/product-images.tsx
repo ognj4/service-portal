@@ -1,24 +1,26 @@
 // Slike uređaja: mreža sličica sa dugmićima i forma za nove slike.
 import { FramedImage } from "@/components/framed-image";
-import { arrangeImage, deleteImage, setImageAlt, uploadProductImages } from "@/app/admin/images/actions";
+import { arrangeImage, deleteImage, setImageAlt, uploadProductImages } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "./confirm-button";
 import { ImageUpload } from "./image-upload";
+import { getT } from "@/lib/i18n/server";
 
 type ProductImage = { id: string; fileId: string; alt: string | null; isPrimary: boolean };
 
-export function ProductImages({ productId, images }: { productId: string; images: ProductImage[] }) {
+export async function ProductImages({ productId, images }: { productId: string; images: ProductImage[] }) {
+  const t = await getT();
   return (
     <section className="grid gap-4">
       <div>
-        <h2 className="text-lg font-semibold">Images</h2>
+        <h2 className="text-lg font-semibold">{t("Images")}</h2>
         <p className="text-sm text-muted-foreground">
-          Gallery on the product page. The main image is used in lists when there is no cover image. Use the arrows to change the order.
+          {t("Gallery on the product page. The main image is used in lists when there is no cover image. Use the arrows to change the order.")}
         </p>
       </div>
       {images.length === 0 ? (
-        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No images yet.</p>
+        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{t("No images yet.")}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {images.map((image, index) => (
@@ -27,36 +29,36 @@ export function ProductImages({ productId, images }: { productId: string; images
                 <FramedImage fileId={image.fileId} alt={image.alt ?? ""} className="rounded-md border" />
                 {image.isPrimary && (
                   <span className="absolute top-2 left-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                    Main
+                    {t("Main")}
                   </span>
                 )}
               </div>
               <form action={setImageAlt.bind(null, image.id)} className="flex gap-2">
                 <label htmlFor={`alt-${image.id}`} className="sr-only">
-                  Description
+                  {t("Description")}
                 </label>
                 <Input
                   id={`alt-${image.id}`}
                   name="alt"
                   defaultValue={image.alt ?? ""}
-                  placeholder="Short description"
+                  placeholder={t("Short description")}
                   maxLength={200}
                   className="h-8"
                 />
                 <Button type="submit" size="sm" variant="outline">
-                  Save
+                  {t("Save")}
                 </Button>
               </form>
               <div className="flex flex-wrap gap-1">
                 {!image.isPrimary && (
                   <form action={arrangeImage.bind(null, image.id, "primary")}>
                     <Button type="submit" size="sm" variant="outline">
-                      Make main
+                      {t("Make main")}
                     </Button>
                   </form>
                 )}
                 <form action={arrangeImage.bind(null, image.id, "earlier")}>
-                  <Button type="submit" size="sm" variant="ghost" disabled={index === 0} aria-label="Move earlier">
+                  <Button type="submit" size="sm" variant="ghost" disabled={index === 0} aria-label={t("Move earlier")}>
                     ←
                   </Button>
                 </form>
@@ -66,7 +68,7 @@ export function ProductImages({ productId, images }: { productId: string; images
                     size="sm"
                     variant="ghost"
                     disabled={index === images.length - 1}
-                    aria-label="Move later"
+                    aria-label={t("Move later")}
                   >
                     →
                   </Button>
@@ -76,9 +78,9 @@ export function ProductImages({ productId, images }: { productId: string; images
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
-                    confirmText="Delete this image? This cannot be undone."
+                    confirmText={t("Delete this image? This cannot be undone.")}
                   >
-                    Delete
+                    {t("Delete")}
                   </ConfirmButton>
                 </form>
               </div>
@@ -89,7 +91,7 @@ export function ProductImages({ productId, images }: { productId: string; images
       <ImageUpload
         action={uploadProductImages.bind(null, productId)}
         multiple
-        label="Add images"
+        label={t("Add images")}
       />
     </section>
   );

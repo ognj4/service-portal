@@ -5,9 +5,11 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import { cn } from "@/lib/utils";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageWindow, type ListQuery } from "@/lib/admin/list";
 import { AutoSubmitSelect } from "@/components/catalog/auto-submit-select";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 /** Padajući meni za sortiranje. `hidden` su trenutni filteri koji ostaju posle promene. */
-export function SortSelect({
+export async function SortSelect({
   action,
   value,
   options,
@@ -15,9 +17,10 @@ export function SortSelect({
 }: {
   action: string;
   value: string;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; label: MessageKey }[];
   hidden: ListQuery;
 }) {
+  const t = await getT();
   return (
     <form action={action} className="flex items-center gap-2 text-sm">
       {Object.entries(hidden).map(([key, v]) =>
@@ -26,7 +29,7 @@ export function SortSelect({
         ),
       )}
       <label htmlFor="sort" className="whitespace-nowrap text-muted-foreground">
-        Sort by
+        {t("Sort by")}
       </label>
       <AutoSubmitSelect
         id="sort"
@@ -36,13 +39,13 @@ export function SortSelect({
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </AutoSubmitSelect>
       <noscript>
         <button type="submit" className="rounded-md border px-3 py-1.5">
-          Sort
+          {t("Sort")}
         </button>
       </noscript>
     </form>
@@ -100,35 +103,34 @@ function PageLink({
  * Paginacija: « ‹ 1 … 5 6 [7] 8 9 … 20 › » + "Showing 301–350 of 973" + izbor 25/50/100 po strani.
  * `href` pravi link sa trenutnim filterima i datim izmenama.
  */
-export function ListPagination({
+export async function ListPagination({
   page,
   pageCount,
   pageSize,
   total,
-  noun,
   href,
 }: {
   page: number;
   pageCount: number;
   pageSize: number;
   total: number;
-  noun: string;
   href: (changes: ListQuery) => string;
 }) {
   if (total === 0) return null;
+  const t = await getT();
   const from = Math.min(total, (page - 1) * pageSize + 1);
   const to = Math.min(total, page * pageSize);
   return (
-    <nav aria-label="Pagination" className="flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+    <nav aria-label={t("Pagination")} className="flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <span className="text-muted-foreground">
-        {page > pageCount ? `Page ${page} is empty` : `Showing ${from}–${to} of ${total} ${noun}`}
+        {page > pageCount ? t("Page {page} is empty", { page }) : t("Showing {from}–{to} of {total}", { from, to, total })}
       </span>
       {pageCount > 1 && (
         <div className="flex flex-wrap items-center gap-1">
-          <PageLink href={href({ page: 1 })} disabled={page <= 1} label="First page">
+          <PageLink href={href({ page: 1 })} disabled={page <= 1} label={t("First page")}>
             <ChevronsLeft className="size-4" />
           </PageLink>
-          <PageLink href={href({ page: page - 1 })} disabled={page <= 1} label="Previous page">
+          <PageLink href={href({ page: page - 1 })} disabled={page <= 1} label={t("Previous page")}>
             <ChevronLeft className="size-4" />
           </PageLink>
           {pageWindow(page, pageCount).map((p, index) =>
@@ -137,23 +139,23 @@ export function ListPagination({
                 …
               </span>
             ) : (
-              <PageLink key={p} href={href({ page: p })} active={p === page} label={`Page ${p}`}>
+              <PageLink key={p} href={href({ page: p })} active={p === page} label={t("Page {page}", { page: p })}>
                 {p}
               </PageLink>
             ),
           )}
-          <PageLink href={href({ page: page + 1 })} disabled={page >= pageCount} label="Next page">
+          <PageLink href={href({ page: page + 1 })} disabled={page >= pageCount} label={t("Next page")}>
             <ChevronRight className="size-4" />
           </PageLink>
-          <PageLink href={href({ page: pageCount })} disabled={page >= pageCount} label="Last page">
+          <PageLink href={href({ page: pageCount })} disabled={page >= pageCount} label={t("Last page")}>
             <ChevronsRight className="size-4" />
           </PageLink>
         </div>
       )}
       <div className="flex items-center gap-1">
-        <span className="mr-1 text-muted-foreground">Per page</span>
+        <span className="mr-1 text-muted-foreground">{t("Per page")}</span>
         {PAGE_SIZES.map((size) => (
-          <PageLink key={size} href={href({ size: size === DEFAULT_PAGE_SIZE ? undefined : size })} active={size === pageSize} label={`${size} per page`}>
+          <PageLink key={size} href={href({ size: size === DEFAULT_PAGE_SIZE ? undefined : size })} active={size === pageSize} label={t("{size} per page", { size })}>
             {size}
           </PageLink>
         ))}

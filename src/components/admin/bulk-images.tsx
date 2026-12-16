@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { byPosition, summarize, type ImageFile, type PlanRow } from "@/lib/images/bulk";
 import { formatBytes, IMAGE_ACCEPT } from "@/lib/storage/file-type";
+import { useT } from "@/lib/i18n/client";
 
 type Upload = { state: "waiting" | "uploading" | "done" | "skipped" | "error"; message?: string };
 type Filter = "all" | "ready" | "skip" | "error";
@@ -26,6 +27,7 @@ export function BulkImages({
   upload: (formData: FormData) => Promise<{ imageId?: string; skipped?: string; error?: string }>;
   keepOnly: (productId: string, keepIds: string[]) => Promise<{ removed?: number; error?: string }>;
 }) {
+  const t = useT();
   const [files, setFiles] = useState<File[]>([]);
   const [replace, setReplace] = useState(false);
   const [rows, setRows] = useState<PlanRow[]>([]);
@@ -61,16 +63,16 @@ export function BulkImages({
       try {
         const infos: ImageFile[] = [];
         for (const [i, f] of files.entries()) {
-          if (i % 25 === 0) setBusy(`Reading files… ${i} of ${files.length}`);
+          if (i % 25 === 0) setBusy(t("Reading files… {done} of {total}", { done: i, total: files.length }));
           infos.push({ name: f.name, size: f.size, sha256: await sha256(f) });
         }
-        setBusy("Matching codes…");
+        setBusy(t("Matching codes…"));
         const result = await plan({ files: infos, replace: replaceExisting });
-        if (result.error) setError(result.error);
+        if (result.error) setError(t.raw(result.error));
         setRows(result.rows ?? []);
         setFilter("all");
       } catch {
-        setError("Could not read the files. Try again.");
+        setError(t("Could not read the files. Try again."));
       } finally {
         setBusy(null);
       }
@@ -124,22 +126,22 @@ export function BulkImages({
               }
             } catch {
               failed = true;
-              set(row.fileName, { state: "error", message: "Upload failed. Try again." });
+              set(row.fileName, { state: "error", message: t("Upload failed. Try again.") });
             }
             done++;
-            setBusy(`Uploading… ${done} of ${ready.length}`);
+            setBusy(t("Uploading… {done} of {total}", { done, total: ready.length }));
           }
           const first = group[0];
           if (replace && first.kind === "product" && newIds.length > 0) {
-            if (failed) extra.push(`${first.targetName} (${first.targetCode}): some images failed, so the old images were kept.`);
+            if (failed) extra.push(`${first.targetName} (${first.targetCode}): ${t("some images failed, so the old images were kept.")}`);
             else {
-              const result = await keepOnly(first.targetId!, newIds).catch(() => ({ error: "Could not remove the old images." }));
-              if (result.error) extra.push(`${first.targetName} (${first.targetCode}): ${result.error}`);
+              const result = await keepOnly(first.targetId!, newIds).catch(() => ({ error: t("Could not remove the old images.") }));
+              if (result.error) extra.push(`${first.targetName} (${first.targetCode}): ${t.raw(result.error)}`);
             }
           }
         }
       };
-      setBusy(`Uploading… 0 of ${ready.length}`);
+      setBusy(t("Uploading… {done} of {total}", { done: 0, total: ready.length }));
       await Promise.all(Array.from({ length: PARALLEL }, worker));
       setNotes(extra);
       setBusy(null);
@@ -165,8 +167,8 @@ export function BulkImages({
           }}
           className={`grid cursor-pointer place-items-center gap-1 rounded-lg border-2 border-dashed p-8 text-center text-sm ${dragging ? "border-primary bg-primary/5" : "border-input"}`}
         >
-          <span className="font-medium">Drop images here or click to choose</span>
-          <span className="text-muted-foreground">JPG, PNG or WebP, up to 10 MB each. Select all files in a folder with Ctrl+A.</span>
+          <span className="font-medium">{t("Drop images here or click to choose")}</span>
+          <span className="text-muted-foreground">{t("JPG, PNG or WebP, up to 10 MB each. Select all files in a folder with Ctrl+A.")}</span>
           <input
             id="bulk-images"
             type="file"
@@ -179,7 +181,7 @@ export function BulkImages({
         </label>
         {files.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {files.length} files, {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
+            {t.n(files.length, "{n} files")}, {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
           </p>
         )}
         <label className="flex items-start gap-2 text-sm">
@@ -194,23 +196,22 @@ export function BulkImages({
             }}
           />
           <span>
-            Replace current product images
+            {t("Replace current product images")}
             <span className="block text-muted-foreground">
-              Off: new images are added after the existing ones. On: matched products keep only the new images (old ones are
-              removed after all new ones are uploaded). A part always gets the new image.
+              {t("Off: new images are added after the existing ones. On: matched products keep only the new images (old ones are removed after all new ones are uploaded). A part always gets the new image.")}
             </span>
           </span>
         </label>
         <div>
           <Button type="button" onClick={() => makePlan(replace)} disabled={files.length === 0 || !!busy || started}>
-            Match images
+            {t("Match images")}
           </Button>
         </div>
       </div>
 
       {error && (
         <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {t.raw(error)}
         </p>
       )}
       {notes.length > 0 && (
@@ -224,23 +225,23 @@ export function BulkImages({
       {rows.length > 0 && (
         <section className="grid gap-3">
           <p className="text-sm">
-            <strong>{summary.ready}</strong> images ready for <strong>{summary.products}</strong> products
-            {summary.parts > 0 && (
-              <>
-                {" "}
-                and <strong>{summary.parts}</strong> parts
-              </>
+            {t("Ready to upload: {images} for {products}", {
+              images: t.n(summary.ready, "{n} images"),
+              products: t.n(summary.products, "{n} products"),
+            })}
+            {summary.parts > 0 && ` ${t("and {parts}", { parts: t.n(summary.parts, "{n} parts") })}`}.
+            {summary.skipped > 0 && ` ${t("Skipped: {count}.", { count: summary.skipped })}`}
+            {summary.errors > 0 && (
+              <span className="text-destructive"> {t("Not matched or not valid: {count}.", { count: summary.errors })}</span>
             )}
-            .{summary.skipped > 0 && ` ${summary.skipped} skipped.`}
-            {summary.errors > 0 && <span className="text-destructive"> {summary.errors} not matched or not valid.</span>}
           </p>
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter">
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Filter")}>
             {(
               [
-                ["all", `All (${rows.length})`],
-                ["ready", `Ready (${summary.ready})`],
-                ["skip", `Skipped (${summary.skipped})`],
-                ["error", `Problems (${summary.errors})`],
+                ["all", t("All ({count})", { count: rows.length })],
+                ["ready", t("Ready ({count})", { count: summary.ready })],
+                ["skip", t("Skipped ({count})", { count: summary.skipped })],
+                ["error", t("Problems ({count})", { count: summary.errors })],
               ] as const
             ).map(([value, label]) => (
               <Button key={value} type="button" size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>
@@ -253,10 +254,10 @@ export function BulkImages({
               <thead className="bg-muted/50 text-left">
                 <tr>
                   <th className="w-16 px-2 py-2" />
-                  <th className="px-2 py-2 font-medium">File</th>
-                  <th className="px-2 py-2 font-medium">Goes to</th>
-                  <th className="w-16 px-2 py-2 font-medium">Image</th>
-                  <th className="px-2 py-2 font-medium">Status</th>
+                  <th className="px-2 py-2 font-medium">{t("File")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Goes to")}</th>
+                  <th className="w-16 px-2 py-2 font-medium">{t("Image")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -281,7 +282,7 @@ export function BulkImages({
                           >
                             {row.targetName}
                             <span className="block text-xs text-muted-foreground">
-                              {row.kind === "part" ? "Part" : "Product"} {row.targetCode}
+                              {row.kind === "part" ? t("Part") : t("Product")} {row.targetCode}
                             </span>
                           </Link>
                         ) : (
@@ -301,13 +302,14 @@ export function BulkImages({
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={onUpload} disabled={!!busy || started || summary.ready === 0}>
-              Upload {summary.ready} images
+              {t("Upload {images}", { images: t.n(summary.ready, "{n} images") })}
             </Button>
             {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
             {!busy && started && (
               <span className="text-sm">
-                {doneCount} uploaded{failedCount > 0 && <span className="text-destructive">, {failedCount} failed</span>}. Choose
-                the files again to upload more.
+                {t("Uploaded: {count}", { count: doneCount })}
+                {failedCount > 0 && <span className="text-destructive">, {t("failed: {count}", { count: failedCount })}</span>}.{" "}
+                {t("Choose the files again to upload more.")}
               </span>
             )}
           </div>
@@ -319,16 +321,17 @@ export function BulkImages({
 }
 
 function StatusText({ row, upload }: { row: PlanRow; upload?: Upload }) {
-  if (upload?.state === "uploading") return <span className="text-muted-foreground">Uploading…</span>;
-  if (upload?.state === "done") return <span className="text-green-700 dark:text-green-400">Uploaded</span>;
-  if (upload?.state === "skipped") return <span className="text-muted-foreground">Skipped: {upload.message}</span>;
-  if (upload?.state === "error") return <span className="text-destructive">{upload.message}</span>;
-  if (row.status === "error") return <span className="text-destructive">{row.message}</span>;
-  if (row.status === "skip") return <span className="text-muted-foreground">Skipped: {row.message}</span>;
+  const t = useT();
+  if (upload?.state === "uploading") return <span className="text-muted-foreground">{t("Uploading…")}</span>;
+  if (upload?.state === "done") return <span className="text-green-700 dark:text-green-400">{t("Uploaded")}</span>;
+  if (upload?.state === "skipped") return <span className="text-muted-foreground">{t("Skipped: {reason}", { reason: t.raw(upload.message ?? "") })}</span>;
+  if (upload?.state === "error") return <span className="text-destructive">{t.raw(upload.message ?? "")}</span>;
+  if (row.status === "error") return <span className="text-destructive">{t.raw(row.message ?? "")}</span>;
+  if (row.status === "skip") return <span className="text-muted-foreground">{t("Skipped: {reason}", { reason: t.raw(row.message ?? "") })}</span>;
   return (
     <span>
-      Ready
-      {row.message && <span className="block text-amber-700 dark:text-amber-400">{row.message}</span>}
+      {t("Ready")}
+      {row.message && <span className="block text-amber-700 dark:text-amber-400">{t.raw(row.message)}</span>}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 // Pravila za forme (Zod). Ista pravila važe na serveru bez obzira šta browser pošalje.
-// Poruke su na engleskom jer je ceo interfejs na engleskom (specifikacija, odeljak 5).
+// Poruke su engleski tekst; prikazuju se prevedene preko kataloga (src/lib/i18n/catalog/auth.ts).
 import * as z from "zod";
 
 export const PASSWORD_MIN_LENGTH = 10;

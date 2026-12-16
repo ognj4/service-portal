@@ -1,11 +1,12 @@
 // Deo admin stranice: obavesti korisnike (u portalu i mejlom) i status slanja mejlova.
 import { db } from "@/lib/db";
 import { emailConfigured, emailStats } from "@/lib/notifications/notifications";
-import { resendEmails } from "@/app/admin/notifications/actions";
+import { resendEmails } from "@/app/[lang]/admin/notifications/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { getT } from "@/lib/i18n/server";
 
-const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const DATE_TIME = { dateStyle: "medium", timeStyle: "short" } as const;
 
 export async function NotificationPanel({
   notificationId,
@@ -23,28 +24,31 @@ export async function NotificationPanel({
   /** Šta se najavljuje, npr. "this service info" ili "version 2.0". */
   what: string;
 }) {
+  const t = await getT();
   const configured = emailConfigured();
   const notConfigured = !configured && (
     <p className="text-sm text-amber-700">
-      Email is not set up yet (SMTP settings are missing), so emails wait and are sent once it is set up.
+      {t("Email is not set up yet (SMTP settings are missing), so emails wait and are sent once it is set up.")}
     </p>
   );
 
   if (!notificationId) {
     if (!published) {
-      return <p className="text-sm text-muted-foreground">Publish first, then you can notify users about {what}.</p>;
+      return <p className="text-sm text-muted-foreground">{t("Publish first, then you can notify users about {what}.", { what })}</p>;
     }
     const recipients = await db.user.count({ where: { status: "ACTIVE", emailNotifications: true } });
     return (
       <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">
-          Users get a notification in the portal, and {recipients} {recipients === 1 ? "user gets" : "users get"} an
-          email. You can notify only once about {what}.
+          {t("Users get a notification in the portal, and an email goes to {users}. You can notify only once about {what}.", {
+            users: t.n(recipients, "{n} users"),
+            what,
+          })}
         </p>
         {notConfigured}
         <form action={notifyAction}>
-          <ConfirmButton size="sm" confirmText={`Notify all users about ${what}?`}>
-            Notify users
+          <ConfirmButton size="sm" confirmText={t("Notify all users about {what}?", { what })}>
+            {t("Notify users")}
           </ConfirmButton>
         </form>
       </div>
@@ -61,14 +65,18 @@ export async function NotificationPanel({
   return (
     <div className="grid gap-2">
       <p className="text-sm">
-        Users were notified on {notification && dateTime.format(notification.createdAt)}
-        {notification?.createdBy && ` by ${notification.createdBy.username}`}.
+        {notification?.createdBy
+          ? t("Users were notified on {date} by {user}.", {
+              date: t.date(notification.createdAt, DATE_TIME),
+              user: notification.createdBy.username,
+            })
+          : notification && t("Users were notified on {date}.", { date: t.date(notification.createdAt, DATE_TIME) })}
       </p>
       <p className="text-sm text-muted-foreground">
-        Emails: {stats.sent} sent
-        {stats.pending > 0 && `, ${stats.pending} waiting`}
-        {stats.failed > 0 && <span className="text-destructive">, {stats.failed} failed</span>}
-        {stats.sending && " · sending now (refresh to see progress)"}
+        {t("Emails: {count} sent", { count: stats.sent })}
+        {stats.pending > 0 && `, ${t("{count} waiting", { count: stats.pending })}`}
+        {stats.failed > 0 && <span className="text-destructive">, {t("{count} failed", { count: stats.failed })}</span>}
+        {stats.sending && ` · ${t("sending now (refresh to see progress)")}`}
       </p>
       {(stats.pending > 0 || stats.failed > 0) && notConfigured}
       {configured && !stats.sending && (stats.pending > 0 || stats.failed > 0) && (
@@ -76,14 +84,14 @@ export async function NotificationPanel({
           {stats.failed > 0 && (
             <form action={resendEmails.bind(null, notificationId, true, path)}>
               <Button type="submit" size="sm" variant="outline">
-                Retry failed emails
+                {t("Retry failed emails")}
               </Button>
             </form>
           )}
           {stats.pending > 0 && (
             <form action={resendEmails.bind(null, notificationId, false, path)}>
               <Button type="submit" size="sm" variant="outline">
-                Send waiting emails
+                {t("Send waiting emails")}
               </Button>
             </form>
           )}

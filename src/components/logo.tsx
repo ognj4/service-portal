@@ -1,5 +1,6 @@
 // Znak portala: list dokumentacije sa zupčanikom (servis). Isti crtež je i ikonica u tabu
 // (src/app/icon.svg, favicon.ico, apple-icon.png); ako se menja, promeni i te fajlove.
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 export function LogoMark({ className }: { className?: string }) {
@@ -13,11 +14,12 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+export async function Logo({ className }: { className?: string }) {
+  const t = await getT();
   return (
     <span className={cn("flex items-center gap-2", className)}>
       <LogoMark />
-      <span className="font-semibold whitespace-nowrap">Service Portal</span>
+      <span className="font-semibold whitespace-nowrap">{t("Service Portal")}</span>
     </span>
   );
 }

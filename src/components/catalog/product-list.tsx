@@ -5,8 +5,10 @@ import { Package } from "lucide-react";
 import { LIFECYCLE_LABELS } from "@/lib/catalog/product";
 import type { ProductCardData } from "@/lib/catalog/queries";
 import { productPath } from "@/lib/catalog/links";
+import { getT } from "@/lib/i18n/server";
 
-export function ProductList({ products, showBrand }: { products: ProductCardData[]; showBrand?: boolean }) {
+export async function ProductList({ products, showBrand }: { products: ProductCardData[]; showBrand?: boolean }) {
+  const t = await getT();
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => {
@@ -24,7 +26,7 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
               ) : (
                 <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-gradient-to-br from-stone-100 to-stone-200 text-stone-400">
                   <Package className="size-10" aria-hidden />
-                  <span className="text-xs">No image</span>
+                  <span className="text-xs">{t("No image")}</span>
                 </div>
               )}
               <div className="grid gap-1 border-t p-3">
@@ -34,7 +36,7 @@ export function ProductList({ products, showBrand }: { products: ProductCardData
                   {product.modelDesignation} · <span className="font-mono">{product.articleNumber}</span>
                 </span>
                 {product.lifecycleStatus === "DISCONTINUED" && (
-                  <span className="text-xs font-medium text-amber-700">{LIFECYCLE_LABELS.DISCONTINUED}</span>
+                  <span className="text-xs font-medium text-amber-700">{t(LIFECYCLE_LABELS.DISCONTINUED)}</span>
                 )}
               </div>
             </Link>

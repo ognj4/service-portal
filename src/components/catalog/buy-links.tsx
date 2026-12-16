@@ -3,9 +3,11 @@
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ShopLink } from "@/lib/webshops/queries";
+import { getT } from "@/lib/i18n/server";
 
-export function BuyLinks({ links }: { links: ShopLink[] }) {
+export async function BuyLinks({ links }: { links: ShopLink[] }) {
   if (links.length === 0) return null;
+  const t = await getT();
   const own = links.filter((l) => l.own);
   const other = links.filter((l) => !l.own);
   return (
@@ -13,13 +15,13 @@ export function BuyLinks({ links }: { links: ShopLink[] }) {
       {own.map((link) => (
         <Button key={link.webshop} asChild>
           <a href={link.url} target="_blank" rel="noopener noreferrer">
-            Buy{own.length > 1 ? ` · ${link.webshop}` : ""} <ExternalLink />
+            {t("Buy")}{own.length > 1 ? ` · ${link.webshop}` : ""} <ExternalLink />
           </a>
         </Button>
       ))}
       {other.length > 0 && (
         <span className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">{own.length > 0 ? "Other markets:" : "Buy in:"}</span>
+          <span className="text-muted-foreground">{own.length > 0 ? t("Other markets:") : t("Buy in:")}</span>
           {other.map((link) => (
             <a
               key={link.webshop}

@@ -1,6 +1,8 @@
 "use client";
 // Dugmad za akcije nad korisnikom. Vidi se samo ono što je dozvoljeno,
 // ali server svejedno ponovo proverava svaku akciju (src/app/admin/users/actions.ts).
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { useState, useTransition } from "react";
 import {
   approveUser,
@@ -9,7 +11,7 @@ import {
   reactivateUser,
   resetPassword,
   type AdminActionState,
-} from "@/app/admin/users/actions";
+} from "@/app/[lang]/admin/users/actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
@@ -23,13 +25,14 @@ type Allowed = {
   changeRole: boolean;
 };
 
-const ROLE_OPTIONS: { value: Role; label: string }[] = [
+const ROLE_OPTIONS: { value: Role; label: MessageKey }[] = [
   { value: "USER", label: "Registered user" },
   { value: "ADMIN", label: "Admin" },
   { value: "SUPER_ADMIN", label: "Super Admin" },
 ];
 
 export function UserActions({ userId, role, allowed }: { userId: string; role: Role; allowed: Allowed }) {
+  const t = useT();
   const [state, setState] = useState<AdminActionState>({});
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<"deactivate" | "reset" | null>(null);
@@ -44,7 +47,7 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
   if (nothingAllowed) {
     return (
       <p className="text-sm text-muted-foreground">
-        You cannot change this account. Admins manage registered users; only a Super Admin manages admins.
+        {t("You cannot change this account. Admins manage registered users; only a Super Admin manages admins.")}
       </p>
     );
   }
@@ -61,32 +64,32 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
       <div className="flex flex-wrap gap-2">
         {allowed.approve && (
           <Button disabled={pending} onClick={() => run(() => approveUser(userId))}>
-            Approve
+            {t("Approve")}
           </Button>
         )}
         {allowed.reactivate && (
           <Button disabled={pending} onClick={() => run(() => reactivateUser(userId))}>
-            Reactivate
+            {t("Reactivate")}
           </Button>
         )}
         {allowed.resetPassword &&
           (confirming === "reset" ? (
             <Button variant="secondary" disabled={pending} onClick={() => run(() => resetPassword(userId))}>
-              Confirm password reset
+              {t("Confirm password reset")}
             </Button>
           ) : (
             <Button variant="outline" disabled={pending} onClick={() => setConfirming("reset")}>
-              Reset password
+              {t("Reset password")}
             </Button>
           ))}
         {allowed.deactivate &&
           (confirming === "deactivate" ? (
             <Button variant="destructive" disabled={pending} onClick={() => run(() => deactivateUser(userId))}>
-              Confirm deactivation
+              {t("Confirm deactivation")}
             </Button>
           ) : (
             <Button variant="outline" disabled={pending} onClick={() => setConfirming("deactivate")}>
-              {allowed.approve ? "Reject" : "Deactivate"}
+              {allowed.approve ? t("Reject") : t("Deactivate")}
             </Button>
           ))}
       </div>
@@ -94,7 +97,7 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
       {allowed.changeRole && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="grid gap-2">
-            <Label htmlFor="role">Role</Label>
+            <Label htmlFor="role">{t("Role")}</Label>
             <select
               id="role"
               value={newRole}
@@ -103,7 +106,7 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
             >
               {ROLE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -113,7 +116,7 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
             disabled={pending || newRole === role}
             onClick={() => run(() => changeRole(userId, newRole))}
           >
-            Save role
+            {t("Save role")}
           </Button>
         </div>
       )}

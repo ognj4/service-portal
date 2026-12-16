@@ -25,6 +25,28 @@ const partNumber: ColumnDef = {
 };
 
 const description: ColumnDef = { key: "description", label: "Description", aliases: ["opis"], help: "" };
+
+/** Prevodi polja na engleski i slovenački: kolone "Name EN" i "Name SI" (prihvataju se i "naziv_en", "name_sl"...). */
+function translations(key: string, label: string, aliases: string[]): ColumnDef[] {
+  const names = [label, key, ...aliases];
+  return [
+    {
+      key: `${key}En`,
+      label: `${label} EN`,
+      aliases: names.flatMap((n) => [`${n} en`, `${n} english`, `${n} engleski`]),
+      help: "English translation. Empty = keep the current translation; the Serbian text is shown until there is one.",
+    },
+    {
+      key: `${key}Sl`,
+      label: `${label} SI`,
+      aliases: names.flatMap((n) => [`${n} sl`, `${n} si`, `${n} slo`, `${n} slovenian`, `${n} slovenacki`]),
+      help: "Slovenian translation. Empty = keep the current translation; the Serbian text is shown until there is one.",
+    },
+  ];
+}
+
+const nameTranslations = translations("name", "Name", ["naziv"]);
+const descriptionTranslations = translations("description", "Description", ["opis"]);
 const order: ColumnDef = { key: "sortOrder", label: "Order", aliases: ["sort order", "redosled"], help: "Whole number; smaller is shown first. 0 if empty." };
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
 
@@ -38,6 +60,7 @@ export const KINDS: KindDef[] = [
       { key: "name", label: "Name", aliases: ["naziv", "brand", "brend"], required: true, help: "Brand name. An existing brand with this name is updated." },
       { key: "slug", label: "Address", aliases: ["slug", "url", "adresa"], help: 'Part of the link, e.g. "villager". Made from the name if empty. Used only for new brands.' },
       description,
+      ...descriptionTranslations,
       order,
       recordStatus,
     ],
@@ -57,7 +80,9 @@ export const KINDS: KindDef[] = [
         help: 'Name, or path for a subcategory: "Garden tools > Cultivators". Missing levels of the path are created.',
       },
       { key: "slug", label: "Address", aliases: ["slug", "url", "adresa"], help: "Part of the link. Made from the name if empty. Used only for new categories." },
+      ...translations("name", "Name", ["naziv"]).map((c) => ({ ...c, help: `${c.help} Applies to the last level of the path.` })),
       description,
+      ...descriptionTranslations,
       order,
       recordStatus,
     ],
@@ -78,7 +103,9 @@ export const KINDS: KindDef[] = [
         aliases: ["kategorija", "category path", "vrsta proizvoda"],
         help: 'Category of the brand, by name or path (e.g. "Garden tools > Cultivators"). Required for new products; for an existing product it becomes the main category.',
       },
+      ...nameTranslations,
       { key: "description", label: "Description", aliases: ["opis"], help: "" },
+      ...descriptionTranslations,
       { key: "oemDesignation", label: "OEM designation", aliases: ["oem oznaka", "factory designation"], help: "" },
       { key: "oemManufacturer", label: "OEM manufacturer", aliases: ["proizvodjac", "manufacturer"], help: "" },
       { key: "ean", label: "EAN", aliases: ["barcode", "barkod"], help: "8, 12, 13 or 14 digits." },
@@ -93,7 +120,9 @@ export const KINDS: KindDef[] = [
     columns: [
       partNumber,
       { key: "name", label: "Name", aliases: ["naziv", "part name", "naziv dela"], help: "Required for new parts." },
+      ...nameTranslations,
       { key: "description", label: "Description", aliases: ["opis"], help: "" },
+      ...descriptionTranslations,
       { key: "oemPartNumber", label: "OEM part number", aliases: ["oem number", "oem", "fabricka sifra"], help: "" },
       { key: "status", label: "Status", aliases: [], help: "Active, Discontinued or Archived." },
       { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },

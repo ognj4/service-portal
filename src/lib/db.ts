@@ -7,6 +7,8 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { applyTranslations, expandArgs, translationSuffix } from "@/lib/i18n/content";
+import { getLocale } from "@/lib/i18n/server";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -20,3 +22,23 @@ export const db = globalForPrisma.prisma ?? createClient();
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = db;
 }
+
+// Isti klijent, ali čitanje vraća sadržaj na jeziku korisnika (nameEn/nameSl umesto name,
+// kad prevod postoji). Koriste ga stranice za korisnike; admin koristi `db` i vidi srpski original.
+// Upis kroz contentDb radi isto kao kroz db (prevodi se samo čitanje).
+const READ_OPERATIONS = new Set(["findMany", "findFirst", "findFirstOrThrow", "findUnique", "findUniqueOrThrow"]);
+
+export const contentDb = db.$extends({
+  name: "content-translations",
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        if (!READ_OPERATIONS.has(operation)) return query(args);
+        const suffix = translationSuffix(await getLocale());
+        if (!suffix) return query(args);
+        const result = await query(expandArgs(model, args as Record<string, unknown>, suffix) as typeof args);
+        return applyTranslations(result, suffix);
+      },
+    },
+  },
+});

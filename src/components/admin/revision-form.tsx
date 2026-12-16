@@ -5,6 +5,7 @@ import { FormField, FormMessage } from "@/components/auth/form-field";
 import { FormActions } from "./form-actions";
 import { LIFECYCLE_LABELS, PUBLISH_LABELS } from "@/lib/catalog/product";
 import type { FormState } from "@/lib/auth/validation";
+import { useT } from "@/lib/i18n/client";
 
 type Initial = {
   id?: string;
@@ -29,6 +30,7 @@ export function RevisionForm({
   initial?: Initial;
   cancelHref: string;
 }) {
+  const t = useT();
   const [state, action, pending] = useActionState(serverAction, {});
   const errors = state.errors ?? {};
   const values = state.values ?? {
@@ -47,36 +49,36 @@ export function RevisionForm({
       <FormMessage message={state.message} />
 
       <div className="grid gap-1">
-        <FormField name="label" label="Label" defaultValue={values.label} errors={errors.label} required />
-        <p className="text-xs text-muted-foreground">For example &quot;A&quot;, &quot;2022+&quot; or &quot;until 2021&quot;.</p>
+        <FormField name="label" label={t("Label")} defaultValue={values.label} errors={errors.label} required />
+        <p className="text-xs text-muted-foreground">{t("For example \"A\", \"2022+\" or \"until 2021\".")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
           name="yearFrom"
-          label="From year (optional)"
+          label={t("From year (optional)")}
           inputMode="numeric"
           defaultValue={values.yearFrom}
           errors={errors.yearFrom}
         />
         <FormField
           name="yearTo"
-          label="To year (optional)"
+          label={t("To year (optional)")}
           inputMode="numeric"
           defaultValue={values.yearTo}
           errors={errors.yearTo}
         />
         <div className="grid gap-2">
-          <Label htmlFor="publishStatus">Visibility</Label>
+          <Label htmlFor="publishStatus">{t("Visibility")}</Label>
           <select id="publishStatus" name="publishStatus" defaultValue={values.publishStatus} className={selectClass}>
             {Object.entries(PUBLISH_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="lifecycleStatus">Lifecycle</Label>
+          <Label htmlFor="lifecycleStatus">{t("Lifecycle")}</Label>
           <select
             id="lifecycleStatus"
             name="lifecycleStatus"
@@ -85,14 +87,14 @@ export function RevisionForm({
           >
             {Object.entries(LIFECYCLE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
         </div>
         <FormField
           name="sortOrder"
-          label="Sort order"
+          label={t("Sort order")}
           type="number"
           min={0}
           step={1}
@@ -101,7 +103,7 @@ export function RevisionForm({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="notes">Notes (optional)</Label>
+        <Label htmlFor="notes">{t("Notes (optional)")}</Label>
         <textarea
           id="notes"
           name="notes"
@@ -109,7 +111,7 @@ export function RevisionForm({
           defaultValue={values.notes ?? ""}
           className="w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
         />
-        {errors.notes && <p className="text-sm text-destructive">{errors.notes.join(" ")}</p>}
+        {errors.notes && <p className="text-sm text-destructive">{errors.notes.map((e) => t.raw(e)).join(" ")}</p>}
       </div>
 
       <FormActions pending={pending} cancelHref={cancelHref} />

@@ -1,8 +1,9 @@
 // Slajdovi za slider na početnoj: aktivni slajdovi koje je napravio admin, a kad ih nema,
 // poslednje objavljene servisne informacije (da slider nikad nije prazan).
 import "server-only";
-import { db } from "@/lib/db";
+import { contentDb as db } from "@/lib/db";
 import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
+import { getT } from "@/lib/i18n/server";
 import { HOME_SLIDE_LIMIT, SERVICE_INFO_SLIDE_COUNT, isExternalLink } from "./slides";
 
 export type HeroSlide = {
@@ -36,11 +37,12 @@ export async function homeSlides(): Promise<HeroSlide[]> {
     take: SERVICE_INFO_SLIDE_COUNT,
     select: { id: true, number: true, title: true, summary: true, type: true, brand: { select: { name: true } } },
   });
+  const t = await getT();
   return news.map((item) => ({
     id: item.id,
     title: item.title,
     text: item.summary ? truncate(item.summary, 140) : [item.number, item.brand?.name].filter(Boolean).join(" · "),
-    tag: SERVICE_INFO_TYPE_LABELS[item.type],
+    tag: t(SERVICE_INFO_TYPE_LABELS[item.type]),
     href: `/service-info/${item.id}`,
     external: false,
     imageFileId: null,

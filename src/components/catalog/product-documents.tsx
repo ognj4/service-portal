@@ -7,6 +7,8 @@ import { Download, Eye, FileText } from "lucide-react";
 import { SectionTitle } from "./section-title";
 import { formatIssueDate, LANGUAGES, isLanguageCode } from "@/lib/documents/documents";
 import { fileMeta, sortDocuments } from "@/lib/documents/main-document";
+import { useT } from "@/lib/i18n/client";
+import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
 type Version = {
@@ -34,11 +36,12 @@ const buttonClass =
   "inline-flex h-8 items-center gap-1.5 rounded-md border bg-card px-2.5 text-sm font-medium shadow-xs hover:border-primary";
 
 function FileButtons({ file, small }: { file: Version["file"]; small?: boolean }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 gap-1.5">
       {isPdf(file) && (
         <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" className={cn(buttonClass, small && "h-7 px-2")}>
-          <Eye className="size-4" aria-hidden /> View
+          <Eye className="size-4" aria-hidden /> {t("View")}
         </a>
       )}
       <a
@@ -48,26 +51,27 @@ function FileButtons({ file, small }: { file: Version["file"]; small?: boolean }
           small ? "h-7 px-2" : "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
         )}
       >
-        <Download className="size-4" aria-hidden /> Download
+        <Download className="size-4" aria-hidden /> {t("Download")}
       </a>
     </div>
   );
 }
 
-function versionMeta(version: Version): string {
-  return [`v${version.versionLabel}`, version.issueDate && formatIssueDate(version.issueDate), fileMeta(version.file)]
+function versionMeta(version: Version, locale: Locale): string {
+  return [`v${version.versionLabel}`, version.issueDate && formatIssueDate(version.issueDate, locale), fileMeta(version.file)]
     .filter(Boolean)
     .join(" · ");
 }
 
 /** Oznake jezika (SR, EN...) redom kao u listi jezika; naziv jezika je u oblačiću. */
 function LanguageTags({ codes }: { codes: string[] }) {
+  const t = useT();
   const known = (Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).filter((c) => codes.includes(c));
   const unknown = codes.filter((c) => !isLanguageCode(c));
   return [...known, ...unknown].map((code) => (
     <span
       key={code}
-      title={isLanguageCode(code) ? LANGUAGES[code] : code}
+      title={isLanguageCode(code) ? t(LANGUAGES[code]) : code}
       className="rounded border px-1 text-[11px] font-medium text-muted-foreground uppercase"
     >
       {code}
@@ -76,6 +80,7 @@ function LanguageTags({ codes }: { codes: string[] }) {
 }
 
 function DocumentCard({ document }: { document: ProductDocument }) {
+  const t = useT();
   return (
     <li className="grid content-start gap-2 rounded-xl border p-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -90,7 +95,7 @@ function DocumentCard({ document }: { document: ProductDocument }) {
           <span className="leading-snug font-semibold">{document.title}</span>
           <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <LanguageTags codes={document.languages} />
-            <span className="ml-0.5">{versionMeta(document.version)}</span>
+            <span className="ml-0.5">{versionMeta(document.version, t.locale)}</span>
           </div>
           {document.description && <p className="text-sm text-muted-foreground">{document.description}</p>}
         </div>
@@ -101,13 +106,13 @@ function DocumentCard({ document }: { document: ProductDocument }) {
       {document.previous.length > 0 && (
         <details className="ml-12 text-sm">
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-            Previous versions ({document.previous.length})
+            {t("Previous versions ({count})", { count: document.previous.length })}
           </summary>
           <ul className="mt-2 grid gap-1.5">
             {document.previous.map((version) => (
               <li key={version.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted/50 px-3 py-1.5">
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Outdated</span>
-                <span className="flex-1 text-muted-foreground">{versionMeta(version)}</span>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{t("Outdated")}</span>
+                <span className="flex-1 text-muted-foreground">{versionMeta(version, t.locale)}</span>
                 <FileButtons file={version.file} small />
               </li>
             ))}
@@ -118,9 +123,10 @@ function DocumentCard({ document }: { document: ProductDocument }) {
   );
 }
 
-export function ProductDocuments({ id, documents }: { id?: string; documents: ProductDocument[] }) {
+export function ProductDocuments({ id, documents, language }: { id?: string; documents: ProductDocument[]; language?: string }) {
+  const t = useT();
   const [type, setType] = useState<string | null>(null);
-  const sorted = sortDocuments(documents);
+  const sorted = sortDocuments(documents, language);
   const types = [...new Set(sorted.map((d) => d.type.name))];
   const shown = type ? sorted.filter((d) => d.type.name === type) : sorted;
 
@@ -128,29 +134,29 @@ export function ProductDocuments({ id, documents }: { id?: string; documents: Pr
     <section id={id} className="grid scroll-mt-20 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionTitle icon={FileText} count={documents.length}>
-          Documents
+          {t("Documents")}
         </SectionTitle>
         {types.length > 1 && (
-          <div role="group" aria-label="Filter by type" className="flex flex-wrap gap-1.5">
-            {[null, ...types].map((t) => (
+          <div role="group" aria-label={t("Filter by type")} className="flex flex-wrap gap-1.5">
+            {[null, ...types].map((name) => (
               <button
-                key={t ?? "all"}
+                key={name ?? "all"}
                 type="button"
-                aria-pressed={type === t}
-                onClick={() => setType(t)}
+                aria-pressed={type === name}
+                onClick={() => setType(name)}
                 className={cn(
                   "rounded-full border px-3 py-1 text-sm transition",
-                  type === t ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary",
+                  type === name ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary",
                 )}
               >
-                {t ?? "All"}
+                {name ?? t("All")}
               </button>
             ))}
           </div>
         )}
       </div>
       {documents.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No documents for this device yet.</p>
+        <p className="text-sm text-muted-foreground">{t("No documents for this device yet.")}</p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {shown.map((document) => (

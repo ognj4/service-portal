@@ -18,6 +18,7 @@ import {
   type SuggestionKind,
 } from "@/lib/catalog/suggest";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 const DEBOUNCE_MS = 200;
 
@@ -31,6 +32,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const t = useT();
   const [value, setValue] = useState(typeof defaultValue === "string" ? defaultValue : "");
   const [result, setResult] = useState<SuggestResponse | null>(null);
   const [open, setOpen] = useState(false);
@@ -46,7 +48,8 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q: query, scope });
+        // Jezik je u adresi samo zbog keša u browseru (odgovor zavisi od jezika).
+        const params = new URLSearchParams({ q: query, scope, lang: t.locale });
         const response = await fetch(`/api/suggest?${params}`, { signal: controller.signal });
         const data: SuggestResponse = response.ok ? await response.json() : { query, items: [] };
         setResult({ query, items: data.items });
@@ -59,7 +62,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, ready, scope]);
+  }, [query, ready, scope, t.locale]);
 
   const items = ready ? (result?.items ?? []) : [];
   // Poslednji red "Show all results" je isto što i Enter bez izbora.
@@ -137,13 +140,13 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
         <div
           id={listId}
           role="listbox"
-          aria-label="Suggestions"
+          aria-label={t("Suggestions")}
           // Klik u prozoru ne sme da skine fokus sa polja pre nego što se link otvori.
           onMouseDown={(event) => event.preventDefault()}
           className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg"
         >
           {items.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">{loading ? "Searching…" : `Nothing found for “${query}”.`}</p>
+            <p className="px-4 py-3 text-sm text-muted-foreground">{loading ? t("Searching…") : t("Nothing found for “{query}”.", { query })}</p>
           ) : (
             <ul className={cn("max-h-[60vh] overflow-y-auto py-1 transition-opacity", loading && "opacity-60")}>
               {items.map((item, index) => {
@@ -152,7 +155,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
                   <li key={item.href} role="presentation">
                     {scope === "all" && firstOfKind && (
                       <div className="px-4 pt-2 pb-1 text-xs font-medium text-muted-foreground uppercase">
-                        {SUGGESTION_GROUPS[item.kind]}
+                        {t(SUGGESTION_GROUPS[item.kind])}
                       </div>
                     )}
                     <Link
@@ -192,7 +195,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
             )}
           >
             <Search className="size-4" aria-hidden />
-            Show all results for “{query}”
+            {t("Show all results for “{query}”", { query })}
           </button>
         </div>
       )}

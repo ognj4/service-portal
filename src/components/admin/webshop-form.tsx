@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
 import type { FormState } from "@/lib/auth/validation";
+import { useT } from "@/lib/i18n/client";
 
 type State = FormState & { attempt?: number };
 type Initial = { name: string; urlTemplate: string; status: string; sortOrder: number; countryIds: string[] };
@@ -24,6 +25,7 @@ export function WebshopForm({
   countries: { id: string; code: string; name: string }[];
   submitLabel: string;
 }) {
+  const t = useT();
   const id = useId();
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
@@ -49,25 +51,25 @@ export function WebshopForm({
       <FormMessage message={state.message} success={state.success} />
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem_6rem]">
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-name`}>Name</Label>
-          <Input id={`${id}-name`} name="name" defaultValue={values.name} required maxLength={100} placeholder="e.g. Webshop Serbia" />
+          <Label htmlFor={`${id}-name`}>{t("Name")}</Label>
+          <Input id={`${id}-name`} name="name" defaultValue={values.name} required maxLength={100} placeholder={t("e.g. Webshop Serbia")} />
           {error("name")}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-status`}>Status</Label>
+          <Label htmlFor={`${id}-status`}>{t("Status")}</Label>
           <select id={`${id}-status`} name="status" defaultValue={values.status} className={selectClass}>
-            <option value="ACTIVE">Active</option>
-            <option value="ARCHIVED">Archived (hidden from users)</option>
+            <option value="ACTIVE">{t("Active")}</option>
+            <option value="ARCHIVED">{t("Archived (hidden from users)")}</option>
           </select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-order`}>Order</Label>
+          <Label htmlFor={`${id}-order`}>{t("Order")}</Label>
           <Input id={`${id}-order`} name="sortOrder" type="number" min={0} defaultValue={values.sortOrder} />
           {error("sortOrder")}
         </div>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor={`${id}-url`}>Link template</Label>
+        <Label htmlFor={`${id}-url`}>{t("Link template")}</Label>
         <Input
           id={`${id}-url`}
           name="urlTemplate"
@@ -78,12 +80,12 @@ export function WebshopForm({
           className="font-mono"
         />
         <p className="text-xs text-muted-foreground">
-          {"{code}"} is replaced with the part&apos;s code on this webshop. A part can also have its exact link.
+          {"{code}"} {t("is replaced with the part's code on this webshop. A part can also have its exact link.")}
         </p>
         {error("urlTemplate")}
       </div>
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Countries (users from these countries see this webshop)</legend>
+        <legend className="mb-2 text-sm font-medium">{t("Countries (users from these countries see this webshop)")}</legend>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3 md:grid-cols-4">
           {countries.map((c) => (
             <label key={c.id} className="flex items-center gap-2 text-sm">
@@ -96,7 +98,7 @@ export function WebshopForm({
       </fieldset>
       <div>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : submitLabel}
+          {pending ? t("Saving…") : submitLabel}
         </Button>
       </div>
     </form>

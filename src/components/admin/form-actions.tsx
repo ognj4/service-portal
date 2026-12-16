@@ -4,11 +4,12 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 export function FormActions({
   pending,
-  submitLabel = "Save",
-  pendingLabel = "Saving…",
+  submitLabel,
+  pendingLabel,
   cancelHref,
   children,
 }: {
@@ -19,6 +20,7 @@ export function FormActions({
   /** Dodatna dugmad, npr. "Save & add next". */
   children?: React.ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,15 +47,15 @@ export function FormActions({
       className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 px-4 py-3 shadow-md backdrop-blur"
     >
       <Button type="submit" disabled={pending}>
-        {pending ? pendingLabel : submitLabel}
+        {pending ? (pendingLabel ?? t("Saving…")) : (submitLabel ?? t("Save"))}
       </Button>
       {children}
       {cancelHref && (
         <Button variant="outline" asChild>
-          <Link href={cancelHref}>Cancel</Link>
+          <Link href={cancelHref}>{t("Cancel")}</Link>
         </Button>
       )}
-      <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">Ctrl+S to save</span>
+      <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">{t("Ctrl+S to save")}</span>
     </div>
   );
 }

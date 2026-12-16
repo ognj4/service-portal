@@ -2,8 +2,9 @@
 // podkategorije stanu na jedan ekran i da se lako pregledaju.
 import Link from "next/link";
 import { ChevronRight, Folder } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
 
-export function CategoryTile({
+export async function CategoryTile({
   href,
   title,
   description,
@@ -14,6 +15,7 @@ export function CategoryTile({
   description?: string | null;
   count?: number;
 }) {
+  const t = await getT();
   return (
     <Link
       href={href}
@@ -28,7 +30,7 @@ export function CategoryTile({
       </span>
       <span className="min-w-0 flex-1 text-sm font-medium leading-snug group-hover:text-primary">{title}</span>
       {count !== undefined && (
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-label={`${count} devices`}>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-label={t.n(count, "{n} devices")}>
           {count}
         </span>
       )}

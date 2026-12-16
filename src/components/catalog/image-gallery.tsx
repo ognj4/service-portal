@@ -3,18 +3,20 @@
 // klik na veliku otvara original u novom tabu.
 import { useState } from "react";
 import { FramedImage } from "@/components/framed-image";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type GalleryImage = { id: string; fileId: string; alt: string | null };
 
 export function ImageGallery({ images, name }: { images: GalleryImage[]; name: string }) {
+  const t = useT();
   const [selectedId, setSelectedId] = useState(images[0]?.id);
   const selected = images.find((i) => i.id === selectedId) ?? images[0];
 
   if (!selected) {
     return (
       <div className="flex aspect-[4/3] items-center justify-center rounded-xl border bg-muted/30 text-sm text-muted-foreground">
-        No images
+        {t("No images")}
       </div>
     );
   }
@@ -26,7 +28,7 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
         target="_blank"
         rel="noreferrer"
         className="overflow-hidden rounded-xl border"
-        title="Open full size"
+        title={t("Open full size")}
       >
         <FramedImage fileId={selected.fileId} alt={selected.alt ?? name} sizes="(min-width: 768px) 480px, 100vw" />
       </a>
@@ -37,7 +39,7 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
               <button
                 type="button"
                 onClick={() => setSelectedId(image.id)}
-                aria-label={`Show image ${index + 1}`}
+                aria-label={t("Show image {number}", { number: index + 1 })}
                 aria-pressed={image.id === selected.id}
                 className={cn(
                   "block size-16 overflow-hidden rounded-md border",

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n/client";
 
 export type PickedProduct = { id: string; name: string; articleNumber: string; modelDesignation: string; brand: string };
 
@@ -20,6 +21,7 @@ export function ProductPicker({
   search: (query: string) => Promise<PickedProduct[]>;
   label: string;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickedProduct[]>([]);
   const [open, setOpen] = useState(false);
@@ -56,7 +58,7 @@ export function ProductPicker({
       <div className="relative">
         <Input
           aria-label={label}
-          placeholder="Search by name, model, article number or brand…"
+          placeholder={t("Search by name, model, article number or brand…")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -75,7 +77,7 @@ export function ProductPicker({
         {open && query.trim().length >= 2 && (
           <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-md border bg-card text-sm shadow-lg">
             {visible.length === 0 ? (
-              <li className="px-3 py-2 text-muted-foreground">{pending ? "Searching…" : "No matching devices."}</li>
+              <li className="px-3 py-2 text-muted-foreground">{pending ? t("Searching…") : t("No matching devices.")}</li>
             ) : (
               visible.map((p) => (
                 <li key={p.id}>
@@ -105,7 +107,7 @@ export function ProductPicker({
               </span>
               <button
                 type="button"
-                aria-label={`Remove ${p.name}`}
+                aria-label={t("Remove {name}", { name: p.name })}
                 className="rounded-full p-1 hover:bg-muted"
                 onClick={() => onChange(value.filter((x) => x.id !== p.id))}
               >
@@ -115,7 +117,7 @@ export function ProductPicker({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">No devices selected.</p>
+        <p className="text-xs text-muted-foreground">{t("No devices selected.")}</p>
       )}
     </div>
   );

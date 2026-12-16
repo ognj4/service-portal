@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { ChevronRight, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 export function CollapsibleSidePanel({
   title,
@@ -14,6 +15,7 @@ export function CollapsibleSidePanel({
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(defaultOpen);
 
   if (!open) {
@@ -22,7 +24,7 @@ export function CollapsibleSidePanel({
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={false}
-        title={`Show ${title.toLowerCase()}`}
+        title={t("Show: {name}", { name: title })}
         className="flex w-11 flex-col items-center gap-3 rounded-xl border bg-card py-3 text-muted-foreground shadow-sm transition hover:border-primary hover:text-primary"
       >
         <History className="size-5" aria-hidden />
@@ -42,8 +44,8 @@ export function CollapsibleSidePanel({
           size="icon"
           onClick={() => setOpen(false)}
           aria-expanded
-          aria-label={`Hide ${title.toLowerCase()}`}
-          title="Hide"
+          aria-label={t("Hide: {name}", { name: title })}
+          title={t("Hide")}
         >
           <ChevronRight aria-hidden />
         </Button>

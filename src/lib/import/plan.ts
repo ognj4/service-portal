@@ -19,16 +19,16 @@ export type Options = { replaceLists: boolean };
 
 /** Stanje baze, samo ono što je potrebno za redove iz fajla. */
 export type Snapshot = {
-  brands: {
+  brands: ({
     id: string;
     name: string;
     slug: string;
     description: string | null;
     sortOrder: number;
     status: RecordStatus;
-    categories: { id: string; name: string; slug: string; parentId: string | null; description: string | null; sortOrder: number; status: RecordStatus }[];
-  }[];
-  products: {
+    categories: ({ id: string; name: string; slug: string; parentId: string | null; description: string | null; sortOrder: number; status: RecordStatus } & Translations<"name" | "description">)[];
+  } & Translations<"description">)[];
+  products: ({
     id: string;
     articleNumber: string;
     name: string;
@@ -42,8 +42,8 @@ export type Snapshot = {
     categoryLinks: { categoryId: string; isPrimary: boolean }[];
     revisions: { id: string; label: string }[];
     parts: { id: string; partNumber: string; revisionId: string | null; position: string | null; quantity: number; notes: string | null; sortOrder: number }[];
-  }[];
-  parts: {
+  } & Translations<"name" | "description">)[];
+  parts: ({
     id: string;
     partNumber: string;
     name: string;
@@ -54,7 +54,7 @@ export type Snapshot = {
     supersessionNote: string | null;
     /** Šifre artikala uređaja sa kojima je deo ručno označen kao kompatibilan. */
     compatibleArticles: string[];
-  }[];
+  } & Translations<"name" | "description">)[];
   /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
   supersessions: [string, string][];
   webshops: { id: string; name: string }[];
@@ -73,10 +73,13 @@ export type SheetSummary = { sheet: string; kind: ImportKind; rows: number; crea
 
 type RecordStatus = "ACTIVE" | "ARCHIVED";
 
+/** Prevodi polja: descriptionEn, descriptionSl... (null = nema prevoda, prikazuje se srpski). */
+type Translations<K extends string> = Record<`${K}${"En" | "Sl"}`, string | null>;
+
 /** Privremeni ID za brend ili kategoriju koji će tek biti napravljeni. */
 export const NEW_ID_PREFIX = "new:";
 
-type CatalogData = { name: string; slug: string; description: string | null; sortOrder: number; status: RecordStatus };
+type CatalogData = { name: string; slug: string; description: string | null; sortOrder: number; status: RecordStatus } & Partial<Translations<"name" | "description">>;
 
 type ProductData = {
   name: string;
@@ -88,7 +91,7 @@ type ProductData = {
   oemManufacturer: string | null;
   ean: string | null;
   lifecycleStatus: "ACTIVE" | "DISCONTINUED";
-};
+} & Translations<"name" | "description">;
 
 type PartData = {
   partNumber: string;
@@ -97,7 +100,7 @@ type PartData = {
   oemPartNumber: string | null;
   status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
   supersessionNote: string | null;
-};
+} & Translations<"name" | "description">;
 
 /** Operacije za izvršenje. Uređaji i delovi su po šifri, jer novi još nemaju ID. */
 export type Operations = {
@@ -348,6 +351,34 @@ function optionalText(value: string | undefined, max: number, label: string, err
   return value;
 }
 
+const TRANSLATION_COLUMNS = [
+  ["En", "EN"],
+  ["Sl", "SI"],
+] as const;
+
+/** EN i SI prevodi iz fajla (kolone "Name EN", "Name SI"...): undefined = ne menja se, null = briše se. */
+function translations<K extends string>(
+  v: Record<string, string>,
+  fields: Record<K, { label: string; max: number }>,
+  errors: { add: (m: string) => void },
+): Partial<Translations<K>> {
+  const out: Record<string, string | null | undefined> = {};
+  for (const [field, { label, max }] of Object.entries(fields) as [K, { label: string; max: number }][]) {
+    for (const [suffix, code] of TRANSLATION_COLUMNS) out[`${field}${suffix}`] = optionalText(v[`${field}${suffix}`], max, `${label} ${code}`, errors);
+  }
+  return out as Partial<Translations<K>>;
+}
+
+/** Za nove zapise: prevod koji nije u fajlu je prazan. */
+function filled<T extends Record<string, string | null | undefined>>(values: T): { [P in keyof T]-?: string | null } {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value ?? null])) as { [P in keyof T]-?: string | null };
+}
+
+const NO_TRANSLATIONS = { nameEn: null, nameSl: null, descriptionEn: null, descriptionSl: null };
+
+const NAME = { label: "Name", max: 200 };
+const DESCRIPTION = { label: "Description", max: 2000 };
+
 /** Polja koja se razlikuju od postojećih (samo ona koja su u fajlu popunjena). */
 function diff<T extends Record<string, unknown>>(current: T, next: Partial<T>): Partial<T> {
   const out: Partial<T> = {};
@@ -387,7 +418,7 @@ function catalogFields(v: Record<string, string>, errors: { add: (m: string) => 
     status = RECORD_STATUS[lower(v.status)];
     if (!status) errors.add(`Status "${v.status}" is not valid. Use Active or Archived.`);
   }
-  return { description, sortOrder, status };
+  return { description, ...translations(v, { description: DESCRIPTION }, errors), sortOrder, status };
 }
 
 /** Slobodna adresa: ako je zauzeta, dodaje -2, -3... */
@@ -427,7 +458,14 @@ function planBrands(ctx: Ctx) {
 
     if (!existing) {
       const tempId = `${NEW_ID_PREFIX}brand:${slug}`;
-      const data = { name, slug, description: fields.description ?? null, sortOrder: fields.sortOrder ?? 0, status: fields.status ?? "ACTIVE" };
+      const data = {
+        name,
+        slug,
+        description: fields.description ?? null,
+        ...filled({ descriptionEn: fields.descriptionEn, descriptionSl: fields.descriptionSl }),
+        sortOrder: fields.sortOrder ?? 0,
+        status: fields.status ?? "ACTIVE",
+      };
       ctx.ops.createBrands.push({ ...data, tempId });
       ctx.brands.push({ ...data, id: tempId, categories: [] });
       ctx.summary.create++;
@@ -460,7 +498,7 @@ function planCategories(ctx: Ctx) {
     const key = `${brand?.id}|${path.map(lower).join(">")}`;
     if (path.length && seen.has(key)) errors.add(`Category ${path.join(" > ")} is already in this sheet.`);
     seen.add(key);
-    const fields = catalogFields(v, errors);
+    const fields = { ...catalogFields(v, errors), ...translations(v, { name: { label: "Name", max: 100 } }, errors) };
     const explicitSlug = v.slug ? v.slug.toLowerCase() : "";
     if (explicitSlug && !SLUG_PATTERN.test(explicitSlug)) errors.add(`Address "${explicitSlug}" is not valid. Use lowercase letters, numbers and dashes.`);
 
@@ -512,9 +550,15 @@ function planCategories(ctx: Ctx) {
       const name = path[i];
       const slug = isLast && explicitSlug ? explicitSlug : freeSlug(slugify(name) || "category", (s) => brand.categories.some((c) => c.slug === s));
       const tempId = `${NEW_ID_PREFIX}category:${brand.id}:${slug}`;
+      const translated = filled({
+        nameEn: isLast ? fields.nameEn : null,
+        nameSl: isLast ? fields.nameSl : null,
+        descriptionEn: isLast ? fields.descriptionEn : null,
+        descriptionSl: isLast ? fields.descriptionSl : null,
+      });
       const data = isLast
-        ? { name, slug, description: fields.description ?? null, sortOrder: fields.sortOrder ?? 0, status: fields.status ?? ("ACTIVE" as const) }
-        : { name, slug, description: null, sortOrder: 0, status: "ACTIVE" as const };
+        ? { name, slug, description: fields.description ?? null, ...translated, sortOrder: fields.sortOrder ?? 0, status: fields.status ?? ("ACTIVE" as const) }
+        : { name, slug, description: null, ...translated, sortOrder: 0, status: "ACTIVE" as const };
       ctx.ops.createCategories.push({ ...data, tempId, brandId: brand.id, parentId });
       brand.categories.push({ ...data, id: tempId, parentId });
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New category ${brand.name}: ${path.slice(0, i + 1).join(" > ")}` });
@@ -559,6 +603,7 @@ function planProducts(ctx: Ctx) {
     const name = optionalText(v.name, 200, "Name", errors);
     const modelDesignation = optionalText(v.modelDesignation, 100, "Model designation", errors);
     const description = optionalText(v.description, 5000, "Description", errors);
+    const translated = translations(v, { name: NAME, description: { ...DESCRIPTION, max: 5000 } }, errors);
     const oemDesignation = optionalText(v.oemDesignation, 100, "OEM designation", errors);
     const oemManufacturer = optionalText(v.oemManufacturer, 200, "OEM manufacturer", errors);
     let ean = optionalText(v.ean, 14, "EAN", errors);
@@ -606,6 +651,7 @@ function planProducts(ctx: Ctx) {
         modelDesignation: modelDesignation!,
         brandId: brand!.id,
         description: description ?? null,
+        ...filled({ nameEn: translated.nameEn, nameSl: translated.nameSl, descriptionEn: translated.descriptionEn, descriptionSl: translated.descriptionSl }),
         oemDesignation: oemDesignation ?? null,
         oemManufacturer: oemManufacturer ?? null,
         ean: ean ?? null,
@@ -618,7 +664,7 @@ function planProducts(ctx: Ctx) {
       continue;
     }
 
-    const data = diff(existing, { name: name ?? undefined, modelDesignation: modelDesignation ?? undefined, description, oemDesignation, oemManufacturer, ean, lifecycleStatus });
+    const data = diff(existing, { name: name ?? undefined, modelDesignation: modelDesignation ?? undefined, description, ...translated, oemDesignation, oemManufacturer, ean, lifecycleStatus });
     const primary = existing.categoryLinks.find((l) => l.isPrimary)?.categoryId ?? null;
     const primaryCategoryId = categoryId && categoryId !== primary ? categoryId : null;
     const fields = Object.keys(data).concat(primaryCategoryId ? ["category"] : []);
@@ -650,6 +696,7 @@ function planParts(ctx: Ctx) {
 
     const name = optionalText(v.name, 200, "Name", errors);
     const description = optionalText(v.description, 2000, "Description", errors);
+    const translated = translations(v, { name: NAME, description: DESCRIPTION }, errors);
     const oemPartNumber = optionalText(v.oemPartNumber, 50, "OEM part number", errors);
     const supersessionNote = optionalText(v.supersessionNote, 500, "Replacement note", errors);
     let status: PartData["status"] | undefined;
@@ -683,6 +730,7 @@ function planParts(ctx: Ctx) {
         partNumber,
         name: name!,
         description: description ?? null,
+        ...filled({ nameEn: translated.nameEn, nameSl: translated.nameSl, descriptionEn: translated.descriptionEn, descriptionSl: translated.descriptionSl }),
         oemPartNumber: oemPartNumber ?? null,
         status: status ?? "ACTIVE",
         supersessionNote: supersessionNote ?? null,
@@ -694,7 +742,7 @@ function planParts(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}${fits}` });
       continue;
     }
-    const data = diff(existing, { name: name ?? undefined, description, oemPartNumber, status, supersessionNote });
+    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, status, supersessionNote });
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
     const fields = Object.keys(data)
       .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : [])
@@ -791,7 +839,7 @@ function planProductParts(ctx: Ctx) {
     if (!errors.ok) return;
 
     if (createPart) {
-      ctx.ops.createParts.push({ partNumber, name: v.partName, description: null, oemPartNumber: null, status: "ACTIVE", supersessionNote: null });
+      ctx.ops.createParts.push({ partNumber, name: v.partName, ...NO_TRANSLATIONS, description: null, oemPartNumber: null, status: "ACTIVE", supersessionNote: null });
       ctx.newParts.add(partNumber);
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${v.partName}` });
     }

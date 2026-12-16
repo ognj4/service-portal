@@ -21,6 +21,7 @@ export async function buildTemplate(): Promise<Uint8Array> {
     "If any row has an error, nothing is imported. Fix the file and upload it again.",
     "New products and new revisions are created as drafts: publish them in the admin panel.",
     'Categories: write the path for a subcategory, e.g. "Garden tools > Cultivators". Missing levels are created.',
+    'Translations: columns ending in EN and SI (e.g. "Name EN", "Description SI") hold the English and Slovenian text. Where a translation is empty, the Serbian text is shown.',
     "Sheets are imported in this order: Brands, Categories, Products, Parts, Product parts, Webshop codes. A later sheet can use what an earlier one creates.",
     "",
   ];

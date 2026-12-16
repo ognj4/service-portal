@@ -5,12 +5,14 @@
 // Lista je "fixed" da je ne iseče tabela sa horizontalnim skrolom.
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { ShopLink } from "@/lib/webshops/queries";
 
 type Position = { top: number; right: number };
 
 export function BuyButton({ links, className }: { links: ShopLink[]; className?: string }) {
+  const t = useT();
   const [menu, setMenu] = useState<Position | null>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -57,14 +59,14 @@ export function BuyButton({ links, className }: { links: ShopLink[]; className?:
           href={own.url}
           target="_blank"
           rel="noopener noreferrer"
-          title={`Buy on ${own.webshop}`}
+          title={t("Buy on {shop}", { shop: own.webshop })}
           className={cn(segment, "bg-primary text-primary-foreground hover:bg-primary/90")}
         >
-          Buy <span className="opacity-80">{own.countries}</span>
+          {t("Buy")} <span className="opacity-80">{own.countries}</span>
         </a>
       ) : (
         <button type="button" onClick={toggle} className={cn(segment, "bg-card hover:bg-accent")}>
-          Other countries
+          {t("Other countries")}
         </button>
       )}
       {hasMenu && (
@@ -73,7 +75,7 @@ export function BuyButton({ links, className }: { links: ShopLink[]; className?:
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={!!menu}
-          aria-label="Choose webshop"
+          aria-label={t("Choose webshop")}
           className={cn(
             segment,
             "px-1.5",

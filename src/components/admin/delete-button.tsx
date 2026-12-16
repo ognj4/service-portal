@@ -3,6 +3,7 @@
 // da li sme da se obriše (npr. nema podkategorija) i vraća grešku ako ne sme.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 export function DeleteButton({
   action: serverAction,
@@ -13,6 +14,7 @@ export function DeleteButton({
   confirmText: string;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [state, action, pending] = useActionState(serverAction, {});
   return (
     <form action={action} className="grid gap-2">
@@ -25,12 +27,12 @@ export function DeleteButton({
             if (!window.confirm(confirmText)) event.preventDefault();
           }}
         >
-          {pending ? "Deleting…" : "Delete"}
+          {pending ? t("Deleting…") : t("Delete")}
         </Button>
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {t.raw(state.error)}
         </p>
       )}
     </form>

@@ -10,6 +10,7 @@ import { Search, Wrench } from "lucide-react";
 import { SectionTitle } from "./section-title";
 import { DrawingViewer } from "./drawing-viewer";
 import { BuyButton } from "./buy-button";
+import { useT } from "@/lib/i18n/client";
 import { positionKey } from "@/lib/drawings/positions";
 import { comparePositions, rowsForDrawing } from "@/lib/parts/parts";
 import { partPath } from "@/lib/catalog/links";
@@ -94,6 +95,7 @@ export function ProductParts({
   showRevision: boolean;
 }) {
   // Prvi crtež je otvoren odmah; "All parts" prikazuje celu tabelu bez crteža.
+  const t = useT();
   const [drawingId, setDrawingId] = useState<string | null>(drawings[0]?.id ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -140,11 +142,11 @@ export function ProductParts({
     <section id={id} className="grid scroll-mt-20 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
       <SectionTitle icon={Wrench} count={rows.length}>
-        {drawings.length > 0 ? "Exploded view & spare parts" : "Spare parts"}
+        {drawings.length > 0 ? t("Exploded view & spare parts") : t("Spare parts")}
       </SectionTitle>
 
       {drawings.length > 0 && (
-        <nav aria-label="Drawings" className="flex flex-wrap items-center gap-1.5">
+        <nav aria-label={t("Drawings")} className="flex flex-wrap items-center gap-1.5">
           {drawings.map((d) => (
             <Chip key={d.id} active={d.id === drawingId} onClick={() => { setDrawingId(d.id); setSelected(null); }}>
               {d.title}
@@ -152,7 +154,7 @@ export function ProductParts({
             </Chip>
           ))}
           <Chip active={!drawing} onClick={() => { setDrawingId(null); setSelected(null); }}>
-            All parts
+            {t("All parts")}
           </Chip>
         </nav>
       )}
@@ -173,7 +175,7 @@ export function ProductParts({
         )}
 
         {visible.length === 0 ? (
-          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No spare parts listed yet.</p>
+          <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{t("No spare parts listed yet.")}</p>
         ) : (
           <div className="overflow-hidden rounded-xl border">
             <div className="border-b p-2.5">
@@ -183,31 +185,31 @@ export function ProductParts({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={drawing ? "Search in this drawing: position, number or name" : "Search position, number or name"}
-                  aria-label="Search spare parts"
+                  placeholder={drawing ? t("Search in this drawing: position, number or name") : t("Search position, number or name")}
+                  aria-label={t("Search spare parts")}
                   className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
               </label>
             </div>
             {shown.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">No parts match “{query.trim()}”.</p>
+              <p className="p-6 text-center text-sm text-muted-foreground">{t("No parts match “{query}”.", { query: query.trim() })}</p>
             ) : (
             <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
-                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>Pos.</th>
+                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>{t("Pos.")}</th>
                   {compact ? (
-                    <th className={cn(pad, "font-medium")}>Part</th>
+                    <th className={cn(pad, "font-medium")}>{t("Part")}</th>
                   ) : (
                     <>
-                      <th className={cn(pad, "font-medium")}>Part number</th>
-                      <th className={cn(pad, "font-medium")}>Name</th>
+                      <th className={cn(pad, "font-medium")}>{t("Part number")}</th>
+                      <th className={cn(pad, "font-medium")}>{t("Name")}</th>
                     </>
                   )}
-                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>Qty</th>
-                  {revisionColumn && <th className={cn(pad, "w-20 font-medium")}>Rev.</th>}
-                  {shopColumn && <th className={cn(pad, "text-right font-medium", !compact && "w-40")}>Webshop</th>}
+                  <th className={cn(pad, "font-medium", compact ? "w-12" : "w-16")}>{t("Qty")}</th>
+                  {revisionColumn && <th className={cn(pad, "w-20 font-medium")}>{t("Rev.")}</th>}
+                  {shopColumn && <th className={cn(pad, "text-right font-medium", !compact && "w-40")}>{t("Webshop")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -254,14 +256,14 @@ export function ProductParts({
                         )}
                         {compact && showRevisions && productRevision && (
                           <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
-                            Rev. {productRevision.label}
+                            {t("Rev.")} {productRevision.label}
                           </span>
                         )}
                         {compact && notes && <div className="text-xs text-muted-foreground">{notes}</div>}
                         {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
                           <div className="mt-1 text-xs">
                             <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-orange-700">
-                              Replaced by
+                              {t("Replaced by")}
                             </span>{" "}
                             <PartLink part={part.replacedBy} />
                           </div>
@@ -275,7 +277,7 @@ export function ProductParts({
                       )}
                       <td className={pad}>{quantity}</td>
                       {revisionColumn && (
-                        <td className={cn(pad, "text-muted-foreground")}>{productRevision?.label ?? "All"}</td>
+                        <td className={cn(pad, "text-muted-foreground")}>{productRevision?.label ?? t("All")}</td>
                       )}
                       {shopColumn && (
                         <td className={cn(pad, "text-right")}>

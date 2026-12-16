@@ -1,5 +1,8 @@
 // Dokumenti: jezici, provera unosa iz formi i pomoćne funkcije. Čiste funkcije, lako se testiraju.
 import * as z from "zod";
+import { INTL_LOCALES, type Locale } from "@/lib/i18n/config";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
 /** Jezici koje admin može da označi na dokumentu (jedan PDF može imati više jezika). */
 export const LANGUAGES = {
@@ -22,7 +25,7 @@ export const LANGUAGES = {
   cs: "Czech",
   sk: "Slovak",
   pl: "Polish",
-} as const;
+} as const satisfies Record<string, MessageKey>;
 
 export type LanguageCode = keyof typeof LANGUAGES;
 
@@ -31,10 +34,10 @@ export function isLanguageCode(code: string): code is LanguageCode {
 }
 
 /** "English, Serbian" iz ["en", "sr"], redom kao u listi LANGUAGES. */
-export function languageNames(codes: string[]): string {
+export function languageNames(codes: string[], translate: (key: MessageKey) => string = (key) => key): string {
   return (Object.keys(LANGUAGES) as LanguageCode[])
     .filter((code) => codes.includes(code))
-    .map((code) => LANGUAGES[code])
+    .map((code) => translate(LANGUAGES[code]))
     .join(", ");
 }
 
@@ -49,6 +52,7 @@ export const DocumentSchema = z.object({
   title: z.string().trim().min(1, { error: "Title is required." }).max(200, { error: "Title is too long." }),
   typeId: z.string().min(1, { error: "Select a document type." }),
   description: optionalText("Description", 2000),
+  ...translationShape({ title: 200, description: 2000 }),
   market: optionalText("Market", 100),
   // Iz forme stiže kao "en,sr" (vidi documentFormValues).
   languages: z
@@ -57,7 +61,8 @@ export const DocumentSchema = z.object({
     .refine((codes) => codes.every(isLanguageCode), { error: "Unknown language." }),
 });
 
-export const DOCUMENT_FIELDS = ["title", "typeId", "description", "market"] as const;
+export const DOCUMENT_TRANSLATED = ["title", "description"] as const;
+export const DOCUMENT_FIELDS = ["title", "typeId", "description", "market", ...translationKeys(DOCUMENT_TRANSLATED)] as const;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -88,6 +93,7 @@ export function documentFormValues(formData: FormData, fields: readonly string[]
 
 export const DocumentTypeSchema = z.object({
   name: z.string().trim().min(1, { error: "Name is required." }).max(100, { error: "Name is too long." }),
+  ...translationShape({ name: 100 }),
   sortOrder: z.coerce
     .number({ error: "Enter a whole number." })
     .int({ error: "Enter a whole number." })
@@ -117,11 +123,9 @@ export function linksForRevision<L extends { documentId: string; productRevision
   });
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-
-/** Datum izdanja za prikaz: "12 Mar 2024". */
-export function formatIssueDate(date: Date | null): string {
-  return date ? dateFormat.format(date) : "—";
+/** Datum izdanja za prikaz, po jeziku: "12 Mar 2024", "12. mar 2024.". */
+export function formatIssueDate(date: Date | null, locale: Locale = "en"): string {
+  return date ? new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: "medium", timeZone: "UTC" }).format(date) : "—";
 }
 
 /** Datum za polje <input type="date">: "2024-03-12". */

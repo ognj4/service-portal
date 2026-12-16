@@ -1,9 +1,11 @@
 "use client";
 // Duži tekst skraćen na nekoliko redova, sa "More" / "Less" kad ne staje.
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function ExpandableText({ children, className }: { children: string; className?: string }) {
+  const t = useT();
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -20,7 +22,7 @@ export function ExpandableText({ children, className }: { children: string; clas
       </p>
       {(overflows || open) && (
         <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-sm font-medium text-primary hover:underline">
-          {open ? "Less" : "More"}
+          {open ? t("Less") : t("More")}
         </button>
       )}
     </div>

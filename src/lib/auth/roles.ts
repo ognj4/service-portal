@@ -1,6 +1,7 @@
 // Pravila uloga na jednom mestu, kao čiste funkcije (bez baze), da bi se lako testirala.
 // USER < ADMIN < SUPER_ADMIN: svaka uloga ima sva prava uloga ispod sebe.
 import type { Role } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 const RANK: Record<Role, number> = {
   USER: 0,
@@ -8,11 +9,12 @@ const RANK: Record<Role, number> = {
   SUPER_ADMIN: 2,
 };
 
-export const ROLE_LABELS: Record<Role, string> = {
+/** Nazivi uloga (engleski ključ iz kataloga prevoda; prikazuju se kao t(ROLE_LABELS[role])). */
+export const ROLE_LABELS = {
   USER: "Registered user",
   ADMIN: "Admin",
   SUPER_ADMIN: "Super Admin",
-};
+} as const satisfies Record<Role, MessageKey>;
 
 /** Da li uloga ima bar prava uloge `required`. */
 export function hasRole(role: Role, required: Role): boolean {

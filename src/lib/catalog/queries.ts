@@ -1,7 +1,7 @@
 // Upiti za korisnički deo kataloga. Korisnik vidi samo objavljene uređaje aktivnih brendova
 // i samo objavljene revizije. Svaka stranica pre ovih upita proverava prijavu (requireUser).
 import "server-only";
-import { db } from "@/lib/db";
+import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, productCountByCategory, searchRank, visibleCategoryIds } from "./browse";
 import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
@@ -96,7 +96,7 @@ export async function searchProducts(query: string, limit = 50) {
   const products = await db.productModel.findMany({
     where: {
       ...PUBLIC_PRODUCT,
-      OR: [{ name: contains }, { modelDesignation: contains }, { articleNumber: contains }, { ean: contains }],
+      OR: [{ name: contains }, { nameEn: contains }, { nameSl: contains }, { modelDesignation: contains }, { articleNumber: contains }, { ean: contains }],
     },
     select: PRODUCT_CARD,
     take: 200,
@@ -116,7 +116,7 @@ export async function searchParts(query: string, limit = 50) {
   const parts = await db.sparePart.findMany({
     where: {
       status: { not: "ARCHIVED" },
-      OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }],
+      OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }, { nameEn: contains }, { nameSl: contains }],
     },
     select: {
       id: true,
@@ -142,7 +142,7 @@ export async function searchDocuments(query: string, limit = 50) {
   const q = query.trim();
   if (!q) return [];
   const documents = await db.document.findMany({
-    where: { ...PUBLIC_DOCUMENT, title: { contains: q, mode: "insensitive" } },
+    where: { ...PUBLIC_DOCUMENT, OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
     select: {
       id: true,
       title: true,
@@ -171,7 +171,7 @@ export function searchServiceInfo(query: string, limit = 50) {
   if (!q) return Promise.resolve([]);
   const contains = { contains: q, mode: "insensitive" } as const;
   return db.serviceInfo.findMany({
-    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }] }] },
+    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: {
       id: true,

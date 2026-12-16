@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { DOCUMENT_ACCEPT, formatBytes } from "@/lib/storage/file-type";
 import type { BulkRow, RowCheck } from "@/lib/documents/bulk";
+import { useT } from "@/lib/i18n/client";
 
 type Upload = { state: "uploading" | "done" | "error"; documentId?: string; error?: string };
 
@@ -27,6 +28,7 @@ export function BulkDocuments({
   check: (rows: BulkRow[]) => Promise<RowCheck[]>;
   upload: (formData: FormData) => Promise<{ documentId?: string; error?: string }>;
 }) {
+  const t = useT();
   const [files, setFiles] = useState<File[]>([]);
   const [table, setTable] = useState<File | null>(null);
   const [rows, setRows] = useState<BulkRow[]>([]);
@@ -49,7 +51,7 @@ export function BulkDocuments({
   const onPrepare = () =>
     startTransition(async () => {
       setError(null);
-      setBusy("Reading files…");
+      setBusy(t("Reading files…"));
       try {
         const infos = await Promise.all(files.map(async (f) => ({ name: f.name, sha256: await sha256(f) })));
         const formData = new FormData();
@@ -121,7 +123,7 @@ export function BulkDocuments({
     <div className="grid gap-4">
       <div className="grid gap-4 rounded-xl border p-5">
         <div className="grid gap-2">
-          <Label htmlFor="bulk-files">PDF or Word files (up to 50 MB each)</Label>
+          <Label htmlFor="bulk-files">{t("PDF or Word files (up to 50 MB each)")}</Label>
           <input
             id="bulk-files"
             type="file"
@@ -135,12 +137,12 @@ export function BulkDocuments({
           />
           {files.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {files.length} files, {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
+              {t.n(files.length, "{n} files")}, {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
             </p>
           )}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="bulk-table">Table with data for the files (optional, .xlsx or .csv)</Label>
+          <Label htmlFor="bulk-table">{t("Table with data for the files (optional, .xlsx or .csv)")}</Label>
           <input
             id="bulk-table"
             type="file"
@@ -154,14 +156,14 @@ export function BulkDocuments({
         </div>
         <div>
           <Button type="button" onClick={onPrepare} disabled={files.length === 0 || !!busy}>
-            Suggest data
+            {t("Suggest data")}
           </Button>
         </div>
       </div>
 
       {error && (
         <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {t.raw(error)}
         </p>
       )}
       {notes.length > 0 && (
@@ -175,20 +177,19 @@ export function BulkDocuments({
       {rows.length > 0 && (
         <section className="grid gap-3">
           <p className="text-sm text-muted-foreground">
-            Products: article numbers separated by commas; &quot;052345 @ 2022+&quot; links only to that revision. Languages:
-            codes such as &quot;en, sr&quot;.
+            {t("Products: article numbers separated by commas; \"052345 @ 2022+\" links only to that revision. Languages: codes such as \"en, sr\".")}
           </p>
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[960px] text-sm">
               <thead className="bg-muted/50 text-left">
                 <tr>
                   <th className="w-8 px-2 py-2" />
-                  <th className="px-2 py-2 font-medium">File</th>
-                  <th className="px-2 py-2 font-medium">Title</th>
-                  <th className="w-44 px-2 py-2 font-medium">Type</th>
-                  <th className="w-24 px-2 py-2 font-medium">Languages</th>
-                  <th className="w-48 px-2 py-2 font-medium">Products</th>
-                  <th className="w-20 px-2 py-2 font-medium">Version</th>
+                  <th className="px-2 py-2 font-medium">{t("File")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Title")}</th>
+                  <th className="w-44 px-2 py-2 font-medium">{t("Type")}</th>
+                  <th className="w-24 px-2 py-2 font-medium">{t("Languages")}</th>
+                  <th className="w-48 px-2 py-2 font-medium">{t("Products")}</th>
+                  <th className="w-20 px-2 py-2 font-medium">{t("Version")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -202,7 +203,7 @@ export function BulkDocuments({
                       <td className="px-2 py-2 align-top">
                         <input
                           type="checkbox"
-                          aria-label={`Include ${row.fileName}`}
+                          aria-label={t("Include {name}", { name: row.fileName })}
                           checked={included[i]}
                           disabled={locked}
                           onChange={(e) => {
@@ -214,36 +215,36 @@ export function BulkDocuments({
                       <td className="max-w-56 px-2 py-2 align-top">
                         <div className="break-all">{row.fileName}</div>
                         <div className="text-xs text-muted-foreground">{file ? formatBytes(file.size) : ""}</div>
-                        {up?.state === "uploading" && <div className="text-xs text-muted-foreground">Uploading…</div>}
+                        {up?.state === "uploading" && <div className="text-xs text-muted-foreground">{t("Uploading…")}</div>}
                         {up?.state === "done" && (
                           <Link href={`/admin/documents/${up.documentId}`} className="text-xs text-green-700 hover:underline dark:text-green-400">
-                            Uploaded (draft) →
+                            {t("Uploaded (draft) →")}
                           </Link>
                         )}
                         {up?.state === "error" && <div className="text-xs text-destructive">{up.error}</div>}
                       </td>
                       <td className="px-2 py-2 align-top">
-                        <input className={cell} value={row.title} disabled={locked} maxLength={200} onChange={(e) => update(i, { title: e.target.value })} aria-label="Title" />
+                        <input className={cell} value={row.title} disabled={locked} maxLength={200} onChange={(e) => update(i, { title: e.target.value })} aria-label={t("Title")} />
                         {result && included[i] && <RowResult result={result} />}
                       </td>
                       <td className="px-2 py-2 align-top">
-                        <select className={cell} value={row.typeId} disabled={locked} onChange={(e) => update(i, { typeId: e.target.value })} aria-label="Type">
-                          <option value="">Select…</option>
-                          {types.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
+                        <select className={cell} value={row.typeId} disabled={locked} onChange={(e) => update(i, { typeId: e.target.value })} aria-label={t("Type")}>
+                          <option value="">{t("Select…")}</option>
+                          {types.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
                             </option>
                           ))}
                         </select>
                       </td>
                       <td className="px-2 py-2 align-top">
-                        <input className={cell} value={row.languages} disabled={locked} onChange={(e) => update(i, { languages: e.target.value })} aria-label="Languages" />
+                        <input className={cell} value={row.languages} disabled={locked} onChange={(e) => update(i, { languages: e.target.value })} aria-label={t("Languages")} />
                       </td>
                       <td className="px-2 py-2 align-top">
-                        <input className={cell} value={row.products} disabled={locked} onChange={(e) => update(i, { products: e.target.value })} aria-label="Products" />
+                        <input className={cell} value={row.products} disabled={locked} onChange={(e) => update(i, { products: e.target.value })} aria-label={t("Products")} />
                       </td>
                       <td className="px-2 py-2 align-top">
-                        <input className={cell} value={row.versionLabel} disabled={locked} maxLength={50} onChange={(e) => update(i, { versionLabel: e.target.value })} aria-label="Version" />
+                        <input className={cell} value={row.versionLabel} disabled={locked} maxLength={50} onChange={(e) => update(i, { versionLabel: e.target.value })} aria-label={t("Version")} />
                       </td>
                     </tr>
                   );
@@ -254,25 +255,26 @@ export function BulkDocuments({
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="outline" onClick={onCheck} disabled={!!busy || selected.length === 0}>
-              Check {selected.length} files
+              {t("Check {files}", { files: t.n(selected.length, "{n} files") })}
             </Button>
             <Button type="button" onClick={onUpload} disabled={!!busy || !canUpload}>
-              Upload {selected.length} documents
+              {t("Upload {documents}", { documents: t.n(selected.length, "{n} documents") })}
             </Button>
             {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
             {!busy && checks && errorCount > 0 && (
               <span className="text-sm text-destructive">
-                {errorCount} {errorCount === 1 ? "file has" : "files have"} errors. Fix them or leave them out.
+                {t("Files with errors: {count}. Fix them or leave them out.", { count: errorCount })}
               </span>
             )}
             {!busy && !checks && selected.length > 0 && doneCount === 0 && (
-              <span className="text-sm text-muted-foreground">Check the files before uploading.</span>
+              <span className="text-sm text-muted-foreground">{t("Check the files before uploading.")}</span>
             )}
             {!busy && doneCount > 0 && (
               <span className="text-sm">
-                {doneCount} uploaded as drafts{failedCount > 0 && `, ${failedCount} failed`}.{" "}
+                {t("Uploaded as drafts: {count}", { count: doneCount })}
+                {failedCount > 0 && `, ${t("failed: {count}", { count: failedCount })}`}.{" "}
                 <Link href="/admin/documents?status=DRAFT" className="text-primary hover:underline">
-                  Open drafts
+                  {t("Open drafts")}
                 </Link>
               </span>
             )}
@@ -284,19 +286,20 @@ export function BulkDocuments({
 }
 
 function RowResult({ result }: { result: RowCheck }) {
+  const t = useT();
   return (
     <div className="mt-1 grid gap-0.5 text-xs">
       {result.errors.map((e, i) => (
         <span key={`e${i}`} className="text-destructive">
-          {e}
+          {t.raw(e)}
         </span>
       ))}
       {result.warnings.map((w, i) => (
         <span key={`w${i}`} className="text-amber-700 dark:text-amber-400">
-          {w}
+          {t.raw(w)}
         </span>
       ))}
-      {result.targets.length > 0 && <span className="text-muted-foreground">Links: {result.targets.join("; ")}</span>}
+      {result.targets.length > 0 && <span className="text-muted-foreground">{t("Links: {targets}", { targets: result.targets.join("; ") })}</span>}
     </div>
   );
 }

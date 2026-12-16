@@ -1,6 +1,9 @@
+"use client";
 // Jedno polje forme: natpis, unos i greška ispod (ako je server vratio grešku za to polje).
+// Poruke sa servera su engleski tekst iz kataloga, pa se ovde prevode (t.raw).
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 
 export function FormField({
   name,
@@ -12,6 +15,7 @@ export function FormField({
   label: string;
   errors?: string[];
 } & React.ComponentProps<"input">) {
+  const t = useT();
   const errorId = `${name}-error`;
   return (
     <div className="grid gap-2">
@@ -25,7 +29,7 @@ export function FormField({
       />
       {errors && (
         <p id={errorId} className="text-sm text-destructive">
-          {errors.join(" ")}
+          {errors.map((error) => t.raw(error)).join(" ")}
         </p>
       )}
     </div>
@@ -33,6 +37,7 @@ export function FormField({
 }
 
 export function FormMessage({ message, success }: { message?: string; success?: boolean }) {
+  const t = useT();
   if (!message) return null;
   return (
     <p
@@ -43,7 +48,7 @@ export function FormMessage({ message, success }: { message?: string; success?: 
           : "rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
       }
     >
-      {message}
+      {t.raw(message)}
     </p>
   );
 }

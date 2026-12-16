@@ -1,6 +1,6 @@
 // Upiti za "Popular" na početnoj (vidi popular.ts): pregledi svih korisnika u poslednjih 90 dana.
 import "server-only";
-import { db } from "@/lib/db";
+import { contentDb as db } from "@/lib/db";
 import { categorySlugPath, visibleCategoryIds } from "./browse";
 import { productPath } from "./links";
 import { PUBLIC_PRODUCT } from "./queries";
