@@ -15,7 +15,7 @@ jobs:
     # Prava PostgreSQL baza samo za ovaj posao: proveravamo da se sve migracije primenjuju.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
