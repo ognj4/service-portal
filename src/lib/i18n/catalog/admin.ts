@@ -1020,6 +1020,8 @@ export default {
   "No open feedback.": ["Nema otvorenih utisaka.", "Ni odprtih povratnih informacij."],
   "Page: {url}": ["Stranica: {url}", "Stran: {url}"],
   "Device:": ["Uređaj:", "Naprava:"],
+  "Serial number:": ["Serijski broj:", "Serijska številka:"],
+  "Purchased:": ["Kupljen:", "Kupljeno:"],
   "Photo {number}": ["Slika {number}", "Slika {number}"],
   Reopen: ["Ponovo otvori", "Znova odpri"],
   "Mark as done": ["Označi kao rešeno", "Označi kot rešeno"],

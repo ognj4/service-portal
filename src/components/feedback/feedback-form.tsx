@@ -7,6 +7,7 @@ import { searchFeedbackProducts, sendFeedback } from "@/app/[lang]/feedback/acti
 import { FormMessage } from "@/components/auth/form-field";
 import { ProductPicker, type PickedProduct } from "@/components/admin/product-picker";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   FEEDBACK_KINDS,
@@ -36,6 +37,8 @@ export function FeedbackForm({
   const [kind, setKind] = useState<FeedbackKind>(initialKind);
   const [products, setProducts] = useState<PickedProduct[]>(initialProduct ? [initialProduct] : []);
   const [message, setMessage] = useState("");
+  const [serialNumber, setSerialNumber] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState("");
   const errors = state.errors ?? {};
   const deviceIssue = kind === "DEVICE_ISSUE";
   const showError = (list: string[] | undefined) =>
@@ -103,6 +106,37 @@ export function FeedbackForm({
             label={t("Device")}
           />
           {showError(errors.productId)}
+        </div>
+      )}
+
+      {deviceIssue && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <Label htmlFor="serialNumber">{t("Serial number")}</Label>
+            <Input
+              id="serialNumber"
+              name="serialNumber"
+              maxLength={100}
+              value={serialNumber}
+              onChange={(e) => setSerialNumber(e.target.value)}
+              placeholder={t("As written on the machine's label")}
+              aria-invalid={errors.serialNumber ? true : undefined}
+            />
+            {showError(errors.serialNumber)}
+          </div>
+          <div className="grid content-start gap-2">
+            <Label htmlFor="purchaseDate">{t("When was the device bought?")}</Label>
+            <Input
+              id="purchaseDate"
+              name="purchaseDate"
+              maxLength={100}
+              value={purchaseDate}
+              onChange={(e) => setPurchaseDate(e.target.value)}
+              placeholder={t("e.g. March 2025")}
+              aria-invalid={errors.purchaseDate ? true : undefined}
+            />
+            {showError(errors.purchaseDate)}
+          </div>
         </div>
       )}
 

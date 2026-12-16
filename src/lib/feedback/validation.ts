@@ -46,12 +46,22 @@ const message = z
   .min(5, "Please write a few words.")
   .max(FEEDBACK_MAX_LENGTH, `At most ${FEEDBACK_MAX_LENGTH} characters.`);
 
+/** Kratko slobodno polje (datum kupovine, serijski broj); prazno = null. */
+const shortText = z
+  .string()
+  .trim()
+  .max(100, "At most 100 characters.")
+  .nullish()
+  .transform((value) => value || null);
+
 export const feedbackSchema = z.discriminatedUnion(
   "kind",
   [
     z.object({
       kind: z.literal("DEVICE_ISSUE"),
       productId: z.string({ message: "Choose the device." }).trim().min(1, "Choose the device."),
+      purchaseDate: shortText,
+      serialNumber: shortText,
       message,
     }),
     z.object({ kind: z.literal("SUGGESTION"), message }),
@@ -68,6 +78,8 @@ export function feedbackEmail(input: {
   company: string;
   email: string;
   product: string | null;
+  purchaseDate?: string | null;
+  serialNumber?: string | null;
   imageCount: number;
   pageUrl: string | null;
   adminUrl: string;
@@ -76,6 +88,8 @@ export function feedbackEmail(input: {
   const lines = [
     `${label} — ${input.author} (${input.company}), ${input.email}`,
     input.product ? `Device: ${input.product}` : null,
+    input.serialNumber ? `Serial number: ${input.serialNumber}` : null,
+    input.purchaseDate ? `Purchased: ${input.purchaseDate}` : null,
     input.pageUrl ? `Page: ${input.pageUrl}` : null,
     input.imageCount > 0 ? `Photos: ${input.imageCount} (see the admin page)` : null,
     "",

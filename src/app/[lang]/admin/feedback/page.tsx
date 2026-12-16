@@ -57,6 +57,8 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
         kind: true,
         message: true,
         pageUrl: true,
+        purchaseDate: true,
+        serialNumber: true,
         status: true,
         createdAt: true,
         user: { select: { firstName: true, lastName: true, companyName: true, email: true } },
@@ -134,6 +136,21 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
                       {item.productModel.brand.name} {item.productModel.name}
                     </Link>{" "}
                     <span className="font-mono text-xs text-muted-foreground">{item.productModel.articleNumber}</span>
+                  </p>
+                )}
+                {(item.serialNumber || item.purchaseDate) && (
+                  <p className="flex flex-wrap gap-x-4 text-sm">
+                    {item.serialNumber && (
+                      <span>
+                        <span className="text-muted-foreground">{t("Serial number:")}</span>{" "}
+                        <span className="font-mono">{item.serialNumber}</span>
+                      </span>
+                    )}
+                    {item.purchaseDate && (
+                      <span>
+                        <span className="text-muted-foreground">{t("Purchased:")}</span> {item.purchaseDate}
+                      </span>
+                    )}
                   </p>
                 )}
                 <p className="text-sm whitespace-pre-wrap">{item.message}</p>

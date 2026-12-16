@@ -37,7 +37,23 @@ describe("parseFeedbackKind", () => {
 describe("feedbackSchema", () => {
   it("accepts a device problem with a device", () => {
     const parsed = feedbackSchema.safeParse({ kind: "DEVICE_ISSUE", productId: "p1", message: "  Motor stops after 5 min  " });
-    expect(parsed.success && parsed.data).toEqual({ kind: "DEVICE_ISSUE", productId: "p1", message: "Motor stops after 5 min" });
+    expect(parsed.success && parsed.data).toEqual({
+      kind: "DEVICE_ISSUE",
+      productId: "p1",
+      purchaseDate: null,
+      serialNumber: null,
+      message: "Motor stops after 5 min",
+    });
+  });
+  it("keeps serial number and purchase date", () => {
+    const parsed = feedbackSchema.safeParse({
+      kind: "DEVICE_ISSUE",
+      productId: "p1",
+      serialNumber: " SN-2024-0042 ",
+      purchaseDate: "mart 2025",
+      message: "Motor stops",
+    });
+    expect(parsed.success && [parsed.data.kind === "DEVICE_ISSUE" && parsed.data.serialNumber, parsed.data.kind === "DEVICE_ISSUE" && parsed.data.purchaseDate]).toEqual(["SN-2024-0042", "mart 2025"]);
   });
   it("requires a device for a device problem", () => {
     const parsed = feedbackSchema.safeParse({ kind: "DEVICE_ISSUE", message: "Motor stops" });
@@ -61,6 +77,8 @@ describe("feedbackEmail", () => {
       company: "Servis d.o.o.",
       email: "ana@example.com",
       product: "Villager VLM 46 (12345)",
+      serialNumber: "SN-42",
+      purchaseDate: "mart 2025",
       imageCount: 2,
       pageUrl: "https://portal.example.com/products/1",
       adminUrl: "https://portal.example.com/admin/feedback",
@@ -68,6 +86,8 @@ describe("feedbackEmail", () => {
     expect(email.subject).toBe("Report a device problem: Villager VLM 46 (12345)");
     expect(email.text).toContain("Ana Petrović (Servis d.o.o.), ana@example.com");
     expect(email.text).toContain("Device: Villager VLM 46 (12345)");
+    expect(email.text).toContain("Serial number: SN-42");
+    expect(email.text).toContain("Purchased: mart 2025");
     expect(email.text).toContain("Photos: 2");
     expect(email.text).toContain("Page: https://portal.example.com/products/1");
     expect(email.text).toContain("All feedback: https://portal.example.com/admin/feedback");

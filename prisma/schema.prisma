@@ -782,13 +782,15 @@ enum FeedbackStatus {
 // Utisci i predlozi: prijava problema za uređaj (sa uređajem i slikama) ili predlog za unapređenje.
 // Admin ih vidi u /admin/feedback i označava kao rešene.
 model Feedback {
-  id         String         @id @default(cuid())
-  kind       FeedbackKind
-  message    String
-  pageUrl    String? // putanja u portalu sa koje je poslato, npr. /products/abc
-  status     FeedbackStatus @default(NEW)
-  createdAt  DateTime       @default(now())
-  resolvedAt DateTime?
+  id           String         @id @default(cuid())
+  kind         FeedbackKind
+  message      String
+  pageUrl      String? // putanja u portalu sa koje je poslato, npr. /products/abc
+  purchaseDate String? // prijava problema: kada je uređaj kupljen (slobodan tekst, kako korisnik upiše)
+  serialNumber String? // prijava problema: serijski broj sa pločice na mašini
+  status       FeedbackStatus @default(NEW)
+  createdAt    DateTime       @default(now())
+  resolvedAt   DateTime?
 
   userId         String
   user           User          @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)

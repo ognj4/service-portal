@@ -159,6 +159,11 @@ export default {
   ],
   Message: ["Poruka", "Sporočilo"],
   "Describe the problem": ["Opis problema", "Opis težave"],
+  "Serial number": ["Serijski broj", "Serijska številka"],
+  "As written on the machine's label": ["Kako piše na pločici mašine", "Kot piše na tablici stroja"],
+  "When was the device bought?": ["Kada je uređaj kupljen?", "Kdaj je bila naprava kupljena?"],
+  "e.g. March 2025": ["npr. mart 2025.", "npr. marec 2025"],
+  "At most 100 characters.": ["Najviše 100 znakova.", "Največ 100 znakov."],
   "What happens, when it happens, serial number or revision if you know it…": [
     "Šta se dešava, kada se dešava, serijski broj ili revizija ako ih znate…",
     "Kaj se dogaja, kdaj se dogaja, serijska številka ali revizija, če ju poznate…",

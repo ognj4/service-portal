@@ -21,7 +21,14 @@ import {
 export type FeedbackState = {
   ok?: boolean;
   message?: string;
-  errors?: { kind?: string[]; productId?: string[]; message?: string[]; images?: string[] };
+  errors?: {
+    kind?: string[];
+    productId?: string[];
+    purchaseDate?: string[];
+    serialNumber?: string[];
+    message?: string[];
+    images?: string[];
+  };
 };
 
 /** Objavljeni uređaji za izbor u formi (naziv, oznaka modela, šifra artikla ili brend). */
@@ -59,11 +66,21 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
   const parsed = feedbackSchema.safeParse({
     kind: formData.get("kind"),
     productId: formData.get("productId") ?? undefined,
+    purchaseDate: formData.get("purchaseDate"),
+    serialNumber: formData.get("serialNumber"),
     message: formData.get("message"),
   });
   if (!parsed.success) {
     const fields = parsed.error.flatten().fieldErrors as FeedbackState["errors"] & object;
-    return { errors: { kind: fields.kind, productId: fields.productId, message: fields.message } };
+    return {
+      errors: {
+        kind: fields.kind,
+        productId: fields.productId,
+        purchaseDate: fields.purchaseDate,
+        serialNumber: fields.serialNumber,
+        message: fields.message,
+      },
+    };
   }
   const input = parsed.data;
 
@@ -98,6 +115,8 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
       pageUrl,
       userId: user.id,
       productModelId: product?.id ?? null,
+      purchaseDate: input.kind === "DEVICE_ISSUE" ? input.purchaseDate : null,
+      serialNumber: input.kind === "DEVICE_ISSUE" ? input.serialNumber : null,
       images: { create: stored.map((file, sortOrder) => ({ fileId: file.id, sortOrder })) },
     },
   });
@@ -117,6 +136,8 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
       company: author.companyName,
       email: author.email,
       product: product ? `${product.brand.name} ${product.name} (${product.articleNumber})` : null,
+      purchaseDate: input.kind === "DEVICE_ISSUE" ? input.purchaseDate : null,
+      serialNumber: input.kind === "DEVICE_ISSUE" ? input.serialNumber : null,
       imageCount: stored.length,
       pageUrl: pageUrl ? absoluteUrl(baseUrl, pageUrl) : null,
       adminUrl: absoluteUrl(baseUrl, `/admin/feedback?kind=${input.kind}`),
