@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { partSlugs, productSlugs } from "@/lib/catalog/link-lookup";
-import { NEW_ID_PREFIX, buildPlan, canApply, collectKeys, parseSheets, type Change, type Issue, type Options, type Plan, type SheetSummary, type Snapshot } from "./plan";
+import { NEW_ID_PREFIX, buildPlan, canApply, collectKeys, parseProductPartsSheet, parseSheets, productWebshopCodes, type Change, type Issue, type Options, type Plan, type SheetSummary, type Snapshot } from "./plan";
 import { ImportFileError, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readImportFile } from "./read-file";
 
 /** Ono što ide u browser: pregled bez internih operacija, sa ograničenim brojem redova. */
@@ -22,6 +22,9 @@ export type ImportPreview = {
 };
 
 const PREVIEW_LIMIT = 500;
+
+/** Uvoz sa stranice uređaja: samo lista delova tog uređaja. Bez ovoga: ceo fajl, svi listovi. */
+export type ImportScope = { articleNumber: string };
 
 async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Promise<Snapshot> {
   const [brands, products, parts, supersessions, webshops, webshopLinks] = await Promise.all([
@@ -99,7 +102,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
       where: { replacedById: { not: null } },
       select: { partNumber: true, replacedBy: { select: { partNumber: true } } },
     }),
-    db.webshop.findMany({ select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
+    db.webshop.findMany({ select: { id: true, name: true, countries: { select: { code: true } } }, orderBy: { sortOrder: "asc" } }),
     db.partWebshopLink.findMany({
       where: { part: { partNumber: { in: partNumbers, mode: "insensitive" } } },
       select: { webshopId: true, articleCode: true, url: true, externalId: true, part: { select: { partNumber: true } } },
@@ -121,27 +124,33 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
       compatibleArticles: compatibleProducts.map((c) => c.productModel.articleNumber),
     })),
     supersessions: supersessions.map((p) => [up(p.partNumber), up(p.replacedBy!.partNumber)]),
-    webshops,
+    webshops: webshops.map(({ countries, ...w }) => ({ ...w, countryCodes: countries.map((c) => c.code) })),
     webshopLinks: webshopLinks.map(({ part, ...l }) => ({ ...l, partNumber: up(part.partNumber) })),
   };
 }
 
-async function planFile(file: File, options: Options): Promise<{ plan: Plan; sha256: string }> {
+async function planFile(file: File, options: Options, scope?: ImportScope): Promise<{ plan: Plan; sha256: string }> {
   if (file.size === 0) throw new ImportFileError("The file is empty.");
   if (file.size > MAX_IMPORT_BYTES) throw new ImportFileError("The file is larger than 10 MB. Split it into smaller files.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const sha256 = createHash("sha256").update(bytes).update(JSON.stringify(options)).digest("hex");
+  const sha256 = createHash("sha256").update(bytes).update(JSON.stringify({ options, scope })).digest("hex");
   const sheets = await readImportFile(file.name, bytes);
   const rowCount = sheets.reduce((sum, s) => sum + s.rows.length, 0);
   if (rowCount > MAX_IMPORT_ROWS) throw new ImportFileError(`The file has more than ${MAX_IMPORT_ROWS} rows. Split it into smaller files.`);
 
-  const { parsed, issues } = parseSheets(sheets);
+  const { parsed, issues } = scope ? parseProductPartsSheet(sheets, scope.articleNumber) : parseSheets(sheets);
   if (parsed.length === 0 && !issues.some((i) => i.level === "error")) {
     issues.push({ sheet: "", row: null, level: "error", message: "No sheet with known columns found. Download the template and use its column names." });
   }
   const keys = collectKeys(parsed);
   const snapshot = await loadSnapshot(keys.articleNumbers, keys.partNumbers);
-  const plan = buildPlan(parsed, snapshot, options);
+  let sheetsToPlan = parsed;
+  if (scope) {
+    const withCodes = productWebshopCodes(parsed, snapshot.webshops);
+    sheetsToPlan = withCodes.parsed;
+    issues.push(...withCodes.issues);
+  }
+  const plan = buildPlan(sheetsToPlan, snapshot, options);
   plan.issues.unshift(...issues);
   return { plan, sha256 };
 }
@@ -161,8 +170,8 @@ function toPreview(fileName: string, sha256: string, plan: Plan): ImportPreview 
   };
 }
 
-export async function previewImport(file: File, options: Options): Promise<ImportPreview> {
-  const { plan, sha256 } = await planFile(file, options);
+export async function previewImport(file: File, options: Options, scope?: ImportScope): Promise<ImportPreview> {
+  const { plan, sha256 } = await planFile(file, options, scope);
   return toPreview(file.name, sha256, plan);
 }
 
@@ -175,8 +184,9 @@ export async function applyImport(
   options: Options,
   expectedSha256: string,
   actor: { id: string; ipAddress: string | null },
+  scope?: ImportScope,
 ): Promise<{ preview: ImportPreview; applied: boolean; message: string }> {
-  const { plan, sha256 } = await planFile(file, options);
+  const { plan, sha256 } = await planFile(file, options, scope);
   const preview = toPreview(file.name, sha256, plan);
   if (sha256 !== expectedSha256) {
     return { preview, applied: false, message: "The file or options changed after the check. Check the preview again." };
@@ -192,7 +202,7 @@ export async function applyImport(
     action: "IMPORT",
     entityType: "Import",
     actorId: actor.id,
-    after: { fileName: file.name, sha256, replaceLists: options.replaceLists, changes: plan.changes.length, sheets: totals },
+    after: { fileName: file.name, sha256, articleNumber: scope?.articleNumber, replaceLists: options.replaceLists, changes: plan.changes.length, sheets: totals },
     ipAddress: actor.ipAddress,
   });
   return { preview, applied: true, message: `Imported ${plan.changes.length} changes from ${file.name}.` };

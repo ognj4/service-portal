@@ -3,7 +3,7 @@
 // Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
 import { MAX_COMPATIBLE_PRODUCTS, splitCodeList } from "@/lib/parts/compatibility";
-import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, type ImportKind } from "./columns";
+import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
 // Ulaz
@@ -57,7 +57,8 @@ export type Snapshot = {
   } & Translations<"name" | "description">)[];
   /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
   supersessions: [string, string][];
-  webshops: { id: string; name: string }[];
+  /** countryCodes: zemlje webshopa (RS, BA, SI...), za kolone "Code RS" u uvozu sa stranice uređaja. */
+  webshops: { id: string; name: string; countryCodes?: string[] }[];
   webshopLinks: { partNumber: string; webshopId: string; articleCode: string; url: string | null; externalId: string | null }[];
 };
 
@@ -189,6 +190,103 @@ export function parseSheets(sheets: Sheet[]): { parsed: ParsedSheet[]; issues: I
   const order: ImportKind[] = ["brands", "categories", "products", "parts", "productParts", "webshopCodes"];
   parsed.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return { parsed, issues };
+}
+
+/**
+ * Uvoz sa stranice jednog uređaja: samo lista delova tog uređaja, iz jednog lista.
+ * Kolona sa šifrom artikla nije potrebna; ako postoji, mora biti prazna ili ova šifra.
+ * Uzima se list "Product parts" ako ga ima, inače prvi list sa podacima.
+ */
+export function parseProductPartsSheet(sheets: Sheet[], articleNumber: string): { parsed: ParsedSheet[]; issues: Issue[] } {
+  const issues: Issue[] = [];
+  const candidates = sheets
+    .map((sheet) => ({ ...sheet, rows: sheet.rows.filter((r) => r.cells.some((c) => c.trim() !== "")) }))
+    .filter((sheet) => !isIgnoredSheet(sheet.name) && sheet.rows.length > 0);
+  const sheet =
+    candidates.find((s) => detectKind(s.name, s.rows[0].cells.map((c) => c.trim())) === "productParts") ?? candidates[0];
+  if (!sheet) return { parsed: [], issues: [{ sheet: "", row: null, level: "error", message: "The file has no data." }] };
+  for (const other of candidates) {
+    if (other !== sheet) issues.push({ sheet: other.name, row: null, level: "warning", message: "Only one sheet is imported here. This sheet is skipped." });
+  }
+
+  const [header, ...data] = sheet.rows;
+  const headers = header.cells.map((c) => c.trim());
+  // Kolone "Code RS", "Šifra BA", "SI code"...: šifra dela na webshopu te zemlje (ili webshopa tog naziva).
+  const keys = mapHeaders("productParts", headers).map((key, i) => {
+    const target = key ? null : webshopColumnTarget(headers[i]);
+    return target ? `${WEBSHOP_KEY}${target}` : key;
+  });
+  const ignored = headers.filter((h, i) => h && !keys[i]);
+  if (ignored.length) issues.push({ sheet: sheet.name, row: header.row, level: "warning", message: `Columns not used: ${ignored.join(", ")}.` });
+  if (!keys.includes("partNumber")) {
+    issues.push({ sheet: sheet.name, row: header.row, level: "error", message: "Missing column: Part number." });
+    return { parsed: [], issues };
+  }
+
+  const rows: ImportRow[] = [];
+  for (const r of data) {
+    const values: Record<string, string> = Object.fromEntries(keys.flatMap((key, i) => (key ? [[key, (r.cells[i] ?? "").trim()]] : [])));
+    if (values.articleNumber && values.articleNumber !== articleNumber) {
+      issues.push({ sheet: sheet.name, row: r.row, level: "error", message: `This row is for product ${values.articleNumber}, not ${articleNumber}. Remove the row or use the import page for other products.` });
+      continue;
+    }
+    rows.push({ sheet: sheet.name, row: r.row, values: { ...values, articleNumber } });
+  }
+  return { parsed: [{ name: sheet.name, kind: "productParts", rows }], issues };
+}
+
+const WEBSHOP_KEY = "webshop:";
+const CODE_WORDS = ["webshopcode", "webshopsifra", "sifrawebshop", "code", "sifra"];
+
+/** "Code RS" / "Šifra BA" / "SI code" → "rs" / "ba" / "si"; null ako kolona nije šifra za webshop. */
+export function webshopColumnTarget(header: string): string | null {
+  const h = normalizeHeader(header);
+  for (const word of CODE_WORDS) {
+    const rest = h.startsWith(word) ? h.slice(word.length) : h.endsWith(word) ? h.slice(0, -word.length) : null;
+    if (rest) return rest;
+  }
+  return null;
+}
+
+/**
+ * Kolone sa šiframa za webshopove iz uvoza sa stranice uređaja pretvara u list "Webshop codes",
+ * pa ih uvozi isti kod kao opšti uvoz. Kolona se vezuje za webshop po zemlji ("Code RS") ili nazivu.
+ * Prazna ćelija ne menja ništa.
+ */
+export function productWebshopCodes(parsed: ParsedSheet[], webshops: Snapshot["webshops"]): { parsed: ParsedSheet[]; issues: Issue[] } {
+  const issues: Issue[] = [];
+  const result: ParsedSheet[] = [...parsed];
+  for (const sheet of parsed) {
+    if (sheet.kind !== "productParts") continue;
+    const targets = [...new Set(sheet.rows.flatMap((r) => Object.keys(r.values).filter((k) => k.startsWith(WEBSHOP_KEY))))].map((k) => k.slice(WEBSHOP_KEY.length));
+    const shopByTarget = new Map<string, string>();
+    for (const target of targets) {
+      const label = target.toUpperCase();
+      const byName = webshops.filter((w) => normalizeHeader(w.name) === target);
+      const byCountry = webshops.filter((w) => (w.countryCodes ?? []).some((c) => c.toLowerCase() === target));
+      const matches = byName.length ? byName : byCountry;
+      if (matches.length === 1) shopByTarget.set(target, matches[0].name);
+      else if (matches.length === 0) {
+        issues.push({ sheet: sheet.name, row: null, level: "error", message: `No webshop for ${label}. Add the country to a webshop in Admin > Webshops, or use the webshop name in the column, e.g. "Code ${webshops[0]?.name ?? "Webshop"}".` });
+      } else {
+        issues.push({ sheet: sheet.name, row: null, level: "error", message: `More than one webshop for ${label}: ${matches.map((w) => w.name).join(", ")}. Use the webshop name in the column, e.g. "Code ${matches[0].name}".` });
+      }
+    }
+    const rows: ImportRow[] = [];
+    for (const r of sheet.rows) {
+      for (const [target, shop] of shopByTarget) {
+        const code = r.values[`${WEBSHOP_KEY}${target}`];
+        if (!code) continue;
+        if (code === CLEAR) {
+          issues.push({ sheet: r.sheet, row: r.row, level: "warning", message: `Webshop codes cannot be removed here (${shop}). The cell is ignored.` });
+          continue;
+        }
+        rows.push({ sheet: r.sheet, row: r.row, values: { partNumber: r.values.partNumber ?? "", webshop: shop, code } });
+      }
+    }
+    if (rows.length) result.push({ name: `${sheet.name}: webshop codes`, kind: "webshopCodes", rows });
+  }
+  return { parsed: result, issues };
 }
 
 /** Šifre uređaja i delova iz fajla, da bi se iz baze učitalo samo ono što treba. */

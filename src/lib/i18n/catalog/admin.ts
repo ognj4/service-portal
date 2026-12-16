@@ -1723,4 +1723,37 @@ export default {
     "Objavljeni dokumenti čiji naslov ili opis nema prevod na engleski ili slovenački.",
     "Objavljeni dokumenti, katerih naslov ali opis nima prevoda v angleščino ali slovenščino.",
   ],
+  "Import parts from Excel": ["Uvoz delova iz Excela", "Uvoz delov iz Excela"],
+  "All rows of the file are added to this device. A part that already exists is linked as it is, without changing its data. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.": [
+    "Svi redovi iz fajla se dodaju ovom uređaju. Deo koji već postoji se povezuje takav kakav je, bez izmene njegovih podataka. Novi deo se pravi kada je popunjen Part name i vidi se i u listi svih rezervnih delova. Code RS, Code BA i Code SI povezuju deo sa webshopom te zemlje.",
+    "Vse vrstice datoteke se dodajo tej napravi. Del, ki že obstaja, se poveže takšen, kot je, brez spremembe njegovih podatkov. Nov del se ustvari, ko je izpolnjen Part name, in je viden tudi na seznamu vseh rezervnih delov. Code RS, Code BA in Code SI povežejo del s spletno trgovino te države.",
+  ],
+  "(columns: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).": [
+    "(kolone: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).",
+    "(stolpci: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).",
+  ],
+  "No webshop for {value}. Add the country to a webshop in Admin > Webshops, or use the webshop name in the column, e.g. \"Code {name}\".": [
+    "Nema webshopa za {value}. Dodajte zemlju webshopu u Admin > Webshopovi ili u koloni koristite naziv webshopa, npr. \"Code {name}\".",
+    "Ni spletne trgovine za {value}. Državo dodajte spletni trgovini v Admin > Spletne trgovine ali v stolpcu uporabite ime trgovine, npr. \"Code {name}\".",
+  ],
+  "More than one webshop for {value}: {list}. Use the webshop name in the column, e.g. \"Code {name}\".": [
+    "Više webshopova za {value}: {list}. U koloni koristite naziv webshopa, npr. \"Code {name}\".",
+    "Več spletnih trgovin za {value}: {list}. V stolpcu uporabite ime trgovine, npr. \"Code {name}\".",
+  ],
+  "Webshop codes cannot be removed here ({name}). The cell is ignored.": [
+    "Šifre za webshop se ovde ne mogu brisati ({name}). Ćelija se preskače.",
+    "Šifer spletne trgovine tukaj ni mogoče izbrisati ({name}). Celica je preskočena.",
+  ],
+  "Replace the whole parts list": ["Zameni celu listu delova", "Zamenjaj celoten seznam delov"],
+  "Rows of this device that are not in the file are removed and the order follows the file. Without this, rows are only added or updated.": [
+    "Redovi ovog uređaja koji nisu u fajlu se uklanjaju, a redosled prati fajl. Bez ovoga se redovi samo dodaju ili menjaju.",
+    "Vrstice te naprave, ki jih ni v datoteki, se odstranijo, vrstni red pa sledi datoteki. Brez tega se vrstice samo dodajo ali posodobijo.",
+  ],
+  "Product not found.": ["Uređaj nije pronađen.", "Naprava ni najdena."],
+  "The file has no data.": ["Fajl nema podataka.", "Datoteka nima podatkov."],
+  "Only one sheet is imported here. This sheet is skipped.": ["Ovde se uvozi samo jedan list. Ovaj list se preskače.", "Tukaj se uvozi samo en list. Ta list je preskočen."],
+  "This row is for product {value}, not {other}. Remove the row or use the import page for other products.": [
+    "Ovaj red je za uređaj {value}, a ne {other}. Uklonite red ili za druge uređaje koristite stranicu za uvoz.",
+    "Ta vrstica je za napravo {value}, ne {other}. Odstranite vrstico ali za druge naprave uporabite stran za uvoz.",
+  ],
 } as const;

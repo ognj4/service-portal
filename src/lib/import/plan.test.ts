@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectKind, mapHeaders } from "./columns";
-import { buildPlan, canApply, parseSheets, type Sheet, type Snapshot } from "./plan";
+import { buildPlan, canApply, parseProductPartsSheet, parseSheets, productWebshopCodes, webshopColumnTarget, type Sheet, type Snapshot } from "./plan";
 
 const sheet = (name: string, rows: string[][]): Sheet => ({ name, rows: rows.map((cells, i) => ({ row: i + 1, cells })) });
 
@@ -270,5 +270,91 @@ describe("buildPlan", () => {
       ["A-2", "SI-2", false],
     ]);
     expect(result.issues[0].message).toContain('Webshop "Webshop HR" not found');
+  });
+});
+
+describe("import on the product page", () => {
+  const productPlan = (sheets: Sheet[], replaceLists = false, webshops?: Snapshot["webshops"]) => {
+    const data = snapshot();
+    if (webshops) data.webshops = webshops;
+    const first = parseProductPartsSheet(sheets, "100");
+    const { parsed, issues } = productWebshopCodes(first.parsed, data.webshops);
+    const result = buildPlan(parsed, data, { replaceLists });
+    result.issues.unshift(...first.issues, ...issues);
+    return result;
+  };
+
+  it("recognizes webshop code columns", () => {
+    expect(["Code RS", "Šifra BA", "SI code", "Webshop code SI", "Code", "Notes"].map(webshopColumnTarget)).toEqual(["rs", "ba", "si", "si", null, null]);
+  });
+
+  it("links parts to webshops by country from Code columns, also new parts", () => {
+    const shops = [
+      { id: "w1", name: "Webshop SI", countryCodes: ["SI"] },
+      { id: "w2", name: "Shop RS", countryCodes: ["RS"] },
+    ];
+    const result = productPlan(
+      [
+        sheet("Parts", [
+          ["Position", "Part number", "Part name", "Code RS", "Code SI"],
+          ["1", "A-1", "", "RS-1", "SI-1"],
+          ["5", "B-9", "Spring", "RS-9", ""],
+        ]),
+      ],
+      false,
+      shops,
+    );
+    expect(canApply(result)).toBe(true);
+    expect(result.operations.upsertWebshopLinks.map((l) => [l.partNumber, l.webshopId, l.articleCode, l.exists])).toEqual([
+      ["A-1", "w2", "RS-1", false],
+      ["B-9", "w2", "RS-9", false],
+    ]);
+  });
+
+  it("reports a country without a webshop", () => {
+    const result = productPlan([sheet("Parts", [["Part number", "Code BA"], ["A-1", "BA-1"]])], false, [{ id: "w1", name: "Webshop SI", countryCodes: ["SI"] }]);
+    expect(canApply(result)).toBe(false);
+    expect(result.issues.some((i) => i.message.startsWith("No webshop for BA."))).toBe(true);
+  });
+
+  it("adds rows to the product without an article number column and keeps existing parts as they are", () => {
+    const result = productPlan([
+      sheet("Sheet1", [
+        ["Pozicija", "Šifra dela", "Naziv dela", "Količina"],
+        ["3", "A-1", "Other name", "4"],
+        ["4", "B-9", "Spring", ""],
+      ]),
+    ]);
+    expect(canApply(result)).toBe(true);
+    expect(result.operations.createParts.map((p) => p.partNumber)).toEqual(["B-9"]);
+    expect(result.operations.updateParts).toEqual([]);
+    expect(result.operations.createProductParts.map((r) => [r.articleNumber, r.position, r.partNumber, r.quantity])).toEqual([
+      ["100", "3", "A-1", 4],
+      ["100", "4", "B-9", 1],
+    ]);
+  });
+
+  it("rejects rows for another product and needs the part number column", () => {
+    const other = productPlan([sheet("Parts", [["Article number", "Part number"], ["100", "A-1"], ["200", "A-2"]])]);
+    expect(canApply(other)).toBe(false);
+    expect(other.issues.find((i) => i.level === "error")?.row).toBe(3);
+
+    const missing = productPlan([sheet("Parts", [["Position", "Name"], ["1", "Screw"]])]);
+    expect(missing.issues.some((i) => i.message === "Missing column: Part number.")).toBe(true);
+  });
+
+  it("uses the Product parts sheet and skips the others", () => {
+    const result = productPlan([
+      sheet("Instructions", [["How to import"]]),
+      sheet("Notes", [["Something"], ["x"]]),
+      sheet("Product parts", [["Part number"], ["A-2"]]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "warning").map((i) => i.sheet)).toEqual(["Notes"]);
+    expect(result.operations.updateProductParts.length + result.operations.createProductParts.length).toBeGreaterThan(0);
+  });
+
+  it("replaces only this product's list", () => {
+    const result = productPlan([sheet("Parts", [["Position", "Part number"], ["1", "A-1"]])], true);
+    expect(result.operations.deleteProductParts).toEqual(["pp2"]);
   });
 });

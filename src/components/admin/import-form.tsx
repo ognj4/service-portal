@@ -23,9 +23,13 @@ const ACTION_LABELS = { create: "New", update: "Update", delete: "Remove" } as c
 export function ImportForm({
   check,
   run,
+  replaceLabel = "Replace whole parts lists",
+  replaceHelp = "For each product in the Product parts sheet, rows that are not in the file are removed and the order follows the file. Without this, rows are only added or updated.",
 }: {
   check: (formData: FormData) => Promise<ImportState>;
   run: (formData: FormData) => Promise<ImportState>;
+  replaceLabel?: MessageKey;
+  replaceHelp?: MessageKey;
 }) {
   const t = useT();
   const [file, setFile] = useState<File | null>(null);
@@ -80,10 +84,8 @@ export function ImportForm({
             }}
           />
           <span>
-            {t("Replace whole parts lists")}
-            <span className="block text-muted-foreground">
-              {t("For each product in the Product parts sheet, rows that are not in the file are removed and the order follows the file. Without this, rows are only added or updated.")}
-            </span>
+            {t(replaceLabel)}
+            <span className="block text-muted-foreground">{t(replaceHelp)}</span>
           </span>
         </label>
         <div>

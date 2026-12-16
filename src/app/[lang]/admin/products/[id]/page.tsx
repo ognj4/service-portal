@@ -14,6 +14,7 @@ import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
 import { createDrawing, deleteDrawing, updateDrawing } from "../drawing-actions";
 import { addCompatibleParts, removeCompatiblePart } from "../compatibility-actions";
+import { checkProductPartsFile, runProductPartsFile } from "../parts-import-actions";
 import { saveProductSpecs } from "@/app/[lang]/admin/specifications/actions";
 import { productSpecContext } from "@/app/[lang]/admin/specifications/context";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { DrawingForm } from "@/components/admin/drawing-form";
 import { ProductImages } from "@/components/admin/product-images";
 import { ProductPartsTable } from "@/components/admin/product-parts-table";
 import { CompatibleParts } from "@/components/admin/compatible-parts";
+import { ImportForm } from "@/components/admin/import-form";
 import { ProductSpecsForm, type SpecField } from "@/components/admin/product-specs-form";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
@@ -338,6 +340,27 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
         {drawings.length > 1 && ` ${t("Choose the drawing the part is shown on.")}`}
       </p>
       <ProductPartsTable productId={productId} rows={sorted} revisions={revisions} drawings={drawings} />
+      <details className="rounded-xl border p-4 text-sm">
+        <summary className="cursor-pointer font-medium">{t("Import parts from Excel")}</summary>
+        <div className="mt-3 grid gap-3">
+          <p className="text-muted-foreground">
+            {t("All rows of the file are added to this device. A part that already exists is linked as it is, without changing its data. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.")}
+          </p>
+          <p>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- download from a route handler, not a page */}
+            <a href="/admin/import/template?for=product-parts" className="font-medium text-primary underline-offset-4 hover:underline">
+              {t("Download the Excel template")}
+            </a>{" "}
+            <span className="text-muted-foreground">{t("(columns: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).")}</span>
+          </p>
+          <ImportForm
+            check={checkProductPartsFile.bind(null, productId)}
+            run={runProductPartsFile.bind(null, productId)}
+            replaceLabel="Replace the whole parts list"
+            replaceHelp="Rows of this device that are not in the file are removed and the order follows the file. Without this, rows are only added or updated."
+          />
+        </div>
+      </details>
       <div className="mt-6 grid gap-2 border-t pt-6">
         <h2 className="text-lg font-semibold">{t("Other compatible parts")}</h2>
         <p className="text-sm text-muted-foreground">
