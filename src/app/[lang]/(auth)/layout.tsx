@@ -6,7 +6,7 @@ import { Logo } from "@/components/logo";
 export default function AuthLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-12">
-      <LanguageButton className="absolute top-4 right-4 border-border text-foreground hover:bg-muted hover:text-foreground [&_option]:text-foreground" />
+      <LanguageButton tone="light" className="absolute top-4 right-4" />
       <Logo className="text-lg" />
       {children}
     </div>
