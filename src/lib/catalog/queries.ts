@@ -185,3 +185,28 @@ export function searchServiceInfo(query: string, limit = 50) {
     take: limit,
   });
 }
+
+/**
+ * Podaci za filtere po specifikaciji: polja označena "Za filtriranje" iz kategorije
+ * i kategorija iznad nje (redom od vrha), i vrednosti tih polja za date uređaje.
+ */
+export async function specFilterData(categoryChain: string[], productIds: string[]) {
+  const definitions = await db.attributeDefinition.findMany({
+    where: { categoryId: { in: categoryChain }, filterable: true, dataType: { not: "TEXT" } },
+    select: { id: true, categoryId: true, key: true, label: true, dataType: true, unit: true, options: true, sortOrder: true },
+  });
+  definitions.sort(
+    (a, b) =>
+      categoryChain.indexOf(a.categoryId) - categoryChain.indexOf(b.categoryId) ||
+      a.sortOrder - b.sortOrder ||
+      a.label.localeCompare(b.label),
+  );
+  const values =
+    definitions.length > 0 && productIds.length > 0
+      ? await db.attributeValue.findMany({
+          where: { attributeDefinitionId: { in: definitions.map((d) => d.id) }, productModelId: { in: productIds } },
+          select: { productModelId: true, attributeDefinitionId: true, valueText: true, valueNumber: true, valueBoolean: true },
+        })
+      : [];
+  return { definitions, values };
+}

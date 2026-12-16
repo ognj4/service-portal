@@ -1,17 +1,21 @@
 // Pregled brenda i njegovih kategorija: /brands/villager, /brands/villager/garden-tools/cultivators.
 // Prikazuju se samo kategorije u kojima ima objavljenih uređaja.
+// Lista uređaja u kategoriji ima filtere po specifikaciji (polja označena "Za filtriranje").
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ProductList } from "@/components/catalog/product-list";
+import { SpecFilters } from "@/components/catalog/spec-filters";
 import { SearchForm } from "@/components/catalog/search-form";
 import { cn } from "@/lib/utils";
 import { tileGradient } from "@/lib/tile-color";
 import { CategoryTile } from "@/components/catalog/category-tile";
 import { requireUser } from "@/lib/auth/dal";
 import { resolveCategoryPath, visibleChildren } from "@/lib/catalog/browse";
-import { brandCatalog, productsInCategory } from "@/lib/catalog/queries";
+import { brandCatalog, productsInCategory, specFilterData } from "@/lib/catalog/queries";
+import { ancestorChain } from "@/lib/catalog/attributes";
+import { applySpecFilters, filterableDefinitions, parseSpecFilters } from "@/lib/catalog/spec-filter";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
 export const generateMetadata = () => pageMetadata("Browse");
@@ -26,14 +30,14 @@ export default async function BrowsePage(props: Props) {
       <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
         <SearchForm />
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t("Loading…")}</p>}>
-          <Browse params={props.params} />
+          <Browse params={props.params} searchParams={props.searchParams} />
         </Suspense>
       </main>
     </div>
   );
 }
 
-async function Browse({ params }: { params: Props["params"] }) {
+async function Browse({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [, t] = await Promise.all([requireUser(), getT()]);
   const { brand: brandSlug, path = [] } = await params;
   const catalog = await brandCatalog(brandSlug);
@@ -49,6 +53,26 @@ async function Browse({ params }: { params: Props["params"] }) {
 
   const children = visibleChildren(categories, current?.id ?? null, visible);
   const products = current ? await productsInCategory(current.id) : [];
+
+  // Filteri po specifikaciji: tek kad u kategoriji ima bar dva uređaja.
+  const filterData =
+    current && products.length > 1
+      ? await specFilterData(
+          ancestorChain(categories, current.id),
+          products.map((p) => p.id),
+        )
+      : null;
+  const query = await searchParams;
+  const definitions = filterableDefinitions(filterData?.definitions ?? []);
+  const selections = parseSpecFilters(definitions, query);
+  const { matching, facets } = applySpecFilters(
+    definitions,
+    filterData?.values ?? [],
+    products.map((p) => p.id),
+    selections,
+  );
+  const shown = products.filter((p) => matching.has(p.id));
+  const stateKey = JSON.stringify(query);
 
   const base = `/brands/${brand.slug}`;
   const crumbs = [
@@ -102,7 +126,23 @@ async function Browse({ params }: { params: Props["params"] }) {
       {products.length > 0 && (
         <section className="grid gap-3">
           {children.length > 0 && <h2 className="text-lg font-semibold">{t("Devices")}</h2>}
-          <ProductList products={products} />
+          {facets.length > 0 ? (
+            <div className="grid gap-6 lg:grid-cols-[16rem_1fr] lg:items-start">
+              <SpecFilters action={here} facets={facets} active={selections.size} stateKey={stateKey} />
+              <div className="grid content-start gap-3">
+                <p className="text-sm text-muted-foreground">{t.n(shown.length, "{n} devices")}</p>
+                {shown.length > 0 ? (
+                  <ProductList products={shown} />
+                ) : (
+                  <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+                    {t("No devices match the selected filters.")}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <ProductList products={products} />
+          )}
         </section>
       )}
 

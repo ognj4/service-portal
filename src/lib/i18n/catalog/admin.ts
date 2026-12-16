@@ -174,9 +174,9 @@ export default {
     "Obavezno: svaki uređaj u ovoj kategoriji mora imati vrednost",
     "Obvezno: vsaka naprava v tej kategoriji mora imeti vrednost",
   ],
-  "Filterable: users can filter products by this field (later)": [
-    "Za filtriranje: korisnici mogu filtrirati uređaje po ovom polju (kasnije)",
-    "Za filtriranje: uporabniki lahko filtrirajo naprave po tem polju (pozneje)",
+  "Filterable: users can filter products by this field": [
+    "Za filtriranje: korisnici mogu filtrirati uređaje po ovom polju",
+    "Za filtriranje: uporabniki lahko filtrirajo naprave po tem polju",
   ],
   "Internal key (optional)": ["Interni ključ (nije obavezno)", "Notranji ključ (neobvezno)"],
   "Created from the name if empty, e.g. working_width.": [

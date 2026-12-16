@@ -348,7 +348,7 @@ model ProductImage {
 
 enum AttributeDataType {
   TEXT // slobodan tekst, npr. "Briggs & Stratton"
-  NUMBER // broj, sa jedinicom ili bez, npr. snaga 2.2 kW (može kasnije da se filtrira)
+  NUMBER // broj, sa jedinicom ili bez, npr. snaga 2.2 kW (filtrira se opsegom od–do)
   BOOLEAN // da/ne, npr. "Električni start"
   SELECT // izbor iz liste koju admin zada, npr. "2-takt", "4-takt"
 }
@@ -365,7 +365,7 @@ model AttributeDefinition {
   unit       String? // npr. "kW", "cm", "kg"
   options    String[] // samo za SELECT: ponuđene vrednosti
   required   Boolean           @default(false)
-  filterable Boolean           @default(false) // kasnije: filter u pregledu uređaja
+  filterable Boolean           @default(false) // filter na stranici kategorije (src/lib/catalog/spec-filter.ts)
   sortOrder  Int               @default(0)
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt

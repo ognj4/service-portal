@@ -171,6 +171,14 @@ export default {
   "Any status": ["Bilo koji status", "Katero koli stanje"],
   Filter: ["Filtriraj", "Filtriraj"],
   Clear: ["Poništi", "Počisti"],
+
+  // Filteri po specifikaciji (stranica kategorije)
+  Filters: ["Filteri", "Filtri"],
+  Features: ["Oprema", "Oprema"],
+  Minimum: ["Najmanje", "Najmanj"],
+  Maximum: ["Najviše", "Največ"],
+  "No devices match the selected filters.": ["Nijedan uređaj ne odgovara izabranim filterima.", "Nobena naprava ne ustreza izbranim filtrom."],
+
   "No parts found.": ["Nije pronađen nijedan deo.", "Ni najdenih delov."],
   Image: ["Slika", "Slika"],
   Fits: ["Odgovara", "Ustreza"],
