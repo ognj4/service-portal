@@ -499,7 +499,7 @@ async function DocumentsTab({ productId }: { productId: string }) {
   });
   return (
     <section className="grid gap-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">{t("Manuals and other files shown on this product's page.")}</p>
         <Button variant="outline" size="sm" asChild>
           <Link href={`/admin/documents/new?product=${productId}`}>{t("+ Document")}</Link>
@@ -546,7 +546,7 @@ async function RevisionsTab({
   const t = await getT();
   return (
     <section className="grid gap-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           {t("Optional. A revision is a label for a technical version, e.g. \"until 2021\" and \"2022+\". Spare parts and documents can be marked to apply to one revision only.")}
         </p>

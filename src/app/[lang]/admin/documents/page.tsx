@@ -33,7 +33,7 @@ export default async function DocumentsPage(props: PageProps<"/[lang]/admin/docu
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t("Documents")}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <Link href="/admin/document-types">{t("Document types")}</Link>
           </Button>

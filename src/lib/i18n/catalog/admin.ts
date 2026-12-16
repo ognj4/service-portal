@@ -37,6 +37,7 @@ export default {
   "Replace image": ["Zameni sliku", "Zamenjaj sliko"],
   "Upload image": ["Pošalji sliku", "Naloži sliko"],
   Dashboard: ["Kontrolna tabla", "Nadzorna plošča"],
+  "Admin menu": ["Admin meni", "Skrbniški meni"],
   "Waiting for approval": ["Čekaju odobrenje", "Čakajo na odobritev"],
   "Active users": ["Aktivni korisnici", "Aktivni uporabniki"],
   // Admin stranice i forme
