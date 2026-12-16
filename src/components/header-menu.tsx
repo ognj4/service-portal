@@ -1,9 +1,10 @@
 "use client";
 // Meniji u zaglavlju za prijavljenog korisnika.
 // AccountMenu: krug sa inicijalima (od širine xl) otvara padajući meni sa profilom i odjavom.
+// Meni se crta u <body> (portal), da bi uvek bio ispred hero sekcije i ostatka stranice.
 // MobileMenu: dugme ☰ (ispod xl) otvara bočni panel sa svim linkovima, jezikom, profilom i odjavom,
 // pa zaglavlje na telefonu i u užem prozoru nikad ne treba da se skroluje u stranu.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -35,13 +36,21 @@ export function AccountMenu({ user }: { user: HeaderUser }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
 
   const close = useCallback((focusTrigger = true) => {
     setOpen(false);
     if (focusTrigger) triggerRef.current?.focus();
   }, []);
 
-  // Klik van menija zatvara meni.
+  // Meni stoji ispod avatara, poravnat po njegovoj desnoj ivici.
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setPosition({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
+  }, [open]);
+
+  // Klik van menija, skrol ili promena veličine prozora zatvaraju meni.
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -49,14 +58,25 @@ export function AccountMenu({ user }: { user: HeaderUser }) {
       if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       close(false);
     };
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      close(false);
+    };
+    const onResize = () => close(false);
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
   }, [open, close]);
 
   // Kad se meni otvori, fokus ide na prvu stavku.
   useEffect(() => {
-    if (open) menuItems(menuRef.current)[0]?.focus();
-  }, [open]);
+    if (open && position) menuItems(menuRef.current)[0]?.focus();
+  }, [open, position]);
 
   const onMenuKeyDown = (event: KeyboardEvent) => {
     const items = menuItems(menuRef.current);
@@ -118,29 +138,33 @@ export function AccountMenu({ user }: { user: HeaderUser }) {
         {user.initials}
       </button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          id={`${id}-menu`}
-          role="menu"
-          aria-label={t("Account")}
-          onKeyDown={onMenuKeyDown}
-          className="surface-dark absolute top-full right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-stone-700 p-1.5 shadow-2xl ring-1 shadow-black/40 ring-black/20 animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150"
-        >
-          <UserCard user={user} className="px-2.5 pt-1.5 pb-2.5" />
-          <div className="mb-1 h-px bg-stone-800" aria-hidden />
-          <Link href="/profile" prefetch={false} role="menuitem" onClick={() => close(false)} className={itemClass}>
-            <User className="size-4 text-stone-400" aria-hidden />
-            {t("Profile")}
-          </Link>
-          <form action={logout}>
-            <button type="submit" role="menuitem" className={itemClass}>
-              <LogOut className="size-4 text-stone-400" aria-hidden />
-              {t("Sign out")}
-            </button>
-          </form>
-        </div>
-      )}
+      {open &&
+        position &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={`${id}-menu`}
+            role="menu"
+            aria-label={t("Account")}
+            onKeyDown={onMenuKeyDown}
+            style={{ top: position.top, right: position.right }}
+            className="surface-dark fixed z-50 w-64 overflow-hidden rounded-xl border border-stone-700 p-1.5 shadow-2xl ring-1 shadow-black/40 ring-black/20 animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150"
+          >
+            <UserCard user={user} className="px-2.5 pt-1.5 pb-2.5" />
+            <div className="mb-1 h-px bg-stone-800" aria-hidden />
+            <Link href="/profile" prefetch={false} role="menuitem" onClick={() => close(false)} className={itemClass}>
+              <User className="size-4 text-stone-400" aria-hidden />
+              {t("Profile")}
+            </Link>
+            <form action={logout}>
+              <button type="submit" role="menuitem" className={itemClass}>
+                <LogOut className="size-4 text-stone-400" aria-hidden />
+                {t("Sign out")}
+              </button>
+            </form>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -329,7 +353,7 @@ export function MobileMenu({ user, isAdmin, unread }: { user: HeaderUser; isAdmi
                 <form action={logout}>
                   <button
                     type="submit"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-600 px-3 py-2 text-sm font-medium text-stone-100 transition outline-none hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-white/40"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-600 bg-transparent px-3 py-2 text-sm font-medium text-stone-100 transition outline-none hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-white/40"
                   >
                     <LogOut className="size-4" aria-hidden />
                     {t("Sign out")}
