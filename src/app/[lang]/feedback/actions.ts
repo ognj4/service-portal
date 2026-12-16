@@ -1,26 +1,71 @@
 "use server";
-// Korisnik šalje povratnu informaciju; admin je označava kao rešenu.
+// Korisnik šalje prijavu problema za uređaj ili predlog za unapređenje; admin je označava kao rešenu.
 import { after } from "next/server";
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth/dal";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { absoluteUrl } from "@/lib/notifications/content";
 import { portalBaseUrl, sendPlainEmail } from "@/lib/notifications/notifications";
-import { FEEDBACK_PER_HOUR, feedbackEmail, feedbackSchema, safePagePath } from "@/lib/feedback/validation";
+import { checkImage } from "@/lib/storage/file-type";
+import { storeImage } from "@/lib/storage/files";
+import type { PickedProduct } from "@/components/admin/product-picker";
+import {
+  FEEDBACK_MAX_IMAGES,
+  FEEDBACK_PER_HOUR,
+  feedbackEmail,
+  feedbackSchema,
+  safePagePath,
+} from "@/lib/feedback/validation";
 
 export type FeedbackState = {
   ok?: boolean;
   message?: string;
-  errors?: { kind?: string[]; message?: string[] };
+  errors?: { kind?: string[]; productId?: string[]; message?: string[]; images?: string[] };
 };
+
+/** Objavljeni uređaji za izbor u formi (naziv, oznaka modela, šifra artikla ili brend). */
+export async function searchFeedbackProducts(query: string): Promise<PickedProduct[]> {
+  await requireUser();
+  const q = String(query ?? "").trim().slice(0, 100);
+  if (q.length < 2) return [];
+  const contains = { contains: q, mode: "insensitive" as const };
+  const products = await db.productModel.findMany({
+    where: {
+      ...PUBLIC_PRODUCT,
+      OR: [{ name: contains }, { modelDesignation: contains }, { articleNumber: contains }, { brand: { name: contains } }],
+    },
+    orderBy: [{ name: "asc" }, { articleNumber: "asc" }],
+    take: 20,
+    select: { id: true, name: true, articleNumber: true, modelDesignation: true, brand: { select: { name: true } } },
+  });
+  return products.map((p) => ({ ...p, brand: p.brand.name }));
+}
+
+/** Slike iz forme, proverene. Vraća grešku za prvu lošu sliku. */
+async function readImages(formData: FormData): Promise<File[] | { error: string }> {
+  const files = formData.getAll("images").filter((value): value is File => value instanceof File && value.size > 0);
+  if (files.length > FEEDBACK_MAX_IMAGES) return { error: `Attach at most ${FEEDBACK_MAX_IMAGES} photos.` };
+  for (const file of files) {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const error = checkImage(file.name, file.size, head);
+    if (error) return { error };
+  }
+  return files;
+}
 
 export async function sendFeedback(_prev: FeedbackState, formData: FormData): Promise<FeedbackState> {
   const user = await requireUser();
-  const parsed = feedbackSchema.safeParse({ kind: formData.get("kind"), message: formData.get("message") });
+  const parsed = feedbackSchema.safeParse({
+    kind: formData.get("kind"),
+    productId: formData.get("productId") ?? undefined,
+    message: formData.get("message"),
+  });
   if (!parsed.success) {
-    const fields = parsed.error.flatten().fieldErrors;
-    return { errors: { kind: fields.kind, message: fields.message } };
+    const fields = parsed.error.flatten().fieldErrors as FeedbackState["errors"] & object;
+    return { errors: { kind: fields.kind, productId: fields.productId, message: fields.message } };
   }
+  const input = parsed.data;
 
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
   const recent = await db.feedback.count({ where: { userId: user.id, createdAt: { gte: hourAgo } } });
@@ -28,8 +73,34 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
     return { message: "You have sent a lot of feedback in the last hour. Please try again later." };
   }
 
+  // Uređaj i slike važe samo za prijavu problema.
+  let product: { id: string; name: string; articleNumber: string; brand: { name: string } } | null = null;
+  let images: File[] = [];
+  if (input.kind === "DEVICE_ISSUE") {
+    product = await db.productModel.findFirst({
+      where: { id: input.productId, ...PUBLIC_PRODUCT },
+      select: { id: true, name: true, articleNumber: true, brand: { select: { name: true } } },
+    });
+    if (!product) return { errors: { productId: ["Choose the device."] } };
+    const read = await readImages(formData);
+    if ("error" in read) return { errors: { images: [read.error] } };
+    images = read;
+  }
+
+  const stored = [];
+  for (const file of images) stored.push(await storeImage(file, user.id));
+
   const pageUrl = safePagePath(formData.get("page"));
-  await db.feedback.create({ data: { ...parsed.data, pageUrl, userId: user.id } });
+  await db.feedback.create({
+    data: {
+      kind: input.kind,
+      message: input.message,
+      pageUrl,
+      userId: user.id,
+      productModelId: product?.id ?? null,
+      images: { create: stored.map((file, sortOrder) => ({ fileId: file.id, sortOrder })) },
+    },
+  });
   revalidatePath("/admin/feedback");
 
   const to = process.env.FEEDBACK_EMAIL;
@@ -37,19 +108,27 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
     const baseUrl = await portalBaseUrl();
     const author = await db.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { firstName: true, lastName: true, companyName: true },
+      select: { firstName: true, lastName: true, companyName: true, email: true },
     });
     const email = feedbackEmail({
-      ...parsed.data,
+      kind: input.kind,
+      message: input.message,
       author: `${author.firstName} ${author.lastName}`,
       company: author.companyName,
+      email: author.email,
+      product: product ? `${product.brand.name} ${product.name} (${product.articleNumber})` : null,
+      imageCount: stored.length,
       pageUrl: pageUrl ? absoluteUrl(baseUrl, pageUrl) : null,
-      adminUrl: absoluteUrl(baseUrl, "/admin/feedback"),
+      adminUrl: absoluteUrl(baseUrl, `/admin/feedback?kind=${input.kind}`),
     });
-    after(() => sendPlainEmail(to, email.subject, email.text));
+    // Odgovor na mejl ide direktno korisniku koji je poslao poruku.
+    after(() => sendPlainEmail(to, email.subject, email.text, { replyTo: author.email }));
   }
 
-  return { ok: true, message: "Thank you! Your feedback was sent." };
+  return {
+    ok: true,
+    message: input.kind === "DEVICE_ISSUE" ? "Thank you! Your report was sent." : "Thank you! Your feedback was sent.",
+  };
 }
 
 export async function setFeedbackDone(id: string, done: boolean): Promise<void> {

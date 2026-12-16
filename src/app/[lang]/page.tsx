@@ -116,7 +116,7 @@ async function QuickLinks() {
     { href: "/service-info", title: t("Service info"), note: t("Bulletins and service notes"), icon: Info },
     { href: "/favorites", title: t("Favorites"), note: t.n(favorites, "{n} devices"), icon: Star },
     { href: "/notifications", title: t("Notifications"), note: unread > 0 ? t("{count} new", { count: unread }) : t("Nothing new"), icon: Bell },
-    { href: "/feedback", title: t("Feedback"), note: t("Report an error or idea"), icon: MessageSquare },
+    { href: "/feedback", title: t("Feedback"), note: t("Report a device problem or an idea"), icon: MessageSquare },
   ];
   return (
     <nav aria-label={t("Quick links")} className="relative z-20 -mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">

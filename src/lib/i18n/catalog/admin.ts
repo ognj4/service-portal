@@ -1019,6 +1019,8 @@ export default {
   "No feedback yet.": ["Još nema utisaka.", "Povratnih informacij še ni."],
   "No open feedback.": ["Nema otvorenih utisaka.", "Ni odprtih povratnih informacij."],
   "Page: {url}": ["Stranica: {url}", "Stran: {url}"],
+  "Device:": ["Uređaj:", "Naprava:"],
+  "Photo {number}": ["Slika {number}", "Slika {number}"],
   Reopen: ["Ponovo otvori", "Znova odpri"],
   "Mark as done": ["Označi kao rešeno", "Označi kot rešeno"],
   required: ["obavezno", "obvezno"],

@@ -26,7 +26,7 @@ export default {
   },
   "{count} new": ["novih: {count}", "novih: {count}"],
   "Nothing new": ["Ništa novo", "Nič novega"],
-  "Report an error or idea": ["Prijavite grešku ili ideju", "Sporočite napako ali idejo"],
+  "Report a device problem or an idea": ["Prijavite problem ili predlog", "Sporočite težavo ali predlog"],
   "Quick links": ["Brzi linkovi", "Hitre povezave"],
   "Recently viewed": ["Nedavno pregledano", "Nedavno ogledano"],
   "Clear history": ["Obriši istoriju", "Počisti zgodovino"],
@@ -145,14 +145,38 @@ export default {
   "Back to the page": ["Nazad na stranicu", "Nazaj na stran"],
   Home: ["Početna", "Domov"],
   "What is it about?": ["O čemu se radi?", "Za kaj gre?"],
+  "Report a problem with a device or suggest how we can improve. Every message is read.": [
+    "Prijavite problem na uređaju ili predložite šta da unapredimo. Čitamo svaku poruku.",
+    "Sporočite težavo z napravo ali predlagajte, kaj naj izboljšamo. Preberemo vsako sporočilo.",
+  ],
+  "A fault, defect or recurring problem on a device.": [
+    "Kvar, mana ili problem koji se ponavlja na uređaju.",
+    "Okvara, napaka ali ponavljajoča se težava na napravi.",
+  ],
+  "An idea for the portal, wrong or missing data, or anything else.": [
+    "Ideja za portal, pogrešan ili nedostajući podatak, ili bilo šta drugo.",
+    "Ideja za portal, napačen ali manjkajoč podatek ali karkoli drugega.",
+  ],
   Message: ["Poruka", "Sporočilo"],
-  "What happened, what did you expect, which product or part…": [
-    "Šta se desilo, šta ste očekivali, koji uređaj ili deo…",
-    "Kaj se je zgodilo, kaj ste pričakovali, katera naprava ali del…",
+  "Describe the problem": ["Opis problema", "Opis težave"],
+  "What happens, when it happens, serial number or revision if you know it…": [
+    "Šta se dešava, kada se dešava, serijski broj ili revizija ako ih znate…",
+    "Kaj se dogaja, kdaj se dogaja, serijska številka ali revizija, če ju poznate…",
+  ],
+  "What would make the portal better, or which data is wrong or missing…": [
+    "Šta bi poboljšalo portal, ili koji podatak je pogrešan ili nedostaje…",
+    "Kaj bi izboljšalo portal ali kateri podatek je napačen ali manjka…",
+  ],
+  "Photos (optional)": ["Fotografije (nije obavezno)", "Fotografije (neobvezno)"],
+  "JPG, PNG or WebP, up to 10 MB each, at most {count} photos.": [
+    "JPG, PNG ili WebP, do 10 MB po slici, najviše {count} slika.",
+    "JPG, PNG ali WebP, do 10 MB na sliko, največ {count} slik.",
   ],
   "Sent from: {page}": ["Poslato sa: {page}", "Poslano s: {page}"],
   "Sending…": ["Slanje…", "Pošiljanje…"],
-  "Send feedback": ["Pošaljite utisak", "Pošljite odziv"],
+  "Send report": ["Pošaljite prijavu", "Pošljite prijavo"],
+  "Send suggestion": ["Pošaljite predlog", "Pošljite predlog"],
+  "Report a problem": ["Prijavite problem", "Prijavite težavo"],
 
   // Stranica uređaja i pregled kategorija
   Subcategories: ["Podkategorije", "Podkategorije"],
@@ -255,10 +279,6 @@ export default {
     "Još nema omiljenih. Otvorite uređaj i kliknite „Dodaj u omiljene”.",
     "Priljubljenih še ni. Odprite napravo in kliknite »Dodaj med priljubljene«.",
   ],
-  "Found an error, missing data or have an idea? Tell us, every message is read.": [
-    "Našli ste grešku, nedostaju podaci ili imate ideju? Javite nam, čitamo svaku poruku.",
-    "Ste našli napako, manjkajoče podatke ali imate idejo? Sporočite nam, preberemo vsako sporočilo.",
-  ],
 
   // Pretraga
   "Enter a device name, model or article number, a document title, a service info number or a part number.": [
@@ -313,6 +333,9 @@ export default {
     "V zadnji uri ste poslali veliko sporočil. Poskusite znova pozneje.",
   ],
   "Thank you! Your feedback was sent.": ["Hvala! Vaša poruka je poslata.", "Hvala! Vaše sporočilo je bilo poslano."],
+  "Thank you! Your report was sent.": ["Hvala! Vaša prijava je poslata.", "Hvala! Vaša prijava je bila poslana."],
+  "Choose the device.": ["Izaberite uređaj.", "Izberite napravo."],
+  "Attach at most 5 photos.": ["Priložite najviše 5 slika.", "Priložite največ 5 slik."],
   "Choose what the feedback is about.": ["Izaberite o čemu se radi.", "Izberite, za kaj gre."],
   "Please write a few words.": ["Napišite bar nekoliko reči.", "Napišite vsaj nekaj besed."],
   "At most 4000 characters.": ["Najviše 4000 znakova.", "Največ 4000 znakov."],

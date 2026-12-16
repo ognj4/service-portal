@@ -247,6 +247,7 @@ model ProductModel {
   viewedBy         RecentlyViewed[]
   serviceInfoLinks ServiceInfoLink[]
   compatibleParts  PartCompatibility[]
+  feedback         Feedback[]
 
   @@index([brandId])
 }
@@ -324,6 +325,7 @@ model StoredFile {
   homeSlides       HomeSlide[]       @relation("HomeSlideImage")
   homeSlideImages  HomeSlideImage[]
   homeHeroes       HomeSettings[]    @relation("HomeHeroImage")
+  feedbackImages   FeedbackImage[]
 
   @@index([sha256])
 }
@@ -768,10 +770,8 @@ model EmailDelivery {
 }
 
 enum FeedbackKind {
-  BUG
-  DATA_ERROR
-  IDEA
-  OTHER
+  DEVICE_ISSUE // prijava problema za uređaj (kvar, mana, greška u radu)
+  SUGGESTION // predlog za unapređenje (sajt, podaci, opšte)
 }
 
 enum FeedbackStatus {
@@ -779,8 +779,8 @@ enum FeedbackStatus {
   DONE
 }
 
-// Povratna informacija korisnika (pilot): greška, pogrešan podatak ili predlog.
-// Admin je vidi u /admin/feedback i označava kao rešenu.
+// Utisci i predlozi: prijava problema za uređaj (sa uređajem i slikama) ili predlog za unapređenje.
+// Admin ih vidi u /admin/feedback i označava kao rešene.
 model Feedback {
   id         String         @id @default(cuid())
   kind       FeedbackKind
@@ -790,13 +790,32 @@ model Feedback {
   createdAt  DateTime       @default(now())
   resolvedAt DateTime?
 
-  userId       String
-  user         User    @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
-  resolvedById String?
-  resolvedBy   User?   @relation("FeedbackResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  userId         String
+  user           User          @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  resolvedById   String?
+  resolvedBy     User?         @relation("FeedbackResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  productModelId String? // uređaj na koji se prijava problema odnosi
+  productModel   ProductModel? @relation(fields: [productModelId], references: [id], onDelete: SetNull)
+
+  images FeedbackImage[]
 
   @@index([status, createdAt])
+  @@index([kind, status, createdAt])
   @@index([userId, createdAt])
+  @@index([productModelId])
+}
+
+// Slika uz prijavu problema (vidi je samo admin).
+model FeedbackImage {
+  id        String @id @default(cuid())
+  sortOrder Int    @default(0)
+
+  feedbackId String
+  feedback   Feedback   @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       StoredFile @relation(fields: [fileId], references: [id])
+
+  @@index([feedbackId, sortOrder])
 }
 
 // Novosti i obaveštenja: vrte se u kartici na početnoj strani (desna strana uvodnog dela),
@@ -823,7 +842,7 @@ model HomeSlide {
   updatedAt DateTime     @updatedAt
 
   imageFileId String? // glavna slika: sličica u kartici, naslovna slika na blogu
-  image       StoredFile? @relation("HomeSlideImage", fields: [imageFileId], references: [id])
+  image       StoredFile?      @relation("HomeSlideImage", fields: [imageFileId], references: [id])
   images      HomeSlideImage[] // dodatne slike (galerija na stranici novosti)
 
   @@index([status, sortOrder])

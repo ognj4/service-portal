@@ -59,7 +59,7 @@ export async function storeDrawingSvg(file: File, cleanSvg: string, uploadedById
 }
 
 /**
- * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela, verzija dokumenta, crtež, slika novosti ni pozadina početne).
+ * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela, verzija dokumenta, crtež, slika novosti, pozadina početne ni slika uz prijavu problema).
  * Zovi posle uklanjanja veze. Isti fajl može biti korišćen na više mesta (vidi storeImage).
  */
 export async function releaseFile(fileId: string): Promise<void> {
@@ -67,7 +67,7 @@ export async function releaseFile(fileId: string): Promise<void> {
     where: { id: fileId },
     select: {
       storageKey: true,
-      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true, drawingSvgs: true, serviceInfos: true, homeSlides: true, homeSlideImages: true, homeHeroes: true } },
+      _count: { select: { productImages: true, brandLogos: true, categoryImages: true, documentVersions: true, productCovers: true, partImages: true, drawingSvgs: true, serviceInfos: true, homeSlides: true, homeSlideImages: true, homeHeroes: true, feedbackImages: true } },
     },
   });
   if (!file) return;

@@ -1,10 +1,11 @@
-// Povratne informacije korisnika: nove na vrhu, admin ih označava kao rešene.
+// Utisci i predlozi: prijave problema za uređaj i predlozi, nove na vrhu; admin ih označava kao rešene.
+// Filter po vrsti (?kind=DEVICE_ISSUE|SUGGESTION) i po statusu (?show=all).
 import { Suspense } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
-import { FEEDBACK_KIND_LABELS } from "@/lib/feedback/validation";
+import { FEEDBACK_KINDS, FEEDBACK_KIND_LABELS, parseFeedbackKind } from "@/lib/feedback/validation";
 import { cn } from "@/lib/utils";
 import { setFeedbackDone } from "@/app/[lang]/feedback/actions";
 import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
@@ -41,9 +42,11 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
   await requireAdmin();
   const params = await searchParams;
   const all = first(params.show) === "all";
+  const kind = parseFeedbackKind(first(params.kind));
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
-  const where: Prisma.FeedbackWhereInput = all ? {} : { status: "NEW" };
-  const [items, open, total] = await Promise.all([
+  const kindWhere: Prisma.FeedbackWhereInput = kind ? { kind } : {};
+  const where: Prisma.FeedbackWhereInput = all ? kindWhere : { ...kindWhere, status: "NEW" };
+  const [items, open, total, openByKind] = await Promise.all([
     db.feedback.findMany({
       where,
       orderBy: [...sort.orderBy, { id: "asc" }],
@@ -57,17 +60,34 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
         status: true,
         createdAt: true,
         user: { select: { firstName: true, lastName: true, companyName: true, email: true } },
+        productModel: { select: { id: true, name: true, articleNumber: true, brand: { select: { name: true } } } },
+        images: { orderBy: { sortOrder: "asc" }, select: { id: true, fileId: true } },
       },
     }),
-    db.feedback.count({ where: { status: "NEW" } }),
+    db.feedback.count({ where: { ...kindWhere, status: "NEW" } }),
     db.feedback.count({ where }),
+    db.feedback.groupBy({ by: ["kind"], where: { status: "NEW" }, _count: { _all: true } }),
   ]);
+  const openCount = new Map(openByKind.map((row) => [row.kind, row._count._all]));
   const pageCount = pageCountOf(total, pageSize);
-  const current = { show: all ? "all" : undefined, ...query };
+  const current = { show: all ? "all" : undefined, kind: kind ?? undefined, ...query };
   const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/feedback", current, changes);
 
   return (
     <>
+      <nav aria-label={t("Type")} className="flex flex-wrap gap-2">
+        <Button variant={kind ? "outline" : "secondary"} size="sm" asChild>
+          <Link href={href({ kind: undefined, page: undefined })}>{t("All types")}</Link>
+        </Button>
+        {FEEDBACK_KINDS.map((value) => (
+          <Button key={value} variant={kind === value ? "secondary" : "outline"} size="sm" asChild>
+            <Link href={href({ kind: value, page: undefined })}>
+              {t(FEEDBACK_KIND_LABELS[value])}
+              <span className="text-xs text-muted-foreground">{openCount.get(value) ?? 0}</span>
+            </Link>
+          </Button>
+        ))}
+      </nav>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <Button variant={all ? "outline" : "default"} size="sm" asChild>
@@ -90,7 +110,12 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
             return (
               <li key={item.id} className={cn("grid gap-2 px-4 py-3", done && "opacity-60")}>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="rounded-full border px-2 py-0.5 text-xs font-medium">
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-xs font-medium",
+                      item.kind === "DEVICE_ISSUE" && "border-amber-300 bg-amber-50 text-amber-900",
+                    )}
+                  >
                     {t(FEEDBACK_KIND_LABELS[item.kind])}
                   </span>
                   <span className="text-sm font-medium">
@@ -102,7 +127,33 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
                   </a>
                   <span className="text-xs text-muted-foreground">{t.date(item.createdAt, DATE_TIME)}</span>
                 </div>
+                {item.productModel && (
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">{t("Device:")}</span>{" "}
+                    <Link href={`/admin/products/${item.productModel.id}`} className="font-medium hover:underline">
+                      {item.productModel.brand.name} {item.productModel.name}
+                    </Link>{" "}
+                    <span className="font-mono text-xs text-muted-foreground">{item.productModel.articleNumber}</span>
+                  </p>
+                )}
                 <p className="text-sm whitespace-pre-wrap">{item.message}</p>
+                {item.images.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {item.images.map((image, index) => (
+                      <li key={image.id}>
+                        <a href={`/api/files/${image.fileId}`} target="_blank" rel="noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- slika ide kroz /api/files (provera prava) */}
+                          <img
+                            src={`/api/files/${image.fileId}`}
+                            alt={t("Photo {number}", { number: index + 1 })}
+                            loading="lazy"
+                            className="size-20 rounded-md border object-cover hover:opacity-80"
+                          />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
                   {item.pageUrl && (
                     <Link href={item.pageUrl} className="text-xs text-muted-foreground hover:underline">

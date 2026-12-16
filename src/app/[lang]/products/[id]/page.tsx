@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { Download, Info, Wrench } from "lucide-react";
+import { Download, Info, MessageSquareWarning, Wrench } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ImageGallery } from "@/components/catalog/image-gallery";
@@ -357,6 +357,11 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
             </Button>
           )}
           <FavoriteButton productId={product.id} initial={favorite} size="default" />
+          <Button variant="ghost" asChild>
+            <Link href={`/feedback?from=${encodeURIComponent(path)}`} prefetch={false}>
+              <MessageSquareWarning /> {t("Report a problem")}
+            </Link>
+          </Button>
         </div>
       </DetailHero>
 

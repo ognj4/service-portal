@@ -77,9 +77,8 @@ export default {
   "Repair instructions": ["Uputstvo za popravku", "Navodila za popravilo"],
   "Technical modification": ["Tehnička izmena", "Tehnična sprememba"],
   "Replacement instructions": ["Uputstvo za zamenu", "Navodila za zamenjavo"],
-  "Something doesn't work": ["Nešto ne radi", "Nekaj ne deluje"],
-  "Wrong or missing data": ["Pogrešni ili nedostajući podaci", "Napačni ali manjkajoči podatki"],
-  "Idea or suggestion": ["Ideja ili predlog", "Ideja ali predlog"],
+  "Report a device problem": ["Prijava problema za uređaj", "Prijava težave z napravo"],
+  "Suggestion for improvement": ["Predlog za unapređenje", "Predlog za izboljšavo"],
   Other: ["Ostalo", "Drugo"],
 
   // Jezici dokumenata (src/lib/documents/documents.ts: LANGUAGES)

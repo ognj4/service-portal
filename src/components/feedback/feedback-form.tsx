@@ -1,17 +1,45 @@
 "use client";
-import { useActionState } from "react";
+// Forma "Utisci i predlozi": podrazumevano prijava problema za uređaj (uređaj, opis, slike),
+// a druga vrsta je predlog za unapređenje (sajt, podaci, opšte).
+import { useActionState, useState } from "react";
 import Link from "next/link";
-import { sendFeedback } from "@/app/[lang]/feedback/actions";
+import { searchFeedbackProducts, sendFeedback } from "@/app/[lang]/feedback/actions";
 import { FormMessage } from "@/components/auth/form-field";
+import { ProductPicker, type PickedProduct } from "@/components/admin/product-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { FEEDBACK_KINDS, FEEDBACK_KIND_LABELS, FEEDBACK_MAX_LENGTH } from "@/lib/feedback/validation";
+import {
+  FEEDBACK_KINDS,
+  FEEDBACK_KIND_HINTS,
+  FEEDBACK_KIND_LABELS,
+  FEEDBACK_MAX_IMAGES,
+  FEEDBACK_MAX_LENGTH,
+} from "@/lib/feedback/validation";
+import { IMAGE_ACCEPT } from "@/lib/storage/file-type";
+import type { FeedbackKind } from "@/generated/prisma/enums";
 import { useT } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
-export function FeedbackForm({ page }: { page: string | null }) {
+const fieldError = "text-sm text-destructive";
+
+export function FeedbackForm({
+  page,
+  initialKind,
+  initialProduct,
+}: {
+  page: string | null;
+  initialKind: FeedbackKind;
+  initialProduct: PickedProduct | null;
+}) {
   const t = useT();
   const [state, action, pending] = useActionState(sendFeedback, {});
+  const [kind, setKind] = useState<FeedbackKind>(initialKind);
+  const [products, setProducts] = useState<PickedProduct[]>(initialProduct ? [initialProduct] : []);
+  const [message, setMessage] = useState("");
   const errors = state.errors ?? {};
+  const deviceIssue = kind === "DEVICE_ISSUE";
+  const showError = (list: string[] | undefined) =>
+    list && <p className={fieldError}>{list.map((error) => t.raw(error)).join(" ")}</p>;
 
   if (state.ok) {
     return (
@@ -32,21 +60,54 @@ export function FeedbackForm({ page }: { page: string | null }) {
   }
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} className="grid gap-5">
       <FormMessage message={state.message} />
       {page && <input type="hidden" name="page" value={page} />}
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">{t("What is it about?")}</legend>
-        {FEEDBACK_KINDS.map((kind, index) => (
-          <label key={kind} className="flex items-center gap-2 text-sm">
-            <input type="radio" name="kind" value={kind} defaultChecked={index === 0} required />
-            {t(FEEDBACK_KIND_LABELS[kind])}
-          </label>
-        ))}
-        {errors.kind && <p className="text-sm text-destructive">{errors.kind.map((error) => t.raw(error)).join(" ")}</p>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {FEEDBACK_KINDS.map((value) => (
+            <label
+              key={value}
+              className={cn(
+                "grid cursor-pointer gap-1 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                kind === value ? "border-primary ring-1 ring-primary" : "hover:bg-muted/60",
+              )}
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <input
+                  type="radio"
+                  name="kind"
+                  value={value}
+                  checked={kind === value}
+                  onChange={() => setKind(value)}
+                  className="accent-primary"
+                />
+                {t(FEEDBACK_KIND_LABELS[value])}
+              </span>
+              <span className="text-xs text-muted-foreground">{t(FEEDBACK_KIND_HINTS[value])}</span>
+            </label>
+          ))}
+        </div>
+        {showError(errors.kind)}
       </fieldset>
+
+      {deviceIssue && (
+        <div className="grid gap-2">
+          <Label>{t("Device")}</Label>
+          <ProductPicker
+            name="productId"
+            value={products}
+            onChange={(next) => setProducts(next.slice(-1))}
+            search={searchFeedbackProducts}
+            label={t("Device")}
+          />
+          {showError(errors.productId)}
+        </div>
+      )}
+
       <div className="grid gap-2">
-        <Label htmlFor="message">{t("Message")}</Label>
+        <Label htmlFor="message">{deviceIssue ? t("Describe the problem") : t("Message")}</Label>
         <textarea
           id="message"
           name="message"
@@ -54,15 +115,40 @@ export function FeedbackForm({ page }: { page: string | null }) {
           required
           minLength={5}
           maxLength={FEEDBACK_MAX_LENGTH}
-          placeholder={t("What happened, what did you expect, which product or part…")}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={
+            deviceIssue
+              ? t("What happens, when it happens, serial number or revision if you know it…")
+              : t("What would make the portal better, or which data is wrong or missing…")
+          }
           aria-invalid={errors.message ? true : undefined}
           className="rounded-md border bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        {errors.message && <p className="text-sm text-destructive">{errors.message.map((error) => t.raw(error)).join(" ")}</p>}
+        {showError(errors.message)}
       </div>
+
+      {deviceIssue && (
+        <div className="grid gap-2">
+          <Label htmlFor="images">{t("Photos (optional)")}</Label>
+          <input
+            id="images"
+            name="images"
+            type="file"
+            accept={IMAGE_ACCEPT}
+            multiple
+            className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("JPG, PNG or WebP, up to 10 MB each, at most {count} photos.", { count: FEEDBACK_MAX_IMAGES })}
+          </p>
+          {showError(errors.images)}
+        </div>
+      )}
+
       {page && <p className="text-xs text-muted-foreground">{t("Sent from: {page}", { page })}</p>}
       <Button type="submit" disabled={pending}>
-        {pending ? t("Sending…") : t("Send feedback")}
+        {pending ? t("Sending…") : deviceIssue ? t("Send report") : t("Send suggestion")}
       </Button>
     </form>
   );

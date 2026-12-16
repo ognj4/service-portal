@@ -32,12 +32,17 @@ export function emailConfigured(): boolean {
 }
 
 /** Jedan običan mejl (npr. adminu za novu povratnu informaciju). Bez SMTP-a ne radi ništa. */
-export async function sendPlainEmail(to: string, subject: string, text: string): Promise<boolean> {
+export async function sendPlainEmail(
+  to: string,
+  subject: string,
+  text: string,
+  options: { replyTo?: string } = {},
+): Promise<boolean> {
   const config = smtpConfig();
   if (!config) return false;
   const transporter = nodemailer.createTransport(config.transport);
   try {
-    await transporter.sendMail({ from: config.from, to, subject, text });
+    await transporter.sendMail({ from: config.from, to, subject, text, replyTo: options.replyTo });
     return true;
   } catch (e) {
     console.error("Sending email failed", e);
