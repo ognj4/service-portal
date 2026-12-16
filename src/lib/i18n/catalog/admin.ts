@@ -1802,4 +1802,41 @@ export default {
     "Ovaj red je za uređaj {value}, a ne {other}. Uklonite red ili za druge uređaje koristite stranicu za uvoz.",
     "Ta vrstica je za napravo {value}, ne {other}. Odstranite vrstico ali za druge naprave uporabite stran za uvoz.",
   ],
+  // Uloge: objave servisera, vidljivost i ručna obaveštenja
+  "It is published right away for employees and technicians. After saving, link it to devices. An admin can edit and translate it, or make it visible to users.": [
+    "Objavljuje se odmah i vide je zaposleni i serviseri. Posle čuvanja povežite je sa uređajima. Admin može da je izmeni, prevede ili učini vidljivom korisnicima.",
+    "Objavi se takoj in jo vidijo zaposleni in serviserji. Po shranjevanju jo povežite z napravami. Skrbnik jo lahko uredi, prevede ali naredi vidno uporabnikom.",
+  ],
+  "New notification": ["Novo obaveštenje", "Novo obvestilo"],
+  "← All notifications": ["← Sva obaveštenja", "← Vsa obvestila"],
+  "It is sent right away: it shows in the portal and goes by email. Users (customers) never see it unless it is for everyone.": [
+    "Šalje se odmah: vidi se u portalu i stiže mejlom. Korisnici (kupci) ga ne vide, osim ako je namenjeno svima.",
+    "Pošlje se takoj: vidi se v portalu in pride po e-pošti. Uporabniki (kupci) ga ne vidijo, razen če je namenjeno vsem.",
+  ],
+  "Notify users from a published service info or document page, or write a notification for technicians and employees. Here you see what was sent.": [
+    "Obavestite korisnike sa stranice objavljene servisne informacije ili dokumenta, ili napišite obaveštenje za servisere i zaposlene. Ovde vidite šta je poslato.",
+    "Obvestite uporabnike s strani objavljene servisne informacije ali dokumenta ali napišite obvestilo za serviserje in zaposlene. Tukaj vidite, kaj je bilo poslano.",
+  ],
+  "Sent to": ["Kome", "Komu"],
+  Everyone: ["Svima", "Vsem"],
+  "Employees and technicians": ["Zaposlenima i serviserima", "Zaposlenim in serviserjem"],
+  "Delete the notification {name}? Users no longer see it.": [
+    "Obrisati obaveštenje {name}? Korisnici ga više neće videti.",
+    "Izbrisati obvestilo {name}? Uporabniki ga ne bodo več videli.",
+  ],
+  "Who gets it": ["Kome ide", "Komu je namenjeno"],
+  "Send notification": ["Pošalji obaveštenje", "Pošlji obvestilo"],
+  "Only employees and technicians get a notification in the portal, and an email goes to {users}. You can notify only once about {what}.": [
+    "Samo zaposleni i serviseri dobijaju obaveštenje u portalu, a mejl dobija {users}. O {what} možete obavestiti samo jednom.",
+    "Samo zaposleni in serviserji dobijo obvestilo v portalu, e-pošto pa dobi {users}. O {what} lahko obvestite samo enkrat.",
+  ],
+  Public: ["Javno", "Javno"],
+  "Public: everyone": ["Javno: svi", "Javno: vsi"],
+  "Internal: employees and technicians": ["Interno: zaposleni i serviseri", "Interno: zaposleni in serviserji"],
+  "Users never see internal items, their files or notifications about them.": [
+    "Korisnici nikad ne vide interne stavke, njihove fajlove ni obaveštenja o njima.",
+    "Uporabniki nikoli ne vidijo internih postavk, njihovih datotek ali obvestil o njih.",
+  ],
+  "Message is too long.": ["Poruka je predugačka.", "Sporočilo je predolgo."],
+  "Choose who gets it.": ["Izaberite kome ide.", "Izberite, komu je namenjeno."],
 } as const;

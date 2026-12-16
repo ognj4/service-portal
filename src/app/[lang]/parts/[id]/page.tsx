@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { FramedImage } from "@/components/framed-image";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { requireUser } from "@/lib/auth/dal";
+import { canSeeInternal } from "@/lib/auth/roles";
 import { contentDb as db } from "@/lib/db";
 import { comparePositions } from "@/lib/parts/parts";
 import { shopLinksForParts } from "@/lib/webshops/queries";
@@ -90,7 +91,7 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const details: [string, React.ReactNode][] = [[t("Part number"), <span key="p" className="font-mono">{part.partNumber}</span>]];
-  if (part.oemPartNumber) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
+  if (part.oemPartNumber && canSeeInternal(user.role)) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
   details.push([t("Status"), <PartStatusBadge key="s" status={part.status} />]);
 
   return (

@@ -2,7 +2,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { createDocument } from "../actions";
 import { documentTypes } from "../options";
 import { DocumentForm } from "@/components/admin/document-form";
@@ -29,15 +31,23 @@ export default async function NewDocumentPage(props: Props) {
 
 async function NewDocument({ searchParams }: { searchParams: Props["searchParams"] }) {
   const t = await getT();
-  await requireAdmin();
+  const user = await requireContributor();
+  const isAdmin = canAccessAdmin(user.role);
   const { product: productParam } = await searchParams;
   const productId = typeof productParam === "string" ? productParam : "";
   const [types, product] = await Promise.all([
     documentTypes(),
-    productId ? db.productModel.findUnique({ where: { id: productId }, select: { id: true, name: true } }) : null,
+    productId
+      ? db.productModel.findFirst({ where: { id: productId, ...(isAdmin ? {} : PUBLIC_PRODUCT) }, select: { id: true, name: true } })
+      : null,
   ]);
   return (
     <>
+      {!isAdmin && (
+        <p className="text-sm text-muted-foreground">
+          {t("It is published right away for employees and technicians. After saving, link it to devices. An admin can edit and translate it, or make it visible to users.")}
+        </p>
+      )}
       {product && (
         <p className="text-sm text-muted-foreground">
           {t("The document will be linked to {name} (all revisions). You can change links after saving.", { name: product.name })}
@@ -48,6 +58,7 @@ async function NewDocument({ searchParams }: { searchParams: Props["searchParams
         types={types}
         withFile
         productId={product?.id}
+        showVisibility={isAdmin}
         cancelHref={product ? `/admin/products/${product.id}` : "/admin/documents"}
         submitLabel={t("Upload and save")}
       />

@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   const query = suggestQuery(params.get("q"));
-  const items = query ? await suggest(query, parseSuggestScope(params.get("scope"))) : [];
+  const items = query ? await suggest(query, parseSuggestScope(params.get("scope")), user.role) : [];
   const body: SuggestResponse = { query, items };
   // Kratko keširanje samo u browseru tog korisnika: brisanje slova ne pita bazu ponovo.
   return Response.json(body, { headers: { "Cache-Control": "private, max-age=30" } });

@@ -99,8 +99,8 @@ async function Background() {
 }
 
 async function Slides() {
-  await requireUser();
-  const { slides, allHref } = await homeSlides();
+  const user = await requireUser();
+  const { slides, allHref } = await homeSlides(user.role);
   if (slides.length === 0) return null;
   return <HeroSlider slides={slides} allHref={allHref} />;
 }
@@ -108,7 +108,7 @@ async function Slides() {
 async function QuickLinks() {
   const user = await requireUser();
   const [unread, favorites, t] = await Promise.all([
-    unreadNotificationCount(user.id),
+    unreadNotificationCount(user),
     db.favorite.count({ where: { userId: user.id } }),
     getT(),
   ]);

@@ -57,31 +57,37 @@ const LINKS: AdminLink[] = [
   { href: "/admin/users", label: "Users", icon: <Users /> },
 ];
 
+/** Sekcije koje vidi serviser (samo svoje objave). */
+const CONTRIBUTOR_LINKS = new Set(["/admin/service-info", "/admin/documents", "/admin/notifications"]);
+
 const DESKTOP_QUERY = "(min-width: 48rem)"; // Tailwind md
 
 const under = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
 /** Sekcija kojoj pripada adresa. Kontrolna tabla samo za tačno /admin. */
-function activeHref(pathname: string): string | null {
+function activeHref(pathname: string, links: AdminLink[]): string | null {
   if (pathname === "/admin") return "/admin";
-  const link = LINKS.find(
+  const link = links.find(
     (l) => l.href !== "/admin" && (under(pathname, l.href) || l.also?.some((path) => under(pathname, path))),
   );
   return link?.href ?? null;
 }
 
-export function AdminNav() {
+/** `limited`: serviser, vidi samo sekcije svojih objava. */
+export function AdminNav({ limited = false }: { limited?: boolean }) {
   const t = useT();
   const pathname = stripLocalePrefix(usePathname());
-  const active = activeHref(pathname);
-  const current = LINKS.find((l) => l.href === active);
+  const links = limited ? LINKS.filter((l) => CONTRIBUTOR_LINKS.has(l.href)).map((l) => ({ ...l, also: undefined })) : LINKS;
+  const active = activeHref(pathname, links);
+  const current = links.find((l) => l.href === active);
+  const heading = limited ? t("My posts") : t("Admin");
 
   return (
     <>
       {/* Široki ekran: kolona levo */}
-      <nav className="hidden md:flex md:flex-col md:gap-1" aria-label={t("Admin")}>
-        <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Admin")}</p>
-        {LINKS.map((link) => (
+      <nav className="hidden md:flex md:flex-col md:gap-1" aria-label={heading}>
+        <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</p>
+        {links.map((link) => (
           <Link
             key={link.href}
             href={link.href}
@@ -97,12 +103,24 @@ export function AdminNav() {
       </nav>
 
       {/* Telefon: dugme i bočni panel */}
-      <MobileAdminNav active={active} currentLabel={current ? t(current.label) : null} />
+      <MobileAdminNav links={links} heading={heading} menuLabel={limited ? heading : t("Admin menu")} active={active} currentLabel={current ? t(current.label) : null} />
     </>
   );
 }
 
-function MobileAdminNav({ active, currentLabel }: { active: string | null; currentLabel: string | null }) {
+function MobileAdminNav({
+  links,
+  heading,
+  menuLabel,
+  active,
+  currentLabel,
+}: {
+  links: AdminLink[];
+  heading: string;
+  menuLabel: string;
+  active: string | null;
+  currentLabel: string | null;
+}) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -169,7 +187,7 @@ function MobileAdminNav({ active, currentLabel }: { active: string | null; curre
       >
         <Menu className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{t("Admin menu")}</span>
+          <span className="font-medium">{menuLabel}</span>
           {currentLabel && <span className="text-muted-foreground"> · {currentLabel}</span>}
         </span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -184,11 +202,11 @@ function MobileAdminNav({ active, currentLabel }: { active: string | null; curre
               id={`${id}-panel`}
               role="dialog"
               aria-modal="true"
-              aria-label={t("Admin menu")}
+              aria-label={menuLabel}
               className="surface-dark absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col border-r border-stone-800 shadow-2xl shadow-black/50 animate-in slide-in-from-left duration-200"
             >
               <div className="flex items-center gap-3 border-b border-stone-800 px-4 py-3">
-                <span className="flex-1 text-xs font-medium uppercase tracking-wide text-stone-400">{t("Admin")}</span>
+                <span className="flex-1 text-xs font-medium uppercase tracking-wide text-stone-400">{heading}</span>
                 <button
                   ref={closeRef}
                   type="button"
@@ -200,9 +218,9 @@ function MobileAdminNav({ active, currentLabel }: { active: string | null; curre
                 </button>
               </div>
 
-              <nav aria-label={t("Admin")} className="flex-1 overflow-y-auto p-2">
+              <nav aria-label={heading} className="flex-1 overflow-y-auto p-2">
                 <ul className="space-y-0.5">
-                  {LINKS.map((link) => {
+                  {links.map((link) => {
                     const isActive = link.href === active;
                     return (
                       <li key={link.href}>

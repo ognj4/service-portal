@@ -4,9 +4,9 @@
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { canAccessAdmin } from "@/lib/auth/roles";
+import { canAccessAdmin, visibleVisibilities } from "@/lib/auth/roles";
 import { readObject } from "@/lib/storage/storage";
-import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
   const user = await getCurrentUser();
@@ -27,11 +27,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       drawingSvgs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       documentVersions: {
-        where: { document: { publishStatus: "PUBLISHED" } },
+        where: { document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(user.role) } } },
         select: { id: true },
         take: 1,
       },
-      serviceInfos: { where: PUBLIC_SERVICE_INFO, select: { id: true }, take: 1 },
+      serviceInfos: { where: serviceInfoVisibleTo(user.role), select: { id: true }, take: 1 },
       // Početna strana i novosti: slika slajda, galerija novosti i stalna pozadina.
       homeSlides: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       homeSlideImages: { where: { homeSlide: { status: "ACTIVE" } }, select: { id: true }, take: 1 },

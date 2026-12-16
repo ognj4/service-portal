@@ -49,6 +49,7 @@ export default {
   Register: ["Registracija", "Registracija"],
   Search: ["Pretraga", "Iskanje"],
   "Service info": ["Servisne informacije", "Servisne informacije"],
+  "My posts": ["Moje objave", "Moje objave"],
   "Sign in": ["Prijava", "Prijava"],
   "Spare part": ["Rezervni deo", "Rezervni del"],
   "Spare parts": ["Rezervni delovi", "Rezervni deli"],

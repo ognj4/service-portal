@@ -1,4 +1,5 @@
-// Obaveštenja korisnika: nove servisne informacije i dokumenti. Nova su označena;
+// Obaveštenja korisnika: nove servisne informacije i dokumenti, a zaposlenima i serviserima i
+// interna obaveštenja koja pišu serviseri (korisnik ih ne vidi). Nova su označena;
 // posle otvaranja stranice sva se računaju kao pročitana (MarkSeen). Ovde se isključuju i mejlovi.
 import { Suspense } from "react";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { NOTIFICATION_SOURCE_SELECT, notificationText, unreadSince } from "@/lib/notifications/content";
-import { VISIBLE_NOTIFICATION } from "@/lib/notifications/notifications";
+import { notificationsVisibleTo } from "@/lib/notifications/notifications";
 import { cn } from "@/lib/utils";
 import { setEmailNotifications } from "./actions";
 import { MarkSeen } from "./mark-seen";
@@ -39,10 +40,17 @@ async function Notifications() {
       select: { notificationsSeenAt: true, createdAt: true, emailNotifications: true, email: true },
     }),
     db.notification.findMany({
-      where: VISIBLE_NOTIFICATION,
+      where: notificationsVisibleTo(current.role),
       orderBy: { createdAt: "desc" },
       take: 50,
-      select: { id: true, url: true, createdAt: true, ...NOTIFICATION_SOURCE_SELECT },
+      select: {
+        id: true,
+        url: true,
+        audience: true,
+        createdAt: true,
+        createdBy: { select: { firstName: true, lastName: true } },
+        ...NOTIFICATION_SOURCE_SELECT,
+      },
     }),
   ]);
   const since = unreadSince(user);
@@ -56,6 +64,7 @@ async function Notifications() {
           {notifications.map((n) => {
             const unread = n.createdAt > since;
             const { title, message } = notificationText(n, t);
+            const isMessage = n.kind === "MESSAGE";
             return (
               <li key={n.id} className={cn("grid gap-1 px-4 py-3", unread && "bg-primary/5")}>
                 <div className="flex flex-wrap items-baseline gap-x-3">
@@ -64,12 +73,26 @@ async function Notifications() {
                       {t("New")}
                     </span>
                   )}
-                  <Link href={n.url} className="font-medium hover:underline">
-                    {title}
-                  </Link>
-                  <span className="text-xs text-muted-foreground">{t.date(n.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span>
+                  {n.audience !== "EVERYONE" && (
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800">
+                      {t(n.audience === "TECHNICIANS" ? "Technicians only" : "Internal")}
+                    </span>
+                  )}
+                  {isMessage ? (
+                    <span className="font-medium">{title}</span>
+                  ) : (
+                    <Link href={n.url} className="font-medium hover:underline">
+                      {title}
+                    </Link>
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {t.date(n.createdAt, { dateStyle: "medium", timeStyle: "short" })}
+                    {isMessage && n.createdBy && ` · ${n.createdBy.firstName} ${n.createdBy.lastName}`}
+                  </span>
                 </div>
-                {message && <p className="line-clamp-2 text-sm text-muted-foreground">{message}</p>}
+                {message && (
+                  <p className={cn("text-sm text-muted-foreground", isMessage ? "whitespace-pre-line" : "line-clamp-2")}>{message}</p>
+                )}
               </li>
             );
           })}

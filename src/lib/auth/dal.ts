@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
-import { canAccessAdmin, hasRole } from "./roles";
+import { canAccessAdmin, canContribute, hasRole } from "./roles";
 import { SESSION_COOKIE, hashSessionToken } from "./token";
 
 /** Samo ono što stranicama treba; hash lozinke i slično nikad ne izlaze odavde. */
@@ -72,6 +72,16 @@ export async function requireUser(options?: { allowPasswordChange?: boolean }) {
 export async function requireAdmin() {
   const user = await requireUser();
   if (!canAccessAdmin(user.role)) redirect("/");
+  return user;
+}
+
+/**
+ * Serviser ili admin: objavljuje servisne informacije, dokumente i obaveštenja.
+ * Serviser dobija samo te delove admin panela i menja samo svoje stavke (canEditContent).
+ */
+export async function requireContributor() {
+  const user = await requireUser();
+  if (!canContribute(user.role)) redirect("/");
   return user;
 }
 

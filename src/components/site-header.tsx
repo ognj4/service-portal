@@ -9,7 +9,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { ROLE_LABELS, canAccessAdmin } from "@/lib/auth/roles";
+import { ROLE_LABELS, canAccessAdmin, canContribute } from "@/lib/auth/roles";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { Bell } from "lucide-react";
 import { FeedbackLink } from "@/components/feedback/feedback-link";
@@ -44,8 +44,13 @@ export function SiteHeader({ search = true }: { search?: boolean }) {
 async function UserMenu() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const [unread, t] = await Promise.all([unreadNotificationCount(user.id), getT()]);
-  const isAdmin = canAccessAdmin(user.role);
+  const [unread, t] = await Promise.all([unreadNotificationCount(user), getT()]);
+  // Admin vidi ceo admin panel; serviser samo svoje objave (servisne informacije, dokumenti, obaveštenja).
+  const panel = canAccessAdmin(user.role)
+    ? { href: "/admin", label: t("Admin") }
+    : canContribute(user.role)
+      ? { href: "/admin/service-info", label: t("My posts") }
+      : null;
   const headerUser: HeaderUser = {
     name: `${user.firstName} ${user.lastName}`,
     role: user.role !== "USER" ? t(ROLE_LABELS[user.role]) : null,
@@ -54,9 +59,9 @@ async function UserMenu() {
   return (
     <>
       <nav aria-label={t("Menu")} className="hidden items-center gap-1 xl:flex">
-        {isAdmin && (
+        {panel && (
           <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-            <Link href="/admin">{t("Admin")}</Link>
+            <Link href={panel.href}>{panel.label}</Link>
           </Button>
         )}
         <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
@@ -87,7 +92,7 @@ async function UserMenu() {
       </div>
       <AccountMenu user={headerUser} />
       <Suspense>
-        <MobileMenu user={headerUser} isAdmin={isAdmin} unread={unread} />
+        <MobileMenu user={headerUser} panel={panel} unread={unread} />
       </Suspense>
     </>
   );

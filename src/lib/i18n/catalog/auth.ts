@@ -99,4 +99,6 @@ export default {
   ],
   "Registered user": ["Registrovani korisnik", "Registrirani uporabnik"],
   "Super Admin": ["Super Admin", "Super Admin"],
+  Employee: ["Zaposleni", "Zaposleni"],
+  Technician: ["Serviser", "Serviser"],
 } as const;

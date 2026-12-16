@@ -48,12 +48,22 @@ const optionalText = (label: string, max: number) =>
     .max(max, { error: `${label} is too long.` })
     .transform((v) => v || null);
 
+/**
+ * Vidljivost iz forme: "PUBLIC" (svi) ili "INTERNAL" (zaposleni, serviseri i admini).
+ * Forma servisera nema ovo polje: tada je undefined i vidljivost se ne menja.
+ */
+export const visibilityField = z
+  .string()
+  .optional()
+  .transform((v) => (v === "PUBLIC" || v === "INTERNAL" ? v : undefined));
+
 export const DocumentSchema = z.object({
   title: z.string().trim().min(1, { error: "Title is required." }).max(200, { error: "Title is too long." }),
   typeId: z.string().min(1, { error: "Select a document type." }),
   description: optionalText("Description", 2000),
   ...translationShape({ title: 200, description: 2000 }),
   market: optionalText("Market", 100),
+  visibility: visibilityField,
   // Iz forme stiže kao "en,sr" (vidi documentFormValues).
   languages: z
     .string()
@@ -62,7 +72,7 @@ export const DocumentSchema = z.object({
 });
 
 export const DOCUMENT_TRANSLATED = ["title", "description"] as const;
-export const DOCUMENT_FIELDS = ["title", "typeId", "description", "market", ...translationKeys(DOCUMENT_TRANSLATED)] as const;
+export const DOCUMENT_FIELDS = ["title", "typeId", "description", "market", "visibility", ...translationKeys(DOCUMENT_TRANSLATED)] as const;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

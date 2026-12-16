@@ -5,7 +5,8 @@
 // (/news/[id]), a za servisnu informaciju njenu stranicu.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
-import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
+import { SERVICE_INFO_TYPE_LABELS, serviceInfoVisibleTo } from "@/lib/service-info/service-info";
+import type { Role } from "@/generated/prisma/enums";
 import { getT } from "@/lib/i18n/server";
 import { HOME_SETTINGS_ID, HOME_SLIDE_LIMIT, MORE_NEWS_COUNT, SERVICE_INFO_SLIDE_COUNT, isExternalLink, newsPath, newsTags } from "./slides";
 
@@ -28,7 +29,8 @@ export type HomeSlides = {
 const ACTIVE = { status: "ACTIVE" } as const;
 const ORDER = [{ sortOrder: "asc" as const }, { createdAt: "desc" as const }];
 
-export async function homeSlides(): Promise<HomeSlides> {
+/** `role`: kad nema slajdova, prikazuju se servisne informacije koje ta uloga sme da vidi. */
+export async function homeSlides(role: Role): Promise<HomeSlides> {
   const slides = await db.homeSlide.findMany({
     where: ACTIVE,
     orderBy: ORDER,
@@ -40,7 +42,7 @@ export async function homeSlides(): Promise<HomeSlides> {
   }
 
   const news = await db.serviceInfo.findMany({
-    where: PUBLIC_SERVICE_INFO,
+    where: serviceInfoVisibleTo(role),
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: SERVICE_INFO_SLIDE_COUNT,
     select: { id: true, number: true, title: true, summary: true, type: true, brand: { select: { name: true } } },

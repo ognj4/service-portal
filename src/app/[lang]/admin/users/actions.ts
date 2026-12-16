@@ -124,7 +124,7 @@ export async function resetPassword(userId: string): Promise<AdminActionState> {
   };
 }
 
-const RoleSchema = z.enum(["USER", "ADMIN", "SUPER_ADMIN"]);
+const RoleSchema = z.enum(["USER", "EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
 
 export async function changeRole(userId: string, role: Role): Promise<AdminActionState> {
   const parsed = RoleSchema.safeParse(role);

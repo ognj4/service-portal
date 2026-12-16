@@ -1,10 +1,13 @@
 "use server";
 // Server Actions za servisne informacije i biltene: nova, izmena, fajl, objava, veze sa uređajima i brisanje.
+// Serviser (TECHNICIAN) pravi nove (objavljene odmah, interne) i menja i briše samo svoje;
+// objavu i vidljivost menja samo admin.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireAdmin, requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin, canEditContent } from "@/lib/auth/roles";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { documentFormValues } from "@/lib/documents/documents";
@@ -16,6 +19,16 @@ import type { PublishStatus } from "@/generated/prisma/enums";
 
 const listPath = "/admin/service-info";
 const itemPath = (id: string) => `/admin/service-info/${id}`;
+
+/**
+ * Prijavljeni korisnik koji sme da menja ovu servisnu informaciju (admin, ili serviser koji ju je napravio).
+ * null ako stavka ne postoji ili nije njegova.
+ */
+async function editor(id: string) {
+  const actor = await requireContributor();
+  const info = await db.serviceInfo.findUnique({ where: { id }, select: { createdById: true } });
+  return info && canEditContent(actor, info.createdById) ? actor : null;
+}
 
 /** Fajl iz forme (nije obavezan), proveren po sadržaju. */
 async function readOptionalFile(formData: FormData): Promise<File | null | { error: string }> {
@@ -45,35 +58,51 @@ async function parseForm(formData: FormData, id: string | null) {
 }
 
 export async function createServiceInfo(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireAdmin();
+  const actor = await requireContributor();
   const result = await parseForm(formData, null);
   if (!result.data) return result.state!;
   const stored = result.file ? await storeDocument(result.file, actor.id) : null;
+  // Serviser objavljuje odmah, ali samo interno (zaposleni i serviseri); admin kasnije proverava.
+  const technician = !canAccessAdmin(actor.role);
   const info = await db.serviceInfo.create({
-    data: { ...result.data, fileId: stored?.id ?? null, createdById: actor.id, updatedById: actor.id },
+    data: {
+      ...result.data,
+      ...(technician ? { visibility: "INTERNAL", publishStatus: "PUBLISHED", publishedAt: new Date() } : {}),
+      fileId: stored?.id ?? null,
+      createdById: actor.id,
+      updatedById: actor.id,
+    },
   });
   await writeAudit({
     action: "CREATE",
     entityType: "ServiceInfo",
     entityId: info.id,
     actorId: actor.id,
-    after: { number: info.number, title: info.title, type: info.type },
+    after: { number: info.number, title: info.title, type: info.type, visibility: info.visibility, publishStatus: info.publishStatus },
     ipAddress: await clientIp(),
   });
   revalidatePath(listPath);
+  if (technician) revalidatePath("/service-info");
   redirect(itemPath(info.id));
 }
 
 export async function updateServiceInfo(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireAdmin();
-  const before = await db.serviceInfo.findUnique({ where: { id } });
-  if (!before) return { message: "This item no longer exists." };
+  const actor = await editor(id);
+  const before = actor && (await db.serviceInfo.findUnique({ where: { id } }));
+  if (!actor || !before) return { message: "This item no longer exists." };
   const result = await parseForm(formData, id);
   if (!result.data) return result.state!;
+  // Vidljivost menja samo admin.
+  const { visibility, ...data } = result.data;
   const stored = result.file ? await storeDocument(result.file, actor.id) : null;
   await db.serviceInfo.update({
     where: { id },
-    data: { ...result.data, ...(stored ? { fileId: stored.id } : {}), updatedById: actor.id },
+    data: {
+      ...data,
+      ...(canAccessAdmin(actor.role) && visibility ? { visibility } : {}),
+      ...(stored ? { fileId: stored.id } : {}),
+      updatedById: actor.id,
+    },
   });
   // Stari fajl brišemo tek kad je novi sačuvan.
   if (stored && before.fileId && before.fileId !== stored.id) await releaseFile(before.fileId);
@@ -82,8 +111,8 @@ export async function updateServiceInfo(id: string, _prev: FormState, formData: 
     entityType: "ServiceInfo",
     entityId: id,
     actorId: actor.id,
-    before: { number: before.number, title: before.title, type: before.type },
-    after: { number: result.data.number, title: result.data.title, type: result.data.type, newFile: !!stored },
+    before: { number: before.number, title: before.title, type: before.type, visibility: before.visibility },
+    after: { number: data.number, title: data.title, type: data.type, visibility: visibility ?? before.visibility, newFile: !!stored },
     ipAddress: await clientIp(),
   });
   revalidatePath(listPath);
@@ -92,7 +121,8 @@ export async function updateServiceInfo(id: string, _prev: FormState, formData: 
 }
 
 export async function removeServiceInfoFile(id: string): Promise<void> {
-  const actor = await requireAdmin();
+  const actor = await editor(id);
+  if (!actor) return;
   const info = await db.serviceInfo.findUnique({ where: { id }, select: { fileId: true } });
   if (!info?.fileId) return;
   await db.serviceInfo.update({ where: { id }, data: { fileId: null, updatedById: actor.id } });
@@ -129,7 +159,8 @@ export async function setServiceInfoStatus(id: string, status: PublishStatus): P
 
 /** Veza sa uređajem: "<productId>" (sve revizije) ili "<productId>:<revisionId>". */
 export async function addServiceInfoLink(id: string, _prev: LinkState, formData: FormData): Promise<LinkState> {
-  const actor = await requireAdmin();
+  const actor = await editor(id);
+  if (!actor) return { error: "This item no longer exists." };
   const [productId, revisionId = null] = String(formData.get("target") ?? "").split(":");
   if (!productId) return { error: "Select a device." };
   const product = await db.productModel.findUnique({
@@ -157,9 +188,10 @@ export async function addServiceInfoLink(id: string, _prev: LinkState, formData:
 }
 
 export async function removeServiceInfoLink(linkId: string): Promise<void> {
-  const actor = await requireAdmin();
+  await requireContributor();
   const link = await db.serviceInfoLink.findUnique({ where: { id: linkId } });
-  if (!link) return;
+  const actor = link && (await editor(link.serviceInfoId));
+  if (!link || !actor) return;
   await db.serviceInfoLink.delete({ where: { id: linkId } });
   await writeAudit({
     action: "DELETE",
@@ -183,12 +215,13 @@ export async function deleteServiceInfoFromList(id: string): Promise<{ error?: s
 }
 
 async function removeServiceInfo(id: string): Promise<{ error?: string }> {
-  const actor = await requireAdmin();
-  const info = await db.serviceInfo.findUnique({ where: { id }, select: { number: true, title: true, fileId: true } });
-  if (!info) return {};
+  const actor = await editor(id);
+  const info = actor && (await db.serviceInfo.findUnique({ where: { id }, select: { number: true, title: true, fileId: true } }));
+  if (!actor || !info) return {};
   await db.serviceInfo.delete({ where: { id } });
   if (info.fileId) await releaseFile(info.fileId);
   await writeAudit({ action: "DELETE", entityType: "ServiceInfo", entityId: id, actorId: actor.id, before: { number: info.number, title: info.title }, ipAddress: await clientIp() });
   revalidatePath(listPath);
+  revalidatePath("/service-info");
   return {};
 }

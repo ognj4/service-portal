@@ -1,7 +1,15 @@
 // Sadržaj obaveštenja i mejla (naslov, tekst, HTML), na jeziku korisnika. Čiste funkcije, lako se testiraju.
 import { translated } from "@/lib/i18n/content";
 import type { Translator } from "@/lib/i18n/translate";
-import type { NotificationKind } from "@/generated/prisma/enums";
+import type { NotificationAudience, NotificationKind } from "@/generated/prisma/enums";
+import type { MessageKey } from "@/lib/i18n/translate";
+
+/** Kome je obaveštenje namenjeno (za prikaz u admin panelu i formi). */
+export const AUDIENCE_LABELS = {
+  EVERYONE: "Everyone",
+  STAFF: "Employees and technicians",
+  TECHNICIANS: "Technicians only",
+} as const satisfies Record<NotificationAudience, MessageKey>;
 
 export type EmailContent = { subject: string; text: string; html: string };
 

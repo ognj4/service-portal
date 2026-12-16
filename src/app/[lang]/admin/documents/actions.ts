@@ -1,11 +1,15 @@
 "use server";
 // Server Actions za dokumente: novi dokument sa prvom verzijom, izmena podataka, nove verzije,
-// objava, veze sa uređajima i brisanje. Svaka akcija sama zove requireAdmin.
+// objava, veze sa uređajima i brisanje. Svaka akcija sama proverava ulogu.
+// Serviser (TECHNICIAN) pravi nove dokumente (objavljene odmah, interne) i menja i briše samo svoje;
+// objavu i vidljivost menja samo admin.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireAdmin, requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin, canEditContent } from "@/lib/auth/roles";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import {
@@ -23,6 +27,16 @@ function documentPath(id: string) {
   return `/admin/documents/${id}`;
 }
 
+/**
+ * Prijavljeni korisnik koji sme da menja ovaj dokument (admin, ili serviser koji ga je napravio).
+ * null ako dokument ne postoji ili nije njegov.
+ */
+async function editor(id: string) {
+  const actor = await requireContributor();
+  const document = await db.document.findUnique({ where: { id }, select: { createdById: true } });
+  return document && canEditContent(actor, document.createdById) ? actor : null;
+}
+
 /** Fajl iz forme, proveren po sadržaju. */
 async function readDocumentFile(formData: FormData): Promise<File | { error: string }> {
   const file = formData.get("file");
@@ -34,7 +48,9 @@ async function readDocumentFile(formData: FormData): Promise<File | { error: str
 
 /** Novi dokument sa prvom verzijom fajla. Ako je otvoren sa stranice uređaja, odmah se veže za njega. */
 export async function createDocument(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireAdmin();
+  const actor = await requireContributor();
+  // Serviser objavljuje odmah, ali samo interno (zaposleni i serviseri); admin kasnije proverava.
+  const technician = !canAccessAdmin(actor.role);
   const values = documentFormValues(formData, [...DOCUMENT_FIELDS, ...VERSION_FIELDS, "productId"]);
 
   const parsed = DocumentSchema.safeParse(values);
@@ -54,13 +70,14 @@ export async function createDocument(_prev: FormState, formData: FormData): Prom
   const type = await db.documentType.findUnique({ where: { id: parsed.data.typeId }, select: { id: true } });
   if (!type) return { errors: { typeId: ["Select a document type."] }, values };
   const product = values.productId
-    ? await db.productModel.findUnique({ where: { id: values.productId }, select: { id: true } })
+    ? await db.productModel.findFirst({ where: { id: values.productId, ...(technician ? PUBLIC_PRODUCT : {}) }, select: { id: true } })
     : null;
 
   const stored = await storeDocument(file, actor.id);
   const document = await db.document.create({
     data: {
       ...parsed.data,
+      ...(technician ? { visibility: "INTERNAL", publishStatus: "PUBLISHED" } : {}),
       createdById: actor.id,
       updatedById: actor.id,
       versions: { create: { ...version.data, fileId: stored.id, uploadedById: actor.id } },
@@ -83,24 +100,29 @@ export async function createDocument(_prev: FormState, formData: FormData): Prom
 
 /** Izmena podataka dokumenta (naziv, vrsta, jezici...). Fajl se menja novom verzijom. */
 export async function updateDocument(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireAdmin();
+  const actor = await editor(id);
   const values = documentFormValues(formData, DOCUMENT_FIELDS);
   const parsed = DocumentSchema.safeParse(values);
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
 
-  const before = await db.document.findUnique({ where: { id } });
-  if (!before) return { message: "This document no longer exists.", values };
+  const before = actor && (await db.document.findUnique({ where: { id } }));
+  if (!actor || !before) return { message: "This document no longer exists.", values };
   const type = await db.documentType.findUnique({ where: { id: parsed.data.typeId }, select: { id: true } });
   if (!type) return { errors: { typeId: ["Select a document type."] }, values };
 
-  const after = await db.document.update({ where: { id }, data: { ...parsed.data, updatedById: actor.id } });
+  // Vidljivost menja samo admin.
+  const { visibility, ...data } = parsed.data;
+  const after = await db.document.update({
+    where: { id },
+    data: { ...data, ...(canAccessAdmin(actor.role) && visibility ? { visibility } : {}), updatedById: actor.id },
+  });
   await writeAudit({
     action: "UPDATE",
     entityType: "Document",
     entityId: id,
     actorId: actor.id,
-    before: { title: before.title, typeId: before.typeId, languages: before.languages, market: before.market },
-    after: { title: after.title, typeId: after.typeId, languages: after.languages, market: after.market },
+    before: { title: before.title, typeId: before.typeId, languages: before.languages, market: before.market, visibility: before.visibility },
+    after: { title: after.title, typeId: after.typeId, languages: after.languages, market: after.market, visibility: after.visibility },
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/documents");
@@ -110,13 +132,13 @@ export async function updateDocument(id: string, _prev: FormState, formData: For
 
 /** Nova verzija fajla. Stara verzija ostaje sačuvana (korisnici je vide kao zastarelu). */
 export async function addDocumentVersion(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireAdmin();
+  const actor = await editor(id);
   const values = formValues(formData, VERSION_FIELDS);
   const version = VersionSchema.safeParse(values);
   if (!version.success) return { errors: fieldErrors(version.error), values };
 
-  const document = await db.document.findUnique({ where: { id }, select: { id: true } });
-  if (!document) return { message: "This document no longer exists.", values };
+  const document = actor && (await db.document.findUnique({ where: { id }, select: { id: true } }));
+  if (!actor || !document) return { message: "This document no longer exists.", values };
   const file = await readDocumentFile(formData);
   if ("error" in file) return { errors: { file: [file.error] }, values };
 
@@ -164,12 +186,14 @@ export type LinkState = { error?: string; success?: string };
  * ili "<productId>:<revisionId>" (samo ta revizija).
  */
 export async function addDocumentLink(id: string, _prev: LinkState, formData: FormData): Promise<LinkState> {
-  const actor = await requireAdmin();
+  const actor = await editor(id);
+  if (!actor) return { error: "This document no longer exists." };
   const [productId, revisionId = null] = String(formData.get("target") ?? "").split(":");
   if (!productId) return { error: "Select a device." };
 
-  const product = await db.productModel.findUnique({
-    where: { id: productId },
+  // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+  const product = await db.productModel.findFirst({
+    where: { id: productId, ...(canAccessAdmin(actor.role) ? {} : PUBLIC_PRODUCT) },
     select: { id: true, name: true, revisions: { select: { id: true, label: true } } },
   });
   const revision = revisionId ? product?.revisions.find((r) => r.id === revisionId) : null;
@@ -199,9 +223,10 @@ export async function addDocumentLink(id: string, _prev: LinkState, formData: Fo
 }
 
 export async function removeDocumentLink(linkId: string): Promise<void> {
-  const actor = await requireAdmin();
+  await requireContributor();
   const link = await db.documentLink.findUnique({ where: { id: linkId } });
-  if (!link) return;
+  const actor = link && (await editor(link.documentId));
+  if (!link || !actor) return;
   await db.documentLink.delete({ where: { id: linkId } });
   await writeAudit({
     action: "DELETE",
@@ -227,12 +252,14 @@ export async function deleteDocumentFromList(id: string): Promise<{ error?: stri
 }
 
 async function removeDocument(id: string): Promise<{ error?: string }> {
-  const actor = await requireAdmin();
-  const document = await db.document.findUnique({
-    where: { id },
-    select: { title: true, versions: { select: { fileId: true } } },
-  });
-  if (!document) return {};
+  const actor = await editor(id);
+  const document =
+    actor &&
+    (await db.document.findUnique({
+      where: { id },
+      select: { title: true, versions: { select: { fileId: true } } },
+    }));
+  if (!actor || !document) return {};
 
   await db.document.delete({ where: { id } });
   for (const fileId of new Set(document.versions.map((v) => v.fileId))) await releaseFile(fileId);

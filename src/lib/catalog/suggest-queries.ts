@@ -1,14 +1,17 @@
 // Upiti za predloge dok se kuca (vidi suggest.ts). Isti uslovi vidljivosti kao pretraga:
 // samo objavljeni uređaji aktivnih brendova, objavljeni dokumenti vezani za takav uređaj,
-// objavljene servisne informacije i delovi koji nisu arhivirani.
+// objavljene servisne informacije i delovi koji nisu arhivirani. Interni dokumenti, interne
+// servisne informacije i OEM šifre samo za zaposlene, servisere i admine.
 // Brzina: dva mala upita po vrsti (počinje upitom + sadrži upit), pa rangiranje u memoriji.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, searchRank } from "./browse";
 import { partPath, productPath } from "./links";
-import { PRODUCT_CARD, PUBLIC_PRODUCT, PUBLIC_DOCUMENT } from "./queries";
-import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
+import { PRODUCT_CARD, PUBLIC_PRODUCT, documentVisibleTo } from "./queries";
+import { SERVICE_INFO_TYPE_LABELS, serviceInfoVisibleTo } from "@/lib/service-info/service-info";
+import { canSeeInternal } from "@/lib/auth/roles";
+import type { Role } from "@/generated/prisma/enums";
 import { fitsLabel, uniqueById, type SuggestScope, type Suggestion } from "./suggest";
 import { getT } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
@@ -22,14 +25,14 @@ const LIMITS: Record<SuggestScope, { products: number; documents: number; servic
   parts: { products: 0, documents: 0, serviceInfo: 0, parts: 8 },
 };
 
-export async function suggest(query: string, scope: SuggestScope): Promise<Suggestion[]> {
+export async function suggest(query: string, scope: SuggestScope, role: Role): Promise<Suggestion[]> {
   const limits = LIMITS[scope];
   const t = await getT();
   const [products, documents, serviceInfo, parts] = await Promise.all([
     limits.products ? suggestProducts(query, limits.products) : [],
-    limits.documents ? suggestDocuments(query, limits.documents, t) : [],
-    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo, t) : [],
-    limits.parts ? suggestParts(query, limits.parts, t) : [],
+    limits.documents ? suggestDocuments(query, limits.documents, role, t) : [],
+    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo, role, t) : [],
+    limits.parts ? suggestParts(query, limits.parts, role, t) : [],
   ]);
   return [...products, ...documents, ...serviceInfo, ...parts];
 }
@@ -60,9 +63,9 @@ async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> 
 // Za dokument: prvi uređaji na koje se odnosi (link vodi na dokumente prvog), +1 da se zna da ih ima još.
 const DOCUMENT_PRODUCTS_TAKE = 3;
 
-async function suggestDocuments(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
+async function suggestDocuments(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
   const documents = await db.document.findMany({
-    where: { ...PUBLIC_DOCUMENT, OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
+    where: { ...documentVisibleTo(role), OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
     select: {
       id: true,
       title: true,
@@ -97,10 +100,10 @@ async function suggestDocuments(q: string, limit: number, t: Translator): Promis
     });
 }
 
-async function suggestServiceInfo(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
+async function suggestServiceInfo(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
   const contains = { contains: q, mode: "insensitive" } as const;
   const items = await db.serviceInfo.findMany({
-    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
+    where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: { id: true, number: true, title: true, type: true, brand: { select: { name: true } } },
     take: CONTAINS_TAKE,
@@ -135,16 +138,19 @@ const PART_FIELDS = {
 // Za red predloga dovoljne su prve mašine; +1 da se zna da ih ima još.
 const FITS_TAKE = 3;
 
-async function suggestParts(q: string, limit: number, t: Translator): Promise<Suggestion[]> {
+async function suggestParts(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
   const starts = { startsWith: q, mode: "insensitive" } as const;
   const contains = { contains: q, mode: "insensitive" } as const;
+  // Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne prikazuju se.
+  const showOem = canSeeInternal(role);
   const find = (where: Prisma.SparePartWhereInput, take: number) =>
     db.sparePart.findMany({ where: { status: { not: "ARCHIVED" }, ...where }, select: PART_FIELDS, take });
   const [prefix, other] = await Promise.all([
-    find({ OR: [{ partNumber: starts }, { oemPartNumber: starts }, { name: starts }, { nameEn: starts }, { nameSl: starts }] }, limit),
-    find({ OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }, { nameEn: contains }, { nameSl: contains }] }, CONTAINS_TAKE),
+    find({ OR: [{ partNumber: starts }, ...(showOem ? [{ oemPartNumber: starts }] : []), { name: starts }, { nameEn: starts }, { nameSl: starts }] }, limit),
+    find({ OR: [{ partNumber: contains }, ...(showOem ? [{ oemPartNumber: contains }] : []), { name: contains }, { nameEn: contains }, { nameSl: contains }] }, CONTAINS_TAKE),
   ]);
   const top = uniqueById(prefix, other)
+    .map((part) => ({ ...part, oemPartNumber: showOem ? part.oemPartNumber : null }))
     .map((part) => ({ part, rank: codeSearchRank([part.partNumber, part.oemPartNumber], part.name, q) }))
     .sort((a, b) => a.rank - b.rank || a.part.partNumber.localeCompare(b.part.partNumber))
     .slice(0, limit)

@@ -2,7 +2,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { getCurrentUser, requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
+import { VisibilityBadge } from "@/components/admin/visibility-badge";
 import { cn } from "@/lib/utils";
 import { currentVersion, languageNames } from "@/lib/documents/documents";
 import { Button } from "@/components/ui/button";
@@ -34,12 +36,9 @@ export default async function DocumentsPage(props: PageProps<"/[lang]/admin/docu
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t("Documents")}</h1>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/admin/document-types">{t("Document types")}</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/admin/documents/bulk">{t("Bulk upload")}</Link>
-          </Button>
+          <Suspense>
+            <AdminButtons />
+          </Suspense>
           <Button asChild>
             <Link href="/admin/documents/new">{t("New document")}</Link>
           </Button>
@@ -52,11 +51,27 @@ export default async function DocumentsPage(props: PageProps<"/[lang]/admin/docu
   );
 }
 
+/** Vrste dokumenata i masovni upload: samo admin (serviser dodaje dokumente jedan po jedan). */
+async function AdminButtons() {
+  const [user, t] = await Promise.all([getCurrentUser(), getT()]);
+  if (!user || !canAccessAdmin(user.role)) return null;
+  return (
+    <>
+      <Button variant="outline" asChild>
+        <Link href="/admin/document-types">{t("Document types")}</Link>
+      </Button>
+      <Button variant="outline" asChild>
+        <Link href="/admin/documents/bulk">{t("Bulk upload")}</Link>
+      </Button>
+    </>
+  );
+}
+
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]/admin/documents">["searchParams"] }) {
   const t = await getT();
-  await requireAdmin();
+  const user = await requireContributor();
   const params = await searchParams;
   const typeId = first(params.type);
   const status = Object.values(PublishStatus).find((s) => s === first(params.status));
@@ -64,6 +79,8 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.DocumentWhereInput = {
+    // Serviser ovde vidi samo svoje dokumente.
+    ...(canAccessAdmin(user.role) ? {} : { createdById: user.id }),
     ...(typeId ? { typeId } : {}),
     ...(status ? { publishStatus: status } : {}),
     ...(q
@@ -89,6 +106,7 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
         title: true,
         languages: true,
         publishStatus: true,
+        visibility: true,
         createdAt: true,
         type: { select: { name: true } },
         versions: { select: { versionLabel: true, createdAt: true } },
@@ -174,7 +192,10 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
                   <td className="px-4 py-3">{currentVersion(document.versions)?.versionLabel ?? "—"}</td>
                   <td className="px-4 py-3">{document._count.links}</td>
                   <td className="px-4 py-3">
-                    <PublishStatusBadge status={document.publishStatus} />
+                    <div className="flex flex-wrap gap-1">
+                      <PublishStatusBadge status={document.publishStatus} />
+                      <VisibilityBadge visibility={document.visibility} />
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.date(document.createdAt)}</td>
                   <td className="px-4 py-3">

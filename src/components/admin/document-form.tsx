@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n/client";
 import { TranslationFields } from "./translation-fields";
 import { translationValues } from "@/lib/i18n/translation-fields";
 import { DOCUMENT_TRANSLATED } from "@/lib/documents/documents";
+import { VisibilityField } from "./visibility-field";
 
 export const inputClass =
   "w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
@@ -23,6 +24,7 @@ type Initial = {
   description?: string | null;
   market?: string | null;
   languages?: string[];
+  visibility?: string;
   [translation: string]: unknown;
 };
 
@@ -34,6 +36,7 @@ export function DocumentForm({
   types,
   withFile,
   productId,
+  showVisibility,
   cancelHref,
   submitLabel,
 }: {
@@ -44,6 +47,8 @@ export function DocumentForm({
   withFile?: boolean;
   /** Novi dokument otvoren sa stranice uređaja: odmah ga vežemo za taj uređaj. */
   productId?: string;
+  /** Izbor vidljivosti (samo admin; dokument servisera je uvek interni dok ga admin ne promeni). */
+  showVisibility?: boolean;
   cancelHref?: string;
   submitLabel: string;
 }) {
@@ -64,6 +69,7 @@ export function DocumentForm({
     typeId: initial.typeId ?? "",
     description: initial.description ?? "",
     market: initial.market ?? "",
+    visibility: initial.visibility ?? "PUBLIC",
     languages: (initial.languages ?? []).join(","),
     versionLabel: "1.0",
     issueDate: "",
@@ -124,14 +130,17 @@ export function DocumentForm({
           {errors.languages && <p className="text-sm text-destructive">{errors.languages.map((e) => t.raw(e)).join(" ")}</p>}
         </fieldset>
 
-        <FormField
-          name="market"
-          label={t("Market (optional)")}
-          defaultValue={values.market}
-          errors={errors.market}
-          placeholder={t("Leave empty if it applies to all markets")}
-          maxLength={100}
-        />
+        <div className={showVisibility ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]" : "grid"}>
+          <FormField
+            name="market"
+            label={t("Market (optional)")}
+            defaultValue={values.market}
+            errors={errors.market}
+            placeholder={t("Leave empty if it applies to all markets")}
+            maxLength={100}
+          />
+          {showVisibility && <VisibilityField value={values.visibility || "PUBLIC"} errors={errors.visibility} selectClass={inputClass} />}
+        </div>
 
         <div className="grid gap-2">
           <Label htmlFor="description">{t("Description (optional)")}</Label>

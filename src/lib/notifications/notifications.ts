@@ -4,9 +4,10 @@ import "server-only";
 import { headers } from "next/headers";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
-import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
+import { audienceRoles, notificationAudiences, visibleVisibilities } from "@/lib/auth/roles";
 import type { Prisma } from "@/generated/prisma/client";
-import type { NotificationKind } from "@/generated/prisma/enums";
+import type { NotificationAudience, NotificationKind, Role } from "@/generated/prisma/enums";
 import { isLocale, localeForCountry, type Locale } from "@/lib/i18n/config";
 import { translatorFor } from "@/lib/i18n/server";
 import { NOTIFICATION_SOURCE_SELECT, absoluteUrl, notificationEmail, notificationText, unreadSince, type EmailContent } from "./content";
@@ -61,12 +62,19 @@ export async function portalBaseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
+/** Aktivni korisnici kojima ide mejl za obaveštenje ove publike (prima mejlove i pripada publici). */
+export function emailRecipientsWhere(audience: NotificationAudience): Prisma.UserWhereInput {
+  return { status: "ACTIVE", emailNotifications: true, role: { in: audienceRoles(audience) } };
+}
+
 /**
- * Pravi obaveštenje i red za mejl svakom aktivnom korisniku koji prima mejlove.
- * Ako obaveštenje za isti događaj već postoji, ne pravi novo (vraća null).
+ * Pravi obaveštenje i red za mejl svakom aktivnom korisniku iz publike koji prima mejlove.
+ * Ako obaveštenje za isti događaj (servisna informacija, verzija dokumenta) već postoji,
+ * ne pravi novo (vraća null). Ručno obaveštenje (MESSAGE) nije vezano ni za šta.
  */
 export async function createNotification(input: {
   kind: NotificationKind;
+  audience: NotificationAudience;
   title: string;
   message: string | null;
   url: string;
@@ -74,13 +82,14 @@ export async function createNotification(input: {
   documentVersionId?: string;
   createdById: string;
 }): Promise<{ id: string; recipients: number } | null> {
-  const existing = await db.notification.findFirst({
-    where: input.serviceInfoId ? { serviceInfoId: input.serviceInfoId } : { documentVersionId: input.documentVersionId },
-    select: { id: true },
-  });
-  if (existing) return null;
+  const source = input.serviceInfoId
+    ? { serviceInfoId: input.serviceInfoId }
+    : input.documentVersionId
+      ? { documentVersionId: input.documentVersionId }
+      : null;
+  if (source && (await db.notification.findFirst({ where: source, select: { id: true } }))) return null;
   const users = await db.user.findMany({
-    where: { status: "ACTIVE", emailNotifications: true },
+    where: emailRecipientsWhere(input.audience),
     select: { id: true, email: true },
   });
   const notification = await db.notification.create({
@@ -178,14 +187,24 @@ export async function emailStats(notificationId: string) {
   return { sent: count("SENT"), pending: count("PENDING"), failed: count("FAILED"), sending: running.has(notificationId) };
 }
 
-/** Obaveštenja koja korisnik vidi: stavka na koju vode je i dalje objavljena. */
-export const VISIBLE_NOTIFICATION: Prisma.NotificationWhereInput = {
-  OR: [{ serviceInfo: PUBLIC_SERVICE_INFO }, { documentVersion: { document: { publishStatus: "PUBLISHED" } } }],
-};
+/**
+ * Obaveštenja koja korisnik sa ovom ulogom vidi: namenjena su njegovoj publici (korisnik ne vidi
+ * obaveštenja za zaposlene i servisere), a stavka na koju vode je i dalje objavljena i vidljiva njemu.
+ */
+export function notificationsVisibleTo(role: Role): Prisma.NotificationWhereInput {
+  return {
+    audience: { in: notificationAudiences(role) },
+    OR: [
+      { kind: "MESSAGE" },
+      { serviceInfo: serviceInfoVisibleTo(role) },
+      { documentVersion: { document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(role) } } } },
+    ],
+  };
+}
 
 /** Broj novih obaveštenja (posle poslednjeg otvaranja stranice Notifications). */
-export async function unreadNotificationCount(userId: string): Promise<number> {
-  const user = await db.user.findUnique({ where: { id: userId }, select: { notificationsSeenAt: true, createdAt: true } });
+export async function unreadNotificationCount(current: { id: string; role: Role }): Promise<number> {
+  const user = await db.user.findUnique({ where: { id: current.id }, select: { notificationsSeenAt: true, createdAt: true } });
   if (!user) return 0;
-  return db.notification.count({ where: { ...VISIBLE_NOTIFICATION, createdAt: { gt: unreadSince(user) } } });
+  return db.notification.count({ where: { ...notificationsVisibleTo(current.role), createdAt: { gt: unreadSince(user) } } });
 }

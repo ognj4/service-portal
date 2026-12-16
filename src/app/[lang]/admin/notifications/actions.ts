@@ -1,11 +1,17 @@
 "use server";
 // Server Actions za obaveštenja: obavesti korisnike o servisnoj informaciji ili novoj verziji
-// dokumenta, i ponovo pošalji mejlove koji čekaju ili nisu uspeli.
+// dokumenta, napiši ručno obaveštenje (serviser: samo serviserima ili zaposlenima i serviserima),
+// obriši ga, i ponovo pošalji mejlove koji čekaju ili nisu uspeli.
+// Serviser radi samo sa svojim stavkama i svojim obaveštenjima; admin sa svima.
 import { revalidatePath } from "@/lib/i18n/revalidate";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
+import * as z from "zod";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { audienceForVisibility, canEditContent, sendableAudiences } from "@/lib/auth/roles";
+import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { clientIp } from "@/lib/auth/session";
 import { currentVersion } from "@/lib/documents/documents";
 import { productPath } from "@/lib/catalog/links";
@@ -31,14 +37,15 @@ async function created(notification: { id: string; recipients: number } | null, 
 }
 
 export async function notifyServiceInfo(id: string): Promise<void> {
-  const actor = await requireAdmin();
+  const actor = await requireContributor();
   const info = await db.serviceInfo.findUnique({
     where: { id },
-    select: { number: true, title: true, summary: true, publishStatus: true },
+    select: { number: true, title: true, summary: true, publishStatus: true, visibility: true, createdById: true },
   });
-  if (!info || info.publishStatus !== "PUBLISHED") return;
+  if (!info || info.publishStatus !== "PUBLISHED" || !canEditContent(actor, info.createdById)) return;
   const notification = await createNotification({
     kind: "SERVICE_INFO",
+    audience: audienceForVisibility(info.visibility),
     title: `${info.number}: ${info.title}`,
     message: shorten(info.summary),
     url: `/service-info/${id}`,
@@ -50,13 +57,15 @@ export async function notifyServiceInfo(id: string): Promise<void> {
 
 /** Obaveštenje o trenutnoj verziji dokumenta (nov dokument ili nova verzija). */
 export async function notifyDocumentVersion(documentId: string): Promise<void> {
-  const actor = await requireAdmin();
+  const actor = await requireContributor();
   const document = await db.document.findUnique({
     where: { id: documentId },
     select: {
       title: true,
       description: true,
       publishStatus: true,
+      visibility: true,
+      createdById: true,
       versions: { select: { id: true, versionLabel: true, notes: true, createdAt: true } },
       links: {
         where: { productModel: { publishStatus: "PUBLISHED" } },
@@ -67,10 +76,11 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
     },
   });
   const version = document && currentVersion(document.versions);
-  if (!document || !version || document.publishStatus !== "PUBLISHED") return;
+  if (!document || !version || document.publishStatus !== "PUBLISHED" || !canEditContent(actor, document.createdById)) return;
   const isNew = document.versions.length === 1;
   const notification = await createNotification({
     kind: "DOCUMENT_VERSION",
+    audience: audienceForVisibility(document.visibility),
     title: isNew ? `New document: ${document.title}` : `New version of ${document.title}: ${version.versionLabel}`,
     message: shorten(isNew ? document.description : (version.notes ?? document.description)),
     // Dokument nema svoju stranicu: vodimo na prvi uređaj za koji je vezan.
@@ -83,7 +93,9 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
 
 /** Ponovo šalje mejlove koji čekaju, a sa retryFailed i one koji nisu uspeli. */
 export async function resendEmails(notificationId: string, retryFailed: boolean, path: string): Promise<void> {
-  await requireAdmin();
+  const actor = await requireContributor();
+  const notification = await db.notification.findUnique({ where: { id: notificationId }, select: { createdById: true } });
+  if (!notification || !canEditContent(actor, notification.createdById)) return;
   if (retryFailed) {
     await db.emailDelivery.updateMany({ where: { notificationId, status: "FAILED" }, data: { status: "PENDING" } });
   }
@@ -91,4 +103,58 @@ export async function resendEmails(notificationId: string, retryFailed: boolean,
   after(() => sendPendingEmails(notificationId, baseUrl));
   revalidatePath(path);
   revalidatePath("/admin/notifications");
+}
+
+const MessageSchema = z.object({
+  title: z.string().trim().min(1, { error: "Title is required." }).max(200, { error: "Title is too long." }),
+  message: z
+    .string()
+    .trim()
+    .min(1, { error: "Please write a few words." })
+    .max(5000, { error: "Message is too long." }),
+  audience: z.enum(["EVERYONE", "STAFF", "TECHNICIANS"], { error: "Choose who gets it." }),
+});
+
+/**
+ * Ručno obaveštenje (npr. serviser javlja ostalim serviserima da se motor kvari na traktoru).
+ * Objavljuje se odmah: u portalu i mejlom. Serviser bira samo serviseri, ili zaposleni i serviseri;
+ * admin može i svima.
+ */
+export async function createMessage(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireContributor();
+  const values = formValues(formData, ["title", "message", "audience"]);
+  const parsed = MessageSchema.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  if (!sendableAudiences(actor.role).includes(parsed.data.audience)) {
+    return { errors: { audience: ["Choose who gets it."] }, values };
+  }
+  const notification = await createNotification({
+    kind: "MESSAGE",
+    audience: parsed.data.audience,
+    title: parsed.data.title,
+    message: parsed.data.message,
+    url: "/notifications",
+    createdById: actor.id,
+  });
+  await created(notification, actor.id, ["/notifications"]);
+  redirect("/admin/notifications");
+}
+
+/** Brisanje obaveštenja (i njegovih mejlova koji još nisu poslati). Serviser briše samo svoja. */
+export async function deleteNotification(id: string): Promise<{ error?: string }> {
+  const actor = await requireContributor();
+  const notification = await db.notification.findUnique({ where: { id }, select: { title: true, kind: true, createdById: true } });
+  if (!notification || !canEditContent(actor, notification.createdById)) return {};
+  await db.notification.delete({ where: { id } });
+  await writeAudit({
+    action: "DELETE",
+    entityType: "Notification",
+    entityId: id,
+    actorId: actor.id,
+    before: { title: notification.title, kind: notification.kind },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath("/admin/notifications");
+  revalidatePath("/notifications");
+  return {};
 }

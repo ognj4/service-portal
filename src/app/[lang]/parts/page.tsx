@@ -1,4 +1,5 @@
-// Svi rezervni delovi za korisnike: pretraga po šifri, nazivu i OEM šifri i filteri po brendu,
+// Svi rezervni delovi za korisnike: pretraga po šifri, nazivu i OEM šifri (OEM samo za zaposlene,
+// servisere i admine) i filteri po brendu,
 // kategoriji, uređaju (na koje mašine deo odgovara) i statusu. Arhivirani delovi se ne vide.
 import { Suspense } from "react";
 import Link from "next/link";
@@ -11,6 +12,7 @@ import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { Button } from "@/components/ui/button";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { requireUser } from "@/lib/auth/dal";
+import { canSeeInternal } from "@/lib/auth/roles";
 import { contentDb as db } from "@/lib/db";
 import { brandCatalog, publicBrands, PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { descendantIds, flattenTree } from "@/lib/catalog/category-tree";
@@ -53,7 +55,9 @@ function fitsProducts(productModel: Prisma.ProductModelWhereInput): Prisma.Spare
 }
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireUser(), getT()]);
+  // Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne prikazuju se.
+  const showOem = canSeeInternal(user.role);
   const filters: PartListFilters = parsePartListFilters(await searchParams);
 
   // Uređaj iz adrese bez brenda (npr. link sa stranice uređaja): brend se uzima od uređaja.
@@ -98,7 +102,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
         ? {
             OR: [
               { partNumber: { contains: filters.q, mode: "insensitive" } },
-              { oemPartNumber: { contains: filters.q, mode: "insensitive" } },
+              ...(showOem ? [{ oemPartNumber: { contains: filters.q, mode: "insensitive" as const } }] : []),
               { name: { contains: filters.q, mode: "insensitive" } },
               { nameEn: { contains: filters.q, mode: "insensitive" } },
               { nameSl: { contains: filters.q, mode: "insensitive" } },
@@ -121,7 +125,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
         slug: true,
         partNumber: true,
         name: true,
-        oemPartNumber: true,
+        oemPartNumber: showOem,
         status: true,
         imageFileId: true,
         replacedBy: { where: { status: { not: "ARCHIVED" } }, select: { id: true, slug: true, partNumber: true, name: true } },
@@ -140,7 +144,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       <FilterForm action="/parts" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
         <label className="grid gap-1 text-sm">
           <span className="text-muted-foreground">{t("Search")}</span>
-          <SearchSuggest key={filters.q ?? ""} scope="parts" name="q" defaultValue={filters.q} placeholder={t("Part number, name or OEM no.")} maxLength={100} className="h-10" />
+          <SearchSuggest key={filters.q ?? ""} scope="parts" name="q" defaultValue={filters.q} placeholder={showOem ? t("Part number, name or OEM no.") : t("Part number or name")} maxLength={100} className="h-10" />
         </label>
         <label className="grid gap-1 text-sm">
           <span className="text-muted-foreground">{t("Brand")}</span>

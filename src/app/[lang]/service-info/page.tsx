@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/dal";
 import { contentDb as db } from "@/lib/db";
 import { cn } from "@/lib/utils";
-import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo, SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from "@/lib/service-info/service-info";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
@@ -39,7 +39,7 @@ export default async function ServiceInfoPage(props: Props) {
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireUser(), getT()]);
   const params = await searchParams;
   const typeParam = first(params.type);
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;
@@ -55,7 +55,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
 
   const where: Prisma.ServiceInfoWhereInput = {
     AND: [
-      PUBLIC_SERVICE_INFO,
+      serviceInfoVisibleTo(user.role),
       type ? { type } : {},
       // Brend: bilteni tog brenda i bilteni vezani za njegove uređaje.
       brand ? { OR: [{ brandId: brand.id }, { links: { some: { productModel: { brandId: brand.id } } } }] } : {},

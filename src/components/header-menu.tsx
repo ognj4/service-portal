@@ -193,7 +193,16 @@ function UserCard({ user, className }: { user: HeaderUser; className?: string })
 
 const DESKTOP_QUERY = "(min-width: 80rem)"; // Tailwind xl
 
-export function MobileMenu({ user, isAdmin, unread }: { user: HeaderUser; isAdmin: boolean; unread: number }) {
+export function MobileMenu({
+  user,
+  panel,
+  unread,
+}: {
+  user: HeaderUser;
+  /** Admin panel (admin) ili Moje objave (serviser); null za ostale. */
+  panel: { href: string; label: string } | null;
+  unread: number;
+}) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -252,7 +261,7 @@ export function MobileMenu({ user, isAdmin, unread }: { user: HeaderUser; isAdmi
   }, [open, close]);
 
   const links: { href: string; label: string; icon: ReactNode; badge?: number; prefetch?: boolean }[] = [
-    ...(isAdmin ? [{ href: "/admin", label: t("Admin"), icon: <Shield /> }] : []),
+    ...(panel ? [{ href: panel.href, label: panel.label, icon: <Shield /> }] : []),
     { href: "/news", label: t("News"), icon: <Newspaper /> },
     { href: "/service-info", label: t("Service info"), icon: <Wrench /> },
     { href: "/favorites", label: t("Favorites"), icon: <Star /> },

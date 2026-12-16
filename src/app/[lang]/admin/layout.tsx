@@ -1,10 +1,12 @@
 // Raspored admin panela: zaglavlje, meni levo, sadržaj desno.
 // Na telefonu (ispod md) meni je dugme "Admin meni" iznad sadržaja koje otvara bočni panel.
-// Meni se prikazuje tek kad requireAdmin potvrdi ulogu. Ipak, svaka admin stranica i akcija
-// i same zovu requireAdmin, jer raspored (layout) ne štiti stranice ispod sebe.
+// Meni se prikazuje tek kad requireContributor potvrdi ulogu. Serviser vidi samo svoje objave
+// (servisne informacije, dokumenti, obaveštenja). Ipak, svaka admin stranica i akcija i same
+// proveravaju ulogu (requireAdmin ili requireContributor), jer raspored (layout) ne štiti stranice ispod sebe.
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
 import { AdminNav } from "@/components/admin/admin-nav";
 
 export default function AdminLayout({ children }: LayoutProps<"/[lang]/admin">) {
@@ -24,6 +26,6 @@ export default function AdminLayout({ children }: LayoutProps<"/[lang]/admin">) 
 }
 
 async function AdminNavGate() {
-  await requireAdmin();
-  return <AdminNav />;
+  const user = await requireContributor();
+  return <AdminNav limited={!canAccessAdmin(user.role)} />;
 }

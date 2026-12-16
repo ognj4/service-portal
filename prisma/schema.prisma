@@ -24,12 +24,25 @@ model Country {
   webshops Webshop[]
 }
 
-// Tri uloge su obično polje (enum), ne posebna tabela: ima ih tačno tri i ne menjaju se.
+// Uloge su obično polje (enum), ne posebna tabela: ima ih malo i ne menjaju se.
 // Redosled je bitan: svaka uloga ima sva prava uloge ispod sebe (vidi src/lib/auth/roles.ts).
+// USER: krajnji korisnik, vidi samo javni sadržaj (bez OEM šifara, internih biltena i obaveštenja).
+// EMPLOYEE: zaposleni, vidi i interni sadržaj, ali ništa ne piše.
+// TECHNICIAN: serviser, vidi sve interno i objavljuje svoje servisne informacije, dokumente i obaveštenja.
+// Svako se registruje kao USER; ulogu dodeljuje Super Admin.
 enum Role {
   USER
+  EMPLOYEE
+  TECHNICIAN
   ADMIN
   SUPER_ADMIN
+}
+
+// Ko vidi dokument ili servisnu informaciju: svi prijavljeni (PUBLIC) ili samo zaposleni,
+// serviseri i admini (INTERNAL).
+enum Visibility {
+  PUBLIC
+  INTERNAL
 }
 
 // PENDING: registrovao se, čeka da ga admin odobri. Ne može da se prijavi.
@@ -428,6 +441,7 @@ model Document {
   languages     String[] // kodovi jezika u fajlu: en, sr, sl, hu... Jedan PDF može imati više jezika.
   market        String? // tržište, ako je dokument samo za neko (npr. "Serbia")
   publishStatus PublishStatus @default(DRAFT)
+  visibility    Visibility    @default(PUBLIC) // uputstva su javna; interni dokumenti samo za zaposlene i servisere
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -681,6 +695,7 @@ model ServiceInfo {
   issueDate           DateTime?       @db.Date
   languages           String[] // jezici u fajlu, kao kod dokumenata
   publishStatus       PublishStatus   @default(DRAFT)
+  visibility          Visibility      @default(INTERNAL) // bilteni su interni; javno samo ono što admin odluči
   publishedAt         DateTime? // prva objava (za obaveštenja)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -719,6 +734,15 @@ model ServiceInfoLink {
 enum NotificationKind {
   SERVICE_INFO
   DOCUMENT_VERSION
+  MESSAGE // obaveštenje napisano ručno (npr. serviser javlja ostalim serviserima)
+}
+
+// Kome je obaveštenje namenjeno. EVERYONE: svi; STAFF: zaposleni, serviseri i admini;
+// TECHNICIANS: serviseri i admini. Korisnici (USER) vide samo EVERYONE.
+enum NotificationAudience {
+  EVERYONE
+  STAFF
+  TECHNICIANS
 }
 
 enum EmailStatus {
@@ -727,15 +751,17 @@ enum EmailStatus {
   FAILED
 }
 
-// Obaveštenje za sve korisnike: u portalu i mejlom. Najviše jedno po servisnoj informaciji
+// Obaveštenje u portalu i mejlom. Najviše jedno po servisnoj informaciji
 // i po verziji dokumenta (@unique), pa nema duplih obaveštenja za isti događaj.
+// Ručna obaveštenja (MESSAGE) nisu vezana ni za šta i idu samo izabranoj publici.
 model Notification {
-  id        String           @id @default(cuid())
+  id        String               @id @default(cuid())
   kind      NotificationKind
+  audience  NotificationAudience @default(EVERYONE)
   title     String
   message   String?
   url       String // putanja u portalu, npr. /service-info/<id>
-  createdAt DateTime         @default(now())
+  createdAt DateTime             @default(now())
 
   serviceInfoId     String?          @unique
   serviceInfo       ServiceInfo?     @relation(fields: [serviceInfoId], references: [id], onDelete: Cascade)
@@ -747,6 +773,7 @@ model Notification {
   emails EmailDelivery[]
 
   @@index([createdAt])
+  @@index([audience, createdAt])
 }
 
 // Jedan mejl jednom korisniku za jedno obaveštenje: status, broj pokušaja i poslednja greška.

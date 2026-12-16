@@ -209,6 +209,10 @@ export default {
     "Vsi rezervni deli. Filtrirajte po blagovni znamki, kategoriji ali stroju, ki mu ustrezajo.",
   ],
   "Part number, name or OEM no.": ["Šifra, naziv ili OEM broj", "Številka, naziv ali številka OEM"],
+  "Part number or name": ["Šifra ili naziv", "Številka ali naziv"],
+  // Interni sadržaj (zaposleni, serviseri i admini)
+  Internal: ["Interno", "Interno"],
+  "Technicians only": ["Samo serviseri", "Samo serviserji"],
   "All brands": ["Svi brendovi", "Vse blagovne znamke"],
   Category: ["Kategorija", "Kategorija"],
   "All categories": ["Sve kategorije", "Vse kategorije"],

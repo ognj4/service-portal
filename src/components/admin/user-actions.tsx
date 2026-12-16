@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
 import type { Role } from "@/generated/prisma/enums";
+import { ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 
 type Allowed = {
   approve: boolean;
@@ -25,11 +26,7 @@ type Allowed = {
   changeRole: boolean;
 };
 
-const ROLE_OPTIONS: { value: Role; label: MessageKey }[] = [
-  { value: "USER", label: "Registered user" },
-  { value: "ADMIN", label: "Admin" },
-  { value: "SUPER_ADMIN", label: "Super Admin" },
-];
+const ROLE_OPTIONS: { value: Role; label: MessageKey }[] = ROLES.map((value) => ({ value, label: ROLE_LABELS[value] }));
 
 export function UserActions({ userId, role, allowed }: { userId: string; role: Role; allowed: Allowed }) {
   const t = useT();

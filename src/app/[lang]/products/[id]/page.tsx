@@ -36,7 +36,8 @@ import { productPath } from "@/lib/catalog/links";
 import { linksForRevision } from "@/lib/documents/documents";
 import { countryLanguage, fileMeta, pickMainDocument } from "@/lib/documents/main-document";
 import { rowsForRevision } from "@/lib/parts/parts";
-import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
+import { canSeeInternal, visibleVisibilities } from "@/lib/auth/roles";
 import { contentDb } from "@/lib/db";
 import { getObjectBytes } from "@/lib/storage/storage";
 import { cn } from "@/lib/utils";
@@ -123,7 +124,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     contentDb.documentLink.findMany({
       where: {
         productModelId: product.id,
-        document: { publishStatus: "PUBLISHED" },
+        document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(user.role) } },
         OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" } }],
       },
       select: {
@@ -192,7 +193,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     contentDb.serviceInfoLink.findMany({
       where: {
         productModelId: product.id,
-        serviceInfo: PUBLIC_SERVICE_INFO,
+        serviceInfo: serviceInfoVisibleTo(user.role),
         ...(revision ? { OR: [{ productRevisionId: null }, { productRevisionId: revision.id }] } : publishedRevision),
       },
       orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
@@ -267,7 +268,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     { label: t("Article number"), value: product.articleNumber, mono: true },
   ];
   if (product.ean) details.push({ label: "EAN", value: product.ean, mono: true });
-  if (product.oemDesignation) details.push({ label: t("OEM designation"), value: product.oemDesignation });
+  if (product.oemDesignation && canSeeInternal(user.role)) details.push({ label: t("OEM designation"), value: product.oemDesignation });
 
   const documents = linksForRevision(documentLinks, revision?.id).flatMap(({ document }) => {
     const [version, ...previous] = document.versions;

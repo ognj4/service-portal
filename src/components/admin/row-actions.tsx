@@ -13,7 +13,8 @@ export function RowActions({
   confirmText,
   label,
 }: {
-  editHref: string;
+  /** Bez izmene (npr. poslato obaveštenje): samo Delete. */
+  editHref?: string;
   deleteAction: () => Promise<{ error?: string }>;
   confirmText: string;
   /** Naziv stavke za čitače ekrana, npr. "part 013501". */
@@ -26,12 +27,14 @@ export function RowActions({
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex gap-1">
-        <Button variant="outline" size="sm" asChild>
-          <Link href={editHref} aria-label={t("Edit {name}", { name: label })} title={t("Edit")}>
-            <Pencil />
-            {t("Edit")}
-          </Link>
-        </Button>
+        {editHref && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={editHref} aria-label={t("Edit {name}", { name: label })} title={t("Edit")}>
+              <Pencil />
+              {t("Edit")}
+            </Link>
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

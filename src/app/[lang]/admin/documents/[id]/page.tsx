@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { audienceForVisibility, canAccessAdmin, canEditContent } from "@/lib/auth/roles";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
+import { VisibilityBadge } from "@/components/admin/visibility-badge";
 import { currentVersion, formatIssueDate, languageNames } from "@/lib/documents/documents";
 import { formatBytes } from "@/lib/storage/file-type";
 import {
@@ -51,7 +54,8 @@ export default async function DocumentPage(props: Props) {
 
 async function DocumentDetails({ params }: { params: Props["params"] }) {
   const t = await getT();
-  await requireAdmin();
+  const user = await requireContributor();
+  const isAdmin = canAccessAdmin(user.role);
   const { id } = await params;
   const [document, types, products] = await Promise.all([
     db.document.findUnique({
@@ -77,6 +81,8 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
     }),
     documentTypes(),
     db.productModel.findMany({
+      // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+      where: isAdmin ? {} : PUBLIC_PRODUCT,
       orderBy: [{ brand: { name: "asc" } }, { name: "asc" }],
       select: {
         id: true,
@@ -87,7 +93,8 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
       },
     }),
   ]);
-  if (!document) notFound();
+  // Serviser otvara samo svoje dokumente; tuđi za njega ne postoje ovde.
+  if (!document || !canEditContent(user, document.createdById)) notFound();
   const current = currentVersion(document.versions);
 
   const statusButtons: { status: PublishStatus; label: MessageKey; variant: "default" | "outline" }[] =
@@ -108,8 +115,9 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{document.title}</h1>
         <PublishStatusBadge status={document.publishStatus} />
+        <VisibilityBadge visibility={document.visibility} />
         <div className="ml-auto flex flex-wrap gap-2">
-          {statusButtons.map((button) => (
+          {isAdmin && statusButtons.map((button) => (
             <form key={button.status} action={setDocumentStatus.bind(null, document.id, button.status)}>
               <Button type="submit" variant={button.variant} size="sm">
                 {t(button.label)}
@@ -142,6 +150,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
           action={updateDocument.bind(null, document.id)}
           types={types}
           initial={document}
+          showVisibility={isAdmin}
           submitLabel={t("Save")}
         />
 
@@ -157,9 +166,13 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
             <ul className="divide-y rounded-xl border text-sm">
               {document.links.map((link) => (
                 <li key={link.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <Link href={`/admin/products/${link.productModel.id}`} className="font-medium hover:underline">
-                    {link.productModel.name}
-                  </Link>
+                  {isAdmin ? (
+                    <Link href={`/admin/products/${link.productModel.id}`} className="font-medium hover:underline">
+                      {link.productModel.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{link.productModel.name}</span>
+                  )}
                   <span className="text-muted-foreground">
                     {link.productModel.brand.name} · {link.productModel.articleNumber} ·{" "}
                     {link.productRevision ? t("revision {label} only", { label: link.productRevision.label }) : t("all revisions")}
@@ -251,6 +264,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
               <NotificationPanel
                 notificationId={current.notification?.id ?? null}
                 published={document.publishStatus === "PUBLISHED"}
+                audience={audienceForVisibility(document.visibility)}
                 notifyAction={notifyDocumentVersion.bind(null, document.id)}
                 path={`/admin/documents/${document.id}`}
                 what={document.versions.length === 1 ? t("this document") : t("version {version}", { version: current.versionLabel })}

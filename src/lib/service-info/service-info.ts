@@ -1,8 +1,9 @@
 // Servisne informacije i bilteni: vrste, provera unosa iz formi. Čiste funkcije, lako se testiraju.
 import * as z from "zod";
-import { isLanguageCode } from "@/lib/documents/documents";
+import { isLanguageCode, visibilityField } from "@/lib/documents/documents";
 import type { Prisma } from "@/generated/prisma/client";
-import type { ServiceInfoType } from "@/generated/prisma/enums";
+import type { Role, ServiceInfoType } from "@/generated/prisma/enums";
+import { visibleVisibilities } from "@/lib/auth/roles";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
@@ -46,6 +47,7 @@ export const ServiceInfoSchema = z.object({
     .refine((v) => v === "" || (DATE_PATTERN.test(v) && !Number.isNaN(Date.parse(v))), { error: "Enter a valid date." })
     .transform((v) => (v ? new Date(`${v}T00:00:00Z`) : null)),
   brandId: z.string().transform((v) => v || null),
+  visibility: visibilityField,
   // Iz forme stiže kao "en,sr" (vidi documentFormValues).
   languages: z
     .string()
@@ -62,11 +64,17 @@ export const SERVICE_INFO_FIELDS = [
   "serialApplicability",
   "issueDate",
   "brandId",
+  "visibility",
   ...translationKeys(SERVICE_INFO_TRANSLATED),
 ] as const;
 
-/** Šta korisnici vide: objavljeno, a brend (ako ga ima) je aktivan. */
+/** Šta korisnici vide: objavljeno, a brend (ako ga ima) je aktivan. Vidljivost proverava serviceInfoVisibleTo. */
 export const PUBLIC_SERVICE_INFO: Prisma.ServiceInfoWhereInput = {
   publishStatus: "PUBLISHED",
   OR: [{ brandId: null }, { brand: { status: "ACTIVE" } }],
 };
+
+/** Šta vidi korisnik sa ovom ulogom: objavljeno, aktivan brend i javno (interno samo zaposleni, serviseri i admini). */
+export function serviceInfoVisibleTo(role: Role): Prisma.ServiceInfoWhereInput {
+  return { ...PUBLIC_SERVICE_INFO, visibility: { in: visibleVisibilities(role) } };
+}

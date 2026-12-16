@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { allowedUserActions, canAccessAdmin, canAssignRoles, canManageUser, hasRole } from "./roles";
+import {
+  allowedUserActions,
+  audienceForVisibility,
+  audienceRoles,
+  canAccessAdmin,
+  canAssignRoles,
+  canContribute,
+  canEditContent,
+  canManageUser,
+  canSeeInternal,
+  hasRole,
+  notificationAudiences,
+  sendableAudiences,
+  visibleVisibilities,
+} from "./roles";
 
 describe("roles", () => {
   it("viša uloga ima prava niže", () => {
@@ -23,10 +37,74 @@ describe("roles", () => {
     expect(canManageUser("USER", "USER")).toBe(false);
   });
 
+  it("admin upravlja i zaposlenima i serviserima, oni ne upravljaju nikim", () => {
+    expect(canManageUser("ADMIN", "EMPLOYEE")).toBe(true);
+    expect(canManageUser("ADMIN", "TECHNICIAN")).toBe(true);
+    expect(canManageUser("TECHNICIAN", "USER")).toBe(false);
+    expect(canManageUser("EMPLOYEE", "USER")).toBe(false);
+  });
+
+  it("zaposleni i serviseri ne vide admin panel", () => {
+    expect(canAccessAdmin("EMPLOYEE")).toBe(false);
+    expect(canAccessAdmin("TECHNICIAN")).toBe(false);
+  });
+
   it("samo Super Admin dodeljuje uloge (admin ne može da napravi admina)", () => {
     expect(canAssignRoles("SUPER_ADMIN")).toBe(true);
     expect(canAssignRoles("ADMIN")).toBe(false);
     expect(canAssignRoles("USER")).toBe(false);
+  });
+});
+
+describe("interni sadržaj", () => {
+  it("korisnik vidi samo javno, zaposleni i ostali vide i interno", () => {
+    expect(canSeeInternal("USER")).toBe(false);
+    expect(canSeeInternal("EMPLOYEE")).toBe(true);
+    expect(canSeeInternal("TECHNICIAN")).toBe(true);
+    expect(canSeeInternal("ADMIN")).toBe(true);
+    expect(visibleVisibilities("USER")).toEqual(["PUBLIC"]);
+    expect(visibleVisibilities("EMPLOYEE")).toEqual(["PUBLIC", "INTERNAL"]);
+  });
+
+  it("piše samo serviser i admini, zaposleni samo čita", () => {
+    expect(canContribute("USER")).toBe(false);
+    expect(canContribute("EMPLOYEE")).toBe(false);
+    expect(canContribute("TECHNICIAN")).toBe(true);
+    expect(canContribute("ADMIN")).toBe(true);
+  });
+
+  it("serviser menja samo svoje, admin sve", () => {
+    const technician = { id: "t", role: "TECHNICIAN" as const };
+    expect(canEditContent(technician, "t")).toBe(true);
+    expect(canEditContent(technician, "other")).toBe(false);
+    expect(canEditContent(technician, null)).toBe(false);
+    expect(canEditContent({ id: "a", role: "ADMIN" }, "other")).toBe(true);
+    expect(canEditContent({ id: "e", role: "EMPLOYEE" }, "e")).toBe(false);
+  });
+});
+
+describe("obaveštenja", () => {
+  it("korisnik ne vidi obaveštenja servisera i zaposlenih", () => {
+    expect(notificationAudiences("USER")).toEqual(["EVERYONE"]);
+    expect(notificationAudiences("EMPLOYEE")).toEqual(["EVERYONE", "STAFF"]);
+    expect(notificationAudiences("TECHNICIAN")).toEqual(["EVERYONE", "STAFF", "TECHNICIANS"]);
+  });
+
+  it("primaoci po publici", () => {
+    expect(audienceRoles("EVERYONE")).toEqual(["USER", "EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
+    expect(audienceRoles("STAFF")).toEqual(["EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
+    expect(audienceRoles("TECHNICIANS")).toEqual(["TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
+  });
+
+  it("serviser šalje samo internim publikama, zaposleni nikome", () => {
+    expect(sendableAudiences("TECHNICIAN")).toEqual(["STAFF", "TECHNICIANS"]);
+    expect(sendableAudiences("EMPLOYEE")).toEqual([]);
+    expect(sendableAudiences("ADMIN")).toContain("EVERYONE");
+  });
+
+  it("obaveštenje o internoj stavci ide samo zaposlenima i serviserima", () => {
+    expect(audienceForVisibility("INTERNAL")).toBe("STAFF");
+    expect(audienceForVisibility("PUBLIC")).toBe("EVERYONE");
   });
 });
 

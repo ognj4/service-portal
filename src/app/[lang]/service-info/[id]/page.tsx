@@ -9,7 +9,7 @@ import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { productPath } from "@/lib/catalog/links";
 import { contentDb as db } from "@/lib/db";
 import { formatIssueDate, languageNames } from "@/lib/documents/documents";
-import { PUBLIC_SERVICE_INFO, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo, SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
 import { formatBytes } from "@/lib/storage/file-type";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
@@ -38,10 +38,10 @@ export default async function ServiceInfoDetailPage(props: Props) {
 }
 
 async function Details({ params }: { params: Props["params"] }) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireUser(), getT()]);
   const { id } = await params;
   const info = await db.serviceInfo.findFirst({
-    where: { id, ...PUBLIC_SERVICE_INFO },
+    where: { id, ...serviceInfoVisibleTo(user.role) },
     include: {
       brand: { select: { name: true } },
       file: { select: { id: true, mimeType: true, sizeBytes: true } },
@@ -74,7 +74,13 @@ async function Details({ params }: { params: Props["params"] }) {
   return (
     <>
       <div className="grid gap-1">
-        <span className="font-mono text-sm text-muted-foreground">{info.number}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-sm text-muted-foreground">{info.number}</span>
+          {/* Zaposleni i serviseri znaju da kupci ovo ne vide. */}
+          {info.visibility === "INTERNAL" && (
+            <span className="rounded-full bg-sky-600/15 px-2 py-0.5 text-xs font-medium text-sky-800">{t("Internal")}</span>
+          )}
+        </div>
         <h1 className="text-2xl font-semibold tracking-tight">{info.title}</h1>
       </div>
 

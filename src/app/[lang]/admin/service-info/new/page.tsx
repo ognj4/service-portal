@@ -2,7 +2,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
 import { createServiceInfo } from "../actions";
 import { ServiceInfoForm } from "@/components/admin/service-info-form";
 import { getT, pageMetadata } from "@/lib/i18n/server";
@@ -26,14 +27,23 @@ export default async function NewServiceInfoPage() {
 
 async function NewServiceInfo() {
   const t = await getT();
-  await requireAdmin();
-  const brands = await db.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const user = await requireContributor();
+  const isAdmin = canAccessAdmin(user.role);
+  const brands = await db.brand.findMany({ where: isAdmin ? {} : { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        {t("It is saved as a draft. After saving, link it to devices and publish it.")}
+        {isAdmin
+          ? t("It is saved as a draft. After saving, link it to devices and publish it.")
+          : t("It is published right away for employees and technicians. After saving, link it to devices. An admin can edit and translate it, or make it visible to users.")}
       </p>
-      <ServiceInfoForm action={createServiceInfo} brands={brands} cancelHref="/admin/service-info" submitLabel={t("Save draft")} />
+      <ServiceInfoForm
+        action={createServiceInfo}
+        brands={brands}
+        showVisibility={isAdmin}
+        cancelHref="/admin/service-info"
+        submitLabel={isAdmin ? t("Save draft") : t("Publish")}
+      />
     </>
   );
 }

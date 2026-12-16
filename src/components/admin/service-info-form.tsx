@@ -15,6 +15,7 @@ import { useT } from "@/lib/i18n/client";
 import { TranslationFields } from "./translation-fields";
 import { translationValues } from "@/lib/i18n/translation-fields";
 import { SERVICE_INFO_TRANSLATED } from "@/lib/service-info/service-info";
+import { VisibilityField } from "./visibility-field";
 
 type Initial = {
   number?: string;
@@ -25,6 +26,7 @@ type Initial = {
   issueDate?: string;
   brandId?: string | null;
   languages?: string[];
+  visibility?: string;
   [translation: string]: unknown;
 };
 
@@ -35,6 +37,7 @@ export function ServiceInfoForm({
   initial = {},
   brands,
   hasFile,
+  showVisibility,
   cancelHref,
   submitLabel,
 }: {
@@ -43,6 +46,8 @@ export function ServiceInfoForm({
   brands: { id: string; name: string }[];
   /** Izmena: već postoji fajl, novi ga zamenjuje. */
   hasFile?: boolean;
+  /** Izbor vidljivosti (samo admin; objava servisera je uvek interna dok je admin ne promeni). */
+  showVisibility?: boolean;
   cancelHref?: string;
   submitLabel: string;
 }) {
@@ -65,6 +70,7 @@ export function ServiceInfoForm({
     serialApplicability: initial.serialApplicability ?? "",
     issueDate: initial.issueDate ?? "",
     brandId: initial.brandId ?? "",
+    visibility: initial.visibility ?? "INTERNAL",
     languages: (initial.languages ?? []).join(","),
   };
   const selected = new Set(values.languages.split(",").filter(Boolean));
@@ -146,14 +152,17 @@ export function ServiceInfoForm({
           {errors.languages && <p className="text-sm text-destructive">{errors.languages.map((e) => t.raw(e)).join(" ")}</p>}
         </fieldset>
 
-        <FormField
-          name="serialApplicability"
-          label={t("Serial numbers (optional)")}
-          defaultValue={values.serialApplicability}
-          errors={errors.serialApplicability}
-          placeholder={t("e.g. from 2401000 to 2405999")}
-          maxLength={500}
-        />
+        <div className={showVisibility ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]" : "grid"}>
+          <FormField
+            name="serialApplicability"
+            label={t("Serial numbers (optional)")}
+            defaultValue={values.serialApplicability}
+            errors={errors.serialApplicability}
+            placeholder={t("e.g. from 2401000 to 2405999")}
+            maxLength={500}
+          />
+          {showVisibility && <VisibilityField value={values.visibility || "INTERNAL"} errors={errors.visibility} selectClass={inputClass} />}
+        </div>
 
         <div className="grid gap-2">
           <Label htmlFor="summary">{t("Summary (optional)")}</Label>

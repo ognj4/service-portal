@@ -1,6 +1,7 @@
 // Deo admin stranice: obavesti korisnike (u portalu i mejlom) i status slanja mejlova.
 import { db } from "@/lib/db";
-import { emailConfigured, emailStats } from "@/lib/notifications/notifications";
+import { emailConfigured, emailRecipientsWhere, emailStats } from "@/lib/notifications/notifications";
+import type { NotificationAudience } from "@/generated/prisma/enums";
 import { resendEmails } from "@/app/[lang]/admin/notifications/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/admin/confirm-button";
@@ -11,6 +12,7 @@ const DATE_TIME = { dateStyle: "medium", timeStyle: "short" } as const;
 export async function NotificationPanel({
   notificationId,
   published,
+  audience,
   notifyAction,
   path,
   what,
@@ -18,6 +20,8 @@ export async function NotificationPanel({
   /** Postojeće obaveštenje za ovaj događaj, ako ga ima. */
   notificationId: string | null;
   published: boolean;
+  /** Kome ide: interna stavka samo zaposlenima i serviserima (audienceForVisibility). */
+  audience: NotificationAudience;
   notifyAction: () => Promise<void>;
   /** Admin stranica koju treba osvežiti posle slanja. */
   path: string;
@@ -36,14 +40,20 @@ export async function NotificationPanel({
     if (!published) {
       return <p className="text-sm text-muted-foreground">{t("Publish first, then you can notify users about {what}.", { what })}</p>;
     }
-    const recipients = await db.user.count({ where: { status: "ACTIVE", emailNotifications: true } });
+    const recipients = await db.user.count({ where: emailRecipientsWhere(audience) });
+    const internal = audience !== "EVERYONE";
     return (
       <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">
-          {t("Users get a notification in the portal, and an email goes to {users}. You can notify only once about {what}.", {
-            users: t.n(recipients, "{n} users"),
-            what,
-          })}
+          {internal
+            ? t("Only employees and technicians get a notification in the portal, and an email goes to {users}. You can notify only once about {what}.", {
+                users: t.n(recipients, "{n} users"),
+                what,
+              })
+            : t("Users get a notification in the portal, and an email goes to {users}. You can notify only once about {what}.", {
+                users: t.n(recipients, "{n} users"),
+                what,
+              })}
         </p>
         {notConfigured}
         <form action={notifyAction}>

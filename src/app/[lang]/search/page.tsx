@@ -31,14 +31,14 @@ export default async function SearchPage(props: Props) {
 }
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireUser(), getT()]);
   const { q } = await searchParams;
   const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
   const [products, documents, serviceInfo, parts] = await Promise.all([
     searchProducts(query),
-    searchDocuments(query),
-    searchServiceInfo(query),
-    searchParts(query),
+    searchDocuments(query, user.role),
+    searchServiceInfo(query, user.role),
+    searchParts(query, user.role),
   ]);
   const nothing = products.length + documents.length + serviceInfo.length + parts.length === 0;
 

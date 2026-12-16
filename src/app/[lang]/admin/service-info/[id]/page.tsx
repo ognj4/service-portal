@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { audienceForVisibility, canAccessAdmin, canEditContent } from "@/lib/auth/roles";
+import { VisibilityBadge } from "@/components/admin/visibility-badge";
+import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { dateInputValue, formatIssueDate, languageNames } from "@/lib/documents/documents";
 import { SERVICE_INFO_TYPE_LABELS } from "@/lib/service-info/service-info";
 import { formatBytes } from "@/lib/storage/file-type";
@@ -48,7 +51,8 @@ export default async function ServiceInfoPage(props: Props) {
 
 async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
   const t = await getT();
-  await requireAdmin();
+  const user = await requireContributor();
+  const isAdmin = canAccessAdmin(user.role);
   const { id } = await params;
   const [info, brands, products] = await Promise.all([
     db.serviceInfo.findUnique({
@@ -68,6 +72,8 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
     }),
     db.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.productModel.findMany({
+      // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+      where: isAdmin ? {} : PUBLIC_PRODUCT,
       orderBy: [{ brand: { name: "asc" } }, { name: "asc" }],
       select: {
         id: true,
@@ -78,7 +84,8 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
       },
     }),
   ]);
-  if (!info) notFound();
+  // Serviser otvara samo svoje objave; tuđe za njega ne postoje ovde.
+  if (!info || !canEditContent(user, info.createdById)) notFound();
 
   const statusButtons: { status: PublishStatus; label: MessageKey; variant: "default" | "outline" }[] =
     info.publishStatus === "PUBLISHED"
@@ -99,8 +106,9 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
         <span className="rounded-md bg-muted px-2 py-1 font-mono text-sm">{info.number}</span>
         <h1 className="text-2xl font-semibold tracking-tight">{info.title}</h1>
         <PublishStatusBadge status={info.publishStatus} />
+        <VisibilityBadge visibility={info.visibility} />
         <div className="ml-auto flex flex-wrap gap-2">
-          {statusButtons.map((button) => (
+          {isAdmin && statusButtons.map((button) => (
             <form key={button.status} action={setServiceInfoStatus.bind(null, info.id, button.status)}>
               <Button type="submit" variant={button.variant} size="sm">
                 {t(button.label)}
@@ -148,6 +156,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
               <NotificationPanel
                 notificationId={info.notification?.id ?? null}
                 published={info.publishStatus === "PUBLISHED"}
+                audience={audienceForVisibility(info.visibility)}
                 notifyAction={notifyServiceInfo.bind(null, info.id)}
                 path={`/admin/service-info/${info.id}`}
                 what={t("this service info")}
@@ -170,6 +179,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
           brands={brands}
           hasFile={!!info.file}
           initial={{ ...info, issueDate: dateInputValue(info.issueDate) }}
+          showVisibility={isAdmin}
           submitLabel={t("Save")}
         />
 
@@ -185,9 +195,13 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
             <ul className="divide-y rounded-xl border text-sm">
               {info.links.map((link) => (
                 <li key={link.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <Link href={`/admin/products/${link.productModel.id}`} className="font-medium hover:underline">
-                    {link.productModel.name}
-                  </Link>
+                  {isAdmin ? (
+                    <Link href={`/admin/products/${link.productModel.id}`} className="font-medium hover:underline">
+                      {link.productModel.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{link.productModel.name}</span>
+                  )}
                   <span className="text-muted-foreground">
                     {link.productModel.brand.name} · {link.productModel.articleNumber} ·{" "}
                     {link.productRevision ? t("revision {label} only", { label: link.productRevision.label }) : t("all revisions")}

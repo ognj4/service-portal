@@ -2,7 +2,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireContributor } from "@/lib/auth/dal";
+import { canAccessAdmin } from "@/lib/auth/roles";
+import { VisibilityBadge } from "@/components/admin/visibility-badge";
 import { cn } from "@/lib/utils";
 import { formatIssueDate } from "@/lib/documents/documents";
 import { SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from "@/lib/service-info/service-info";
@@ -53,7 +55,7 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[lang]/admin/service-info">["searchParams"] }) {
   const t = await getT();
-  await requireAdmin();
+  const user = await requireContributor();
   const params = await searchParams;
   const typeParam = first(params.type);
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;
@@ -62,6 +64,8 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.ServiceInfoWhereInput = {
+    // Serviser ovde vidi samo svoje objave (sve objave vidi na stranici Service info).
+    ...(canAccessAdmin(user.role) ? {} : { createdById: user.id }),
     ...(type ? { type } : {}),
     ...(status ? { publishStatus: status } : {}),
     ...(q
@@ -88,6 +92,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
         type: true,
         issueDate: true,
         publishStatus: true,
+        visibility: true,
         createdAt: true,
         brand: { select: { name: true } },
         _count: { select: { links: true } },
@@ -174,7 +179,10 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
                   <td className="whitespace-nowrap px-4 py-3">{formatIssueDate(item.issueDate)}</td>
                   <td className="px-4 py-3">{item._count.links}</td>
                   <td className="px-4 py-3">
-                    <PublishStatusBadge status={item.publishStatus} />
+                    <div className="flex flex-wrap gap-1">
+                      <PublishStatusBadge status={item.publishStatus} />
+                      <VisibilityBadge visibility={item.visibility} />
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.date(item.createdAt)}</td>
                   <td className="px-4 py-3">

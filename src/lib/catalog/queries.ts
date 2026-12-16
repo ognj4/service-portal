@@ -4,7 +4,9 @@ import "server-only";
 import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, productCountByCategory, searchRank, visibleCategoryIds } from "./browse";
-import { PUBLIC_SERVICE_INFO } from "@/lib/service-info/service-info";
+import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
+import { canSeeInternal, visibleVisibilities } from "@/lib/auth/roles";
+import type { Role } from "@/generated/prisma/enums";
 
 /** Uslov "uređaj se vidi korisniku". */
 export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
@@ -18,6 +20,11 @@ export const PUBLIC_DOCUMENT: Prisma.DocumentWhereInput = {
   versions: { some: {} },
   links: { some: { productModel: PUBLIC_PRODUCT } },
 };
+
+/** Dokument koji vidi korisnik sa ovom ulogom: PUBLIC_DOCUMENT, a interni samo zaposleni, serviseri i admini. */
+export function documentVisibleTo(role: Role): Prisma.DocumentWhereInput {
+  return { ...PUBLIC_DOCUMENT, visibility: { in: visibleVisibilities(role) } };
+}
 
 /** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
 export const PRODUCT_CARD = {
@@ -108,15 +115,19 @@ export async function searchProducts(query: string, limit = 50) {
     .map((r) => r.product);
 }
 
-/** Pretraga rezervnih delova po šifri, OEM šifri i nazivu (bez arhiviranih). Tačna šifra prva. */
-export async function searchParts(query: string, limit = 50) {
+/**
+ * Pretraga rezervnih delova po šifri, OEM šifri i nazivu (bez arhiviranih). Tačna šifra prva.
+ * Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne vraćaju se.
+ */
+export async function searchParts(query: string, role: Role, limit = 50) {
   const q = query.trim();
   if (!q) return [];
+  const showOem = canSeeInternal(role);
   const contains = { contains: q, mode: "insensitive" } as const;
   const parts = await db.sparePart.findMany({
     where: {
       status: { not: "ARCHIVED" },
-      OR: [{ partNumber: contains }, { oemPartNumber: contains }, { name: contains }, { nameEn: contains }, { nameSl: contains }],
+      OR: [{ partNumber: contains }, ...(showOem ? [{ oemPartNumber: contains }] : []), { name: contains }, { nameEn: contains }, { nameSl: contains }],
     },
     select: {
       id: true,
@@ -131,6 +142,7 @@ export async function searchParts(query: string, limit = 50) {
     take: 200,
   });
   return parts
+    .map((part) => ({ ...part, oemPartNumber: showOem ? part.oemPartNumber : null }))
     .map((part) => ({ part, rank: codeSearchRank([part.partNumber, part.oemPartNumber], part.name, q) }))
     .sort((a, b) => a.rank - b.rank || a.part.partNumber.localeCompare(b.part.partNumber))
     .slice(0, limit)
@@ -138,11 +150,11 @@ export async function searchParts(query: string, limit = 50) {
 }
 
 /** Pretraga dokumenata po naslovu: uz svaki dokument prvi uređaji na koje se odnosi. */
-export async function searchDocuments(query: string, limit = 50) {
+export async function searchDocuments(query: string, role: Role, limit = 50) {
   const q = query.trim();
   if (!q) return [];
   const documents = await db.document.findMany({
-    where: { ...PUBLIC_DOCUMENT, OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
+    where: { ...documentVisibleTo(role), OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
     select: {
       id: true,
       title: true,
@@ -166,12 +178,12 @@ export async function searchDocuments(query: string, limit = 50) {
 }
 
 /** Pretraga servisnih informacija po broju i naslovu, novije prve. */
-export function searchServiceInfo(query: string, limit = 50) {
+export function searchServiceInfo(query: string, role: Role, limit = 50) {
   const q = query.trim();
   if (!q) return Promise.resolve([]);
   const contains = { contains: q, mode: "insensitive" } as const;
   return db.serviceInfo.findMany({
-    where: { AND: [PUBLIC_SERVICE_INFO, { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
+    where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: {
       id: true,
