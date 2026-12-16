@@ -32,6 +32,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         take: 1,
       },
       serviceInfos: { where: PUBLIC_SERVICE_INFO, select: { id: true }, take: 1 },
+      // Početna strana i novosti: slika slajda, galerija novosti i stalna pozadina.
+      homeSlides: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      homeSlideImages: { where: { homeSlide: { status: "ACTIVE" } }, select: { id: true }, take: 1 },
+      homeHeroes: { select: { id: true }, take: 1 },
     },
   });
   // Isti odgovor kad fajl ne postoji i kad korisnik ne sme da ga vidi: ne otkrivamo šta postoji.
@@ -46,6 +50,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
         file.partImages,
         file.drawingSvgs,
         file.serviceInfos,
+        file.homeSlides,
+        file.homeSlideImages,
+        file.homeHeroes,
       ].some(
         (uses) => uses.length > 0,
       ) ||
