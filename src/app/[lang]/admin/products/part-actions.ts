@@ -1,6 +1,6 @@
 "use server";
 // Server Actions za tabelu rezervnih delova uređaja: dodavanje reda (deo se pravi sam ako
-// ne postoji), izmena reda i uklanjanje.
+// ne postoji), izmena reda, kopija reda, uklanjanje, i čuvanje/uklanjanje više redova odjednom.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -129,4 +129,111 @@ export async function removeProductPart(rowId: string): Promise<void> {
     ipAddress: await clientIp(),
   });
   revalidatePath(`/admin/products/${row.productModelId}`);
+}
+
+/** Kopija reda (isti deo, pozicija, količina, revizija, crtež, napomena), npr. za drugi crtež. */
+export async function duplicateProductPart(rowId: string): Promise<void> {
+  const actor = await requireAdmin();
+  const row = await db.productPart.findUnique({ where: { id: rowId } });
+  if (!row) return;
+  const count = await db.productPart.count({ where: { productModelId: row.productModelId } });
+  const copy = await db.productPart.create({
+    data: {
+      productModelId: row.productModelId,
+      partId: row.partId,
+      position: row.position,
+      quantity: row.quantity,
+      notes: row.notes,
+      productRevisionId: row.productRevisionId,
+      drawingId: row.drawingId,
+      sortOrder: count,
+    },
+  });
+  await writeAudit({
+    action: "CREATE",
+    entityType: "ProductPart",
+    entityId: copy.id,
+    actorId: actor.id,
+    after: { productModelId: row.productModelId, partId: row.partId, position: row.position, quantity: row.quantity, copiedFrom: rowId },
+    ipAddress: await clientIp(),
+  });
+  revalidatePath(`/admin/products/${row.productModelId}`);
+}
+
+export type BulkPartRowsResult = { saved: number; failed: { rowId: string; error: string }[] };
+
+/** Čuva više redova odjednom. Svaki red se proverava posebno; neispravni se preskaču i vraćaju kao greška. */
+export async function saveProductParts(
+  productId: string,
+  rows: { rowId: string; values: Record<string, string> }[],
+): Promise<BulkPartRowsResult> {
+  const actor = await requireAdmin();
+  const ip = await clientIp();
+  const existing = await db.productPart.findMany({
+    where: { productModelId: productId, id: { in: rows.map((r) => r.rowId) } },
+  });
+  const byId = new Map(existing.map((r) => [r.id, r]));
+  const [revisions, drawings] = await Promise.all([
+    db.productRevision.findMany({ where: { productModelId: productId }, select: { id: true } }),
+    db.drawing.findMany({ where: { productModelId: productId }, select: { id: true } }),
+  ]);
+  const revisionIds = new Set(revisions.map((r) => r.id));
+  const drawingIds = new Set(drawings.map((d) => d.id));
+
+  const result: BulkPartRowsResult = { saved: 0, failed: [] };
+  for (const { rowId, values } of rows) {
+    const before = byId.get(rowId);
+    if (!before) {
+      result.failed.push({ rowId, error: "This row no longer exists." });
+      continue;
+    }
+    const parsed = ProductPartRowSchema.safeParse(values);
+    if (!parsed.success) {
+      result.failed.push({ rowId, error: parsed.error.issues[0]?.message ?? "Check the entered values." });
+      continue;
+    }
+    const { revisionId, ...row } = parsed.data;
+    if (revisionId && !revisionIds.has(revisionId)) {
+      result.failed.push({ rowId, error: "Select a revision of this product." });
+      continue;
+    }
+    if (row.drawingId && !drawingIds.has(row.drawingId)) {
+      result.failed.push({ rowId, error: "Select a drawing of this product." });
+      continue;
+    }
+    await db.productPart.update({ where: { id: rowId }, data: { ...row, productRevisionId: revisionId } });
+    await writeAudit({
+      action: "UPDATE",
+      entityType: "ProductPart",
+      entityId: rowId,
+      actorId: actor.id,
+      before: { position: before.position, quantity: before.quantity, productRevisionId: before.productRevisionId, drawingId: before.drawingId, notes: before.notes },
+      after: { ...row, productRevisionId: revisionId },
+      ipAddress: ip,
+    });
+    result.saved++;
+  }
+  revalidatePath(`/admin/products/${productId}`);
+  return result;
+}
+
+/** Uklanja više redova odjednom (samo sa ovog uređaja; delovi ostaju u katalogu). */
+export async function removeProductParts(productId: string, rowIds: string[]): Promise<number> {
+  const actor = await requireAdmin();
+  const rows = await db.productPart.findMany({ where: { productModelId: productId, id: { in: rowIds } } });
+  if (rows.length === 0) return 0;
+  await db.productPart.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  const ip = await clientIp();
+  for (const row of rows) {
+    await writeAudit({
+      action: "DELETE",
+      entityType: "ProductPart",
+      entityId: row.id,
+      actorId: actor.id,
+      before: { productModelId: row.productModelId, partId: row.partId, position: row.position, quantity: row.quantity },
+      ipAddress: ip,
+    });
+  }
+  revalidatePath(`/admin/products/${productId}`);
+  return rows.length;
 }

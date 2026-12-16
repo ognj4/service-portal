@@ -2,13 +2,24 @@
 // Tabela rezervnih delova uređaja u adminu. Svaki red se menja na licu mesta (Save),
 // a na dnu je prazan red za novi deo. Ako šifra još ne postoji, deo se pravi sam.
 // Kolona "Drawing" postoji kad uređaj ima bar dva crteža (sa jednim crtežem svi delovi su na njemu).
-import { useActionState } from "react";
+// Iznad tabele su pretraga, sortiranje i filter po crtežu (samo u browseru, ništa se ne čuva).
+// Redovi se mogu označiti i sačuvati ili ukloniti odjednom; ikonica kopira red (npr. za drugi crtež).
+import { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { addProductPart, removeProductPart, updateProductPart } from "@/app/[lang]/admin/products/part-actions";
+import { Copy } from "lucide-react";
+import {
+  addProductPart,
+  duplicateProductPart,
+  removeProductPart,
+  removeProductParts,
+  saveProductParts,
+  updateProductPart,
+} from "@/app/[lang]/admin/products/part-actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "./confirm-button";
 import type { FormState } from "@/lib/auth/validation";
 import { useT } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 export type PartRow = {
   id: string;
@@ -61,6 +72,21 @@ function RevisionSelect({ formId, value, revisions }: { formId: string; value: s
   );
 }
 
+const NO_DRAWING = "none";
+const ROW_FIELDS = ["position", "quantity", "revisionId", "drawingId", "notes"] as const;
+const checkbox = "size-4 accent-primary";
+
+/** Trenutne (možda nesačuvane) vrednosti reda, iz njegove forme. */
+function readRowValues(rowId: string): Record<string, string> | null {
+  const form = document.getElementById(`row-${rowId}`);
+  if (!(form instanceof HTMLFormElement)) return null;
+  const data = new FormData(form);
+  return Object.fromEntries(ROW_FIELDS.map((f) => [f, String(data.get(f) ?? "")]));
+}
+type SortKey = "position" | "partAsc" | "partDesc";
+const comparePartNumbers = (a: PartRow, b: PartRow) =>
+  a.part.partNumber.localeCompare(b.part.partNumber, undefined, { numeric: true, sensitivity: "base" });
+
 function DrawingSelect({ formId, value, drawings }: { formId: string; value: string; drawings: Drawing[] }) {
   const t = useT();
   return (
@@ -75,7 +101,19 @@ function DrawingSelect({ formId, value, drawings }: { formId: string; value: str
   );
 }
 
-function Row({ row, revisions, drawings }: { row: PartRow; revisions: Revision[]; drawings: Drawing[] }) {
+function Row({
+  row,
+  revisions,
+  drawings,
+  selected,
+  onToggle,
+}: {
+  row: PartRow;
+  revisions: Revision[];
+  drawings: Drawing[];
+  selected: boolean;
+  onToggle: (id: string) => void;
+}) {
   const t = useT();
   const [state, action, pending] = useRowAction(updateProductPart.bind(null, row.id));
   const formId = `row-${row.id}`;
@@ -89,7 +127,16 @@ function Row({ row, revisions, drawings }: { row: PartRow; revisions: Revision[]
   const error = errorText(state);
   const k = state.attempt ?? 0;
   return (
-    <tr className="align-top">
+    <tr className={cn("align-top", selected && "bg-primary/5")}>
+      <td className="px-2 py-2 leading-8">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggle(row.id)}
+          aria-label={t("Select {name}", { name: row.part.partNumber })}
+          className={checkbox}
+        />
+      </td>
       <td className="px-2 py-2">
         <input key={k} name="position" form={formId} defaultValue={values.position} maxLength={20} aria-label={t("Position")} className={cell} />
       </td>
@@ -128,6 +175,17 @@ function Row({ row, revisions, drawings }: { row: PartRow; revisions: Revision[]
               {t("Save")}
             </Button>
           </form>
+          <form action={duplicateProductPart.bind(null, row.id)}>
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              title={t("Copy row")}
+              aria-label={t("Copy row {name}", { name: row.part.partNumber })}
+            >
+              <Copy className="size-4" />
+            </Button>
+          </form>
           <form action={removeProductPart.bind(null, row.id)}>
             <ConfirmButton variant="ghost" size="sm" confirmText={t("Remove {name} from this product?", { name: row.part.partNumber })}>
               {t("Remove")}
@@ -141,17 +199,28 @@ function Row({ row, revisions, drawings }: { row: PartRow; revisions: Revision[]
   );
 }
 
-function NewRow({ productId, revisions, drawings }: { productId: string; revisions: Revision[]; drawings: Drawing[] }) {
+function NewRow({
+  productId,
+  revisions,
+  drawings,
+  defaultDrawingId,
+}: {
+  productId: string;
+  revisions: Revision[];
+  drawings: Drawing[];
+  defaultDrawingId: string;
+}) {
   const t = useT();
   const [state, action, pending] = useRowAction(addProductPart.bind(null, productId));
   const formId = "new-part-row";
   // Posle uspeha prazan red za sledeći deo; posle greške ono što je admin uneo.
-  const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", drawingId: "", notes: "" };
+  const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", drawingId: defaultDrawingId, notes: "" };
   const error = errorText(state);
   const k = state.attempt ?? 0;
   return (
     <>
       <tr className="bg-muted/30 align-top">
+        <td />
         <td className="px-2 py-2">
           <input key={k} name="position" form={formId} defaultValue={values.position} maxLength={20} placeholder={t("Pos.")} aria-label={t("New position")} className={cell} autoFocus={k > 0} />
         </td>
@@ -169,7 +238,7 @@ function NewRow({ productId, revisions, drawings }: { productId: string; revisio
         </td>
         {drawings.length > 1 && (
           <td className="px-2 py-2">
-            <DrawingSelect key={k} formId={formId} value={values.drawingId} drawings={drawings} />
+            <DrawingSelect key={`${k}-${defaultDrawingId}`} formId={formId} value={values.drawingId} drawings={drawings} />
           </td>
         )}
         <td className="px-2 py-2">
@@ -185,7 +254,7 @@ function NewRow({ productId, revisions, drawings }: { productId: string; revisio
       </tr>
       {(error || (state.success && state.message)) && (
         <tr>
-          <td colSpan={drawings.length > 1 ? 8 : 7} className="px-2 pb-2">
+          <td colSpan={drawings.length > 1 ? 9 : 8} className="px-2 pb-2">
             {error ? (
               <p role="alert" className="text-sm text-destructive">{t.raw(error)}</p>
             ) : (
@@ -210,28 +279,198 @@ export function ProductPartsTable({
   drawings: Drawing[];
 }) {
   const t = useT();
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("position");
+  const [drawingFilter, setDrawingFilter] = useState("");
+  const hasDrawingColumn = drawings.length > 1;
+  const activeDrawing = hasDrawingColumn ? drawingFilter : "";
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = rows.filter((row) => {
+      if (activeDrawing === NO_DRAWING ? row.drawingId !== null : activeDrawing && row.drawingId !== activeDrawing) return false;
+      if (!q) return true;
+      return (
+        row.part.partNumber.toLowerCase().includes(q) ||
+        row.part.name.toLowerCase().includes(q) ||
+        (row.position ?? "").toLowerCase() === q
+      );
+    });
+    // "position" = redosled sa servera (kao na crtežu).
+    if (sort === "partAsc") filtered.sort(comparePartNumbers);
+    if (sort === "partDesc") filtered.sort((a, b) => comparePartNumbers(b, a));
+    return filtered;
+  }, [rows, query, sort, activeDrawing]);
+
+  const filterActive = Boolean(query.trim() || activeDrawing);
+
+  // Označeni redovi: akcije važe samo za one koji se trenutno vide (filter se poštuje).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkPending, startBulk] = useTransition();
+  const [bulkMessage, setBulkMessage] = useState<{ ok: boolean; text: string; details?: string[] } | null>(null);
+  const selectedVisible = visible.filter((r) => selected.has(r.id));
+  const allVisibleSelected = visible.length > 0 && selectedVisible.length === visible.length;
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const r of visible) {
+        if (allVisibleSelected) next.delete(r.id);
+        else next.add(r.id);
+      }
+      return next;
+    });
+
+  function saveSelected() {
+    const payload = selectedVisible.flatMap((r) => {
+      const values = readRowValues(r.id);
+      return values ? [{ rowId: r.id, values }] : [];
+    });
+    startBulk(async () => {
+      const result = await saveProductParts(productId, payload);
+      const numbers = new Map(rows.map((r) => [r.id, r.part.partNumber]));
+      setBulkMessage({
+        ok: result.failed.length === 0,
+        text:
+          result.failed.length === 0
+            ? t("Saved {count} rows.", { count: result.saved })
+            : t("Saved {count} rows, {failed} not saved:", { count: result.saved, failed: result.failed.length }),
+        details: result.failed.map((f) => `${numbers.get(f.rowId) ?? "?"}: ${t.raw(f.error)}`),
+      });
+    });
+  }
+
+  function removeSelected() {
+    const ids = selectedVisible.map((r) => r.id);
+    if (!window.confirm(t("Remove {count} selected parts from this product?", { count: ids.length }))) return;
+    startBulk(async () => {
+      const removed = await removeProductParts(productId, ids);
+      setSelected((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+      setBulkMessage({ ok: true, text: t("Removed {count} rows.", { count: removed }) });
+    });
+  }
+  // Novi red dobija crtež iz filtera, pa se delovi jednog crteža lakše unose redom.
+  const newRowDrawing = activeDrawing && activeDrawing !== NO_DRAWING ? activeDrawing : "";
+
   return (
-    <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full min-w-[56rem] text-sm">
-        <thead className="bg-muted/50 text-left text-muted-foreground">
-          <tr>
-            <th className="w-20 px-2 py-2 font-medium">{t("Pos.")}</th>
-            <th className="w-40 px-2 py-2 font-medium">{t("Part number")}</th>
-            <th className="px-2 py-2 font-medium">{t("Name")}</th>
-            <th className="w-20 px-2 py-2 font-medium">{t("Qty")}</th>
-            <th className="w-36 px-2 py-2 font-medium">{t("Revision")}</th>
-            {drawings.length > 1 && <th className="w-40 px-2 py-2 font-medium">{t("Drawing")}</th>}
-            <th className="px-2 py-2 font-medium">{t("Notes")}</th>
-            <th className="w-40 px-2 py-2" />
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((row) => (
-            <Row key={row.id} row={row} revisions={revisions} drawings={drawings} />
-          ))}
-          <NewRow productId={productId} revisions={revisions} drawings={drawings} />
-        </tbody>
-      </table>
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("Part number or name")}
+          aria-label={t("Search parts")}
+          className={cn(cell, "w-64")}
+        />
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label={t("Sort by")} className={cn(cell, "w-auto")}>
+          <option value="position">{t("Position (as on the drawing)")}</option>
+          <option value="partAsc">{t("Part number, ascending")}</option>
+          <option value="partDesc">{t("Part number, descending")}</option>
+        </select>
+        {hasDrawingColumn && (
+          <select value={drawingFilter} onChange={(e) => setDrawingFilter(e.target.value)} aria-label={t("Drawing")} className={cn(cell, "w-auto")}>
+            <option value="">{t("All drawings")}</option>
+            {drawings.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+            <option value={NO_DRAWING}>{t("No drawing")}</option>
+          </select>
+        )}
+        {filterActive && (
+          <>
+            <span className="text-muted-foreground">{t("Showing {shown} of {total}.", { shown: visible.length, total: rows.length })}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setDrawingFilter("");
+              }}
+            >
+              {t("Clear")}
+            </Button>
+          </>
+        )}
+      </div>
+      {(selectedVisible.length > 0 || bulkMessage) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          {selectedVisible.length > 0 && (
+            <>
+              <span className="font-medium">{t("{count} selected", { count: selectedVisible.length })}</span>
+              <Button type="button" size="sm" onClick={saveSelected} disabled={bulkPending}>
+                {t("Save selected")}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={removeSelected} disabled={bulkPending}>
+                {t("Remove selected")}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkPending}>
+                {t("Clear selection")}
+              </Button>
+            </>
+          )}
+          {bulkMessage && (
+            <div role={bulkMessage.ok ? "status" : "alert"} className={bulkMessage.ok ? "text-green-700" : "text-destructive"}>
+              {bulkMessage.text}
+              {bulkMessage.details && bulkMessage.details.length > 0 && (
+                <ul className="mt-1 list-disc pl-5 text-xs">
+                  {bulkMessage.details.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[56rem] text-sm">
+          <thead className="bg-muted/50 text-left text-muted-foreground">
+            <tr>
+              <th className="w-8 px-2 py-2">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleAll}
+                  disabled={visible.length === 0}
+                  aria-label={t("Select all shown parts")}
+                  className={checkbox}
+                />
+              </th>
+              <th className="w-20 px-2 py-2 font-medium">{t("Pos.")}</th>
+              <th className="w-40 px-2 py-2 font-medium">{t("Part number")}</th>
+              <th className="px-2 py-2 font-medium">{t("Name")}</th>
+              <th className="w-20 px-2 py-2 font-medium">{t("Qty")}</th>
+              <th className="w-36 px-2 py-2 font-medium">{t("Revision")}</th>
+              {hasDrawingColumn && <th className="w-40 px-2 py-2 font-medium">{t("Drawing")}</th>}
+              <th className="px-2 py-2 font-medium">{t("Notes")}</th>
+              <th className="w-48 px-2 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {visible.map((row) => (
+              <Row key={row.id} row={row} revisions={revisions} drawings={drawings} selected={selected.has(row.id)} onToggle={toggle} />
+            ))}
+            {filterActive && visible.length === 0 && (
+              <tr>
+                <td colSpan={hasDrawingColumn ? 9 : 8} className="px-2 py-4 text-center text-muted-foreground">
+                  {t("No parts match the filter.")}
+                </td>
+              </tr>
+            )}
+            <NewRow productId={productId} revisions={revisions} drawings={drawings} defaultDrawingId={newRowDrawing} />
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
