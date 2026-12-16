@@ -74,8 +74,9 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
         lifecycleStatus: true,
         categoryLinks: { select: { categoryId: true, isPrimary: true } },
         revisions: { select: { id: true, label: true } },
+        drawings: { select: { id: true, title: true, titleEn: true, titleSl: true }, orderBy: { sortOrder: "asc" } },
         parts: {
-          select: { id: true, productRevisionId: true, position: true, quantity: true, notes: true, sortOrder: true, part: { select: { partNumber: true } } },
+          select: { id: true, productRevisionId: true, drawingId: true, position: true, quantity: true, notes: true, sortOrder: true, part: { select: { partNumber: true } } },
           orderBy: { sortOrder: "asc" },
         },
       },
@@ -92,6 +93,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
         descriptionEn: true,
         descriptionSl: true,
         oemPartNumber: true,
+        oemManufacturer: true,
         status: true,
         supersessionNote: true,
         replacedBy: { select: { partNumber: true } },
@@ -339,7 +341,7 @@ async function execute(plan: Plan, actorId: string) {
 
       if (ops.deleteProductParts.length) await tx.productPart.deleteMany({ where: { id: { in: ops.deleteProductParts } } });
       for (const u of ops.updateProductParts) {
-        await tx.productPart.update({ where: { id: u.id }, data: { quantity: u.quantity, notes: u.notes, sortOrder: u.sortOrder } });
+        await tx.productPart.update({ where: { id: u.id }, data: { quantity: u.quantity, notes: u.notes, drawingId: u.drawingId, sortOrder: u.sortOrder } });
       }
       if (ops.createProductParts.length) {
         await tx.productPart.createMany({
@@ -352,6 +354,7 @@ async function execute(plan: Plan, actorId: string) {
               position: r.position,
               quantity: r.quantity,
               notes: r.notes,
+              drawingId: r.drawingId,
               sortOrder: r.sortOrder,
             };
           }),

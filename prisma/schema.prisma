@@ -510,19 +510,20 @@ enum PartStatus {
 // Rezervni deo. Jedan zapis za deo, bez obzira u koliko uređaja se koristi:
 // uređaji ga koriste preko pozicija u sklopovima (AssemblyPosition).
 model SparePart {
-  id            String     @id @default(cuid())
-  partNumber    String     @unique // šifra dela
-  slug          String     @unique // šifra dela u adresi: /parts/<slug>-<naziv>
-  name          String
-  nameEn        String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl        String? // prevod na slovenački; prazno = prikazuje se srpski
-  description   String?
-  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
-  oemPartNumber String? // fabrička šifra proizvođača
-  status        PartStatus @default(ACTIVE)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id              String     @id @default(cuid())
+  partNumber      String     @unique // šifra dela
+  slug            String     @unique // šifra dela u adresi: /parts/<slug>-<naziv>
+  name            String
+  nameEn          String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl          String? // prevod na slovenački; prazno = prikazuje se srpski
+  description     String?
+  descriptionEn   String? // prevod na engleski; prazno = prikazuje se srpski
+  descriptionSl   String? // prevod na slovenački; prazno = prikazuje se srpski
+  oemPartNumber   String? // fabrička šifra proizvođača
+  oemManufacturer String? // proizvođač (fabrika) dela
+  status          PartStatus @default(ACTIVE)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   imageFileId String?
   imageFile   StoredFile? @relation("SparePartImage", fields: [imageFileId], references: [id])

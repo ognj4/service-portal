@@ -1,5 +1,5 @@
 "use client";
-// Forma rezervnog dela: šifra, naziv, OEM šifra, status, opis, zamenski deo i kompatibilni uređaji.
+// Forma rezervnog dela: šifra, naziv, OEM šifra i proizvođač, status, opis, zamenski deo i kompatibilni uređaji.
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ type Initial = {
   name?: string;
   description?: string | null;
   oemPartNumber?: string | null;
+  oemManufacturer?: string | null;
   status?: PartStatus;
   replacementPartNumber?: string | null;
   supersessionNote?: string | null;
@@ -59,6 +60,7 @@ export function PartForm({
     name: initial.name ?? "",
     description: initial.description ?? "",
     oemPartNumber: initial.oemPartNumber ?? "",
+    oemManufacturer: initial.oemManufacturer ?? "",
     status: initial.status ?? "ACTIVE",
     replacementPartNumber: initial.replacementPartNumber ?? "",
     supersessionNote: initial.supersessionNote ?? "",
@@ -86,6 +88,13 @@ export function PartForm({
             defaultValue={values.oemPartNumber}
             errors={errors.oemPartNumber}
             maxLength={50}
+          />
+          <FormField
+            name="oemManufacturer"
+            label={t("OEM manufacturer (optional)")}
+            defaultValue={values.oemManufacturer}
+            errors={errors.oemManufacturer}
+            maxLength={100}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">

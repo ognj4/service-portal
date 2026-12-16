@@ -344,14 +344,15 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
         <summary className="cursor-pointer font-medium">{t("Import parts from Excel")}</summary>
         <div className="mt-3 grid gap-3">
           <p className="text-muted-foreground">
-            {t("All rows of the file are added to this device. A part that already exists is linked as it is, without changing its data. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.")}
+            {t("All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.")}{" "}
+            {t("In the Drawing column write the title of one of this device's drawings and the part is put on that drawing.")}
           </p>
           <p>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- download from a route handler, not a page */}
             <a href="/admin/import/template?for=product-parts" className="font-medium text-primary underline-offset-4 hover:underline">
               {t("Download the Excel template")}
             </a>{" "}
-            <span className="text-muted-foreground">{t("(columns: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).")}</span>
+            <span className="text-muted-foreground">{t("(columns: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).")}</span>
           </p>
           <ImportForm
             check={checkProductPartsFile.bind(null, productId)}

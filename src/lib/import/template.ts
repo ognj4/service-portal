@@ -75,7 +75,8 @@ export async function buildProductPartsTemplate(): Promise<Uint8Array> {
   help.columns = [{ width: 22 }, { width: 100 }];
   help.addRow(["How to import"]).font = { bold: true, size: 14 };
   help.addRow(["Fill in the Product parts sheet and upload the file on the Spare parts tab of the device. All rows are added to that device."]);
-  help.addRow(["A part that already exists (same part number) is linked to the device as it is; its data is not changed. A new part is created when Part name is filled in, and it appears in the list of all spare parts."]);
+  help.addRow(["A part that already exists (same part number) is linked to the device as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in, and it appears in the list of all spare parts."]);
+  help.addRow(["Drawing: write the title of one of the device's drawings (Drawings tab) and the part is put on that drawing. A part on two drawings goes in two rows."]);
   help.addRow(['Webshop codes: columns "Code RS", "Code BA", "Code SI" link the part to the webshop of that country (set in Admin > Webshops). Add a column like "Code <webshop name>" for any other webshop.']);
   help.addRow([""]);
   help.addRow(["Column", "Notes"]).font = { bold: true };

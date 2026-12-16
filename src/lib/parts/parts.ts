@@ -31,6 +31,7 @@ export const PartSchema = z.object({
   name: z.string().trim().min(1, { error: "Name is required." }).max(200, { error: "Name is too long." }),
   description: optionalText("Description", 2000),
   oemPartNumber: optionalText("OEM part number", 50),
+  oemManufacturer: optionalText("OEM manufacturer", 100),
   status: z.enum(["ACTIVE", "DISCONTINUED", "ARCHIVED"], { error: "Select a status." }),
   // Šifra zamenskog dela; server je pretvara u ID.
   replacementPartNumber: z.string().trim().toUpperCase().max(50, { error: "Part number is too long." }),
@@ -45,6 +46,7 @@ export const PART_FIELDS = [
   "name",
   "description",
   "oemPartNumber",
+  "oemManufacturer",
   "status",
   "replacementPartNumber",
   "supersessionNote",

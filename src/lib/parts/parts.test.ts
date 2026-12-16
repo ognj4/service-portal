@@ -8,6 +8,7 @@ describe("PartSchema", () => {
       name: "Spark plug",
       description: "",
       oemPartNumber: "",
+      oemManufacturer: "",
       status: "ACTIVE",
       replacementPartNumber: " x-9 ",
       supersessionNote: "",

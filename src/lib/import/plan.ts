@@ -41,7 +41,17 @@ export type Snapshot = {
     lifecycleStatus: "ACTIVE" | "DISCONTINUED";
     categoryLinks: { categoryId: string; isPrimary: boolean }[];
     revisions: { id: string; label: string }[];
-    parts: { id: string; partNumber: string; revisionId: string | null; position: string | null; quantity: number; notes: string | null; sortOrder: number }[];
+    drawings: { id: string; title: string; titleEn: string | null; titleSl: string | null }[];
+    parts: {
+      id: string;
+      partNumber: string;
+      revisionId: string | null;
+      drawingId: string | null;
+      position: string | null;
+      quantity: number;
+      notes: string | null;
+      sortOrder: number;
+    }[];
   } & Translations<"name" | "description">)[];
   parts: ({
     id: string;
@@ -49,6 +59,7 @@ export type Snapshot = {
     name: string;
     description: string | null;
     oemPartNumber: string | null;
+    oemManufacturer: string | null;
     status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
     replacedByNumber: string | null;
     supersessionNote: string | null;
@@ -99,6 +110,7 @@ type PartData = {
   name: string;
   description: string | null;
   oemPartNumber: string | null;
+  oemManufacturer: string | null;
   status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
   supersessionNote: string | null;
 } & Translations<"name" | "description">;
@@ -125,9 +137,10 @@ export type Operations = {
     position: string | null;
     quantity: number;
     notes: string | null;
+    drawingId: string | null;
     sortOrder: number;
   }[];
-  updateProductParts: { id: string; quantity: number; notes: string | null; sortOrder: number }[];
+  updateProductParts: { id: string; quantity: number; notes: string | null; drawingId: string | null; sortOrder: number }[];
   deleteProductParts: string[];
   upsertWebshopLinks: { partNumber: string; webshopId: string; articleCode: string; url: string | null; externalId: string | null; exists: boolean }[];
 };
@@ -822,6 +835,7 @@ function planParts(ctx: Ctx) {
     const description = optionalText(v.description, 2000, "Description", errors);
     const translated = translations(v, { name: NAME, description: DESCRIPTION }, errors);
     const oemPartNumber = optionalText(v.oemPartNumber, 50, "OEM part number", errors);
+    const oemManufacturer = optionalText(v.oemManufacturer, 100, "OEM manufacturer", errors);
     const supersessionNote = optionalText(v.supersessionNote, 500, "Replacement note", errors);
     let status: PartData["status"] | undefined;
     if (v.status) {
@@ -856,6 +870,7 @@ function planParts(ctx: Ctx) {
         description: description ?? null,
         ...filled({ nameEn: translated.nameEn, nameSl: translated.nameSl, descriptionEn: translated.descriptionEn, descriptionSl: translated.descriptionSl }),
         oemPartNumber: oemPartNumber ?? null,
+        oemManufacturer: oemManufacturer ?? null,
         status: status ?? "ACTIVE",
         supersessionNote: supersessionNote ?? null,
       });
@@ -866,7 +881,7 @@ function planParts(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}${fits}` });
       continue;
     }
-    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, status, supersessionNote });
+    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, status, supersessionNote });
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
     const fields = Object.keys(data)
       .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : [])
@@ -929,6 +944,8 @@ function planProductParts(ctx: Ctx) {
   const matched = new Set<string>();
   const touchedProducts = new Set<string>();
   const appended = new Map<string, number>();
+  // OEM podaci dela iz ovog lista: prvi red sa popunjenim podacima za deo važi.
+  const oemSet = new Map<string, { oemPartNumber: string | null | undefined; oemManufacturer: string | null | undefined }>();
 
   ctx.sheet.rows.forEach((row, index) => {
     const v = row.values;
@@ -939,6 +956,9 @@ function planProductParts(ctx: Ctx) {
     const position = v.position || null;
     const quantity = parseQuantity(v.quantity ?? "");
     const notes = optionalText(v.notes, 500, "Notes", errors);
+    const drawingTitle = v.drawing ?? "";
+    const oemPartNumber = optionalText(v.oemPartNumber, 50, "OEM part number", errors);
+    const oemManufacturer = optionalText(v.oemManufacturer, 100, "OEM manufacturer", errors);
 
     if (!articleNumber) errors.add("Article number is empty.");
     else if (!ctx.productExists(articleNumber)) errors.add(`Product ${articleNumber} not found. Add it to the Products sheet or the portal.`);
@@ -955,7 +975,7 @@ function planProductParts(ctx: Ctx) {
       else createPart = true;
     }
 
-    const key = [articleNumber, revisionKey(revisionLabel), lower(position ?? ""), partNumber].join("|");
+    const key = [articleNumber, revisionKey(revisionLabel), lower(position ?? ""), partNumber, lower(drawingTitle)].join("|");
     if (errors.ok && seen.has(key)) errors.add("The same part, position and revision is already in this sheet for this product.");
     seen.add(key);
 
@@ -963,9 +983,45 @@ function planProductParts(ctx: Ctx) {
     if (!errors.ok) return;
 
     if (createPart) {
-      ctx.ops.createParts.push({ partNumber, name: v.partName, ...NO_TRANSLATIONS, description: null, oemPartNumber: null, status: "ACTIVE", supersessionNote: null });
+      ctx.ops.createParts.push({
+        partNumber,
+        name: v.partName,
+        ...NO_TRANSLATIONS,
+        description: null,
+        oemPartNumber: oemPartNumber ?? null,
+        oemManufacturer: oemManufacturer ?? null,
+        status: "ACTIVE",
+        supersessionNote: null,
+      });
       ctx.newParts.add(partNumber);
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${v.partName}` });
+    }
+
+    // OEM šifra i proizvođač se upisuju u sam deo (važe za sve uređaje sa tim delom).
+    if (!createPart && (oemPartNumber !== undefined || oemManufacturer !== undefined)) {
+      const earlier = oemSet.get(partNumber);
+      if (earlier) {
+        if (
+          (oemPartNumber !== undefined && earlier.oemPartNumber !== undefined && oemPartNumber !== earlier.oemPartNumber) ||
+          (oemManufacturer !== undefined && earlier.oemManufacturer !== undefined && oemManufacturer !== earlier.oemManufacturer)
+        ) {
+          ctx.issues.push({ sheet: row.sheet, row: row.row, level: "warning", message: `Part ${partNumber} has different OEM data in an earlier row. The earlier row is used.` });
+        }
+      } else {
+        oemSet.set(partNumber, { oemPartNumber, oemManufacturer });
+        const existingPart = ctx.partsByNumber.get(partNumber);
+        const newPart = existingPart ? undefined : ctx.ops.createParts.find((p) => p.partNumber === partNumber);
+        if (existingPart) {
+          const data = diff(existingPart, { oemPartNumber, oemManufacturer });
+          if (Object.keys(data).length) {
+            ctx.ops.updateParts.push({ id: existingPart.id, data });
+            ctx.changes.push({ sheet: row.sheet, row: row.row, action: "update", text: `Part ${partNumber}: ${Object.keys(data).join(", ")}` });
+          }
+        } else if (newPart) {
+          if (oemPartNumber !== undefined) newPart.oemPartNumber = oemPartNumber;
+          if (oemManufacturer !== undefined) newPart.oemManufacturer = oemManufacturer;
+        }
+      }
     }
 
     const product = ctx.productsByArticle.get(articleNumber);
@@ -985,25 +1041,46 @@ function planProductParts(ctx: Ctx) {
       }
     }
 
-    // Postojeći red sa istim uređajem, revizijom, pozicijom i delom.
-    const existing = product?.parts.find(
+    // Crtež po nazivu (srpski, engleski ili slovenački). undefined = ne menja se, null = bez crteža.
+    let drawingId: string | null | undefined;
+    if (drawingTitle === "-") drawingId = null;
+    else if (drawingTitle) {
+      const wanted = lower(drawingTitle);
+      const drawing = product?.drawings.find((d) => [d.title, d.titleEn, d.titleSl].some((t) => t && lower(t) === wanted));
+      if (drawing) drawingId = drawing.id;
+      else {
+        const names = product?.drawings.map((d) => d.title).join(", ") || "none yet";
+        ctx.issues.push({
+          sheet: row.sheet,
+          row: row.row,
+          level: "warning",
+          message: `Drawing "${drawingTitle}" not found for ${articleNumber} (drawings: ${names}). The row is imported without changing the drawing.`,
+        });
+      }
+    }
+
+    // Postojeći red sa istim uređajem, revizijom, pozicijom i delom (ako ih ima više, prvo onaj na istom crtežu).
+    const candidates = (product?.parts ?? []).filter(
       (p) =>
         !matched.has(p.id) &&
         p.partNumber === partNumber &&
         lower(p.position ?? "") === lower(position ?? "") &&
         (revisionLabel ? p.revisionId !== null && p.revisionId === revisionId : p.revisionId === null),
     );
+    const existing = (drawingId !== undefined ? candidates.find((p) => p.drawingId === drawingId) : undefined) ?? candidates[0];
     const label = `${articleNumber}${revisionLabel ? ` rev. ${revisionLabel}` : ""}: pos. ${position ?? "–"} ${partNumber}`;
 
     if (existing) {
       matched.add(existing.id);
       const sortOrder = ctx.options.replaceLists ? index : existing.sortOrder;
       const nextNotes = notes === undefined ? existing.notes : notes;
+      const nextDrawing = drawingId === undefined ? existing.drawingId : drawingId;
       const changed: string[] = [];
       if (existing.quantity !== quantity) changed.push(`quantity ${existing.quantity} → ${quantity}`);
       if (existing.notes !== nextNotes) changed.push("notes");
+      if (existing.drawingId !== nextDrawing) changed.push("drawing");
       if (changed.length || sortOrder !== existing.sortOrder) {
-        ctx.ops.updateProductParts.push({ id: existing.id, quantity: quantity!, notes: nextNotes, sortOrder });
+        ctx.ops.updateProductParts.push({ id: existing.id, quantity: quantity!, notes: nextNotes, drawingId: nextDrawing, sortOrder });
       }
       if (changed.length) {
         ctx.summary.update++;
@@ -1022,6 +1099,7 @@ function planProductParts(ctx: Ctx) {
       position,
       quantity: quantity!,
       notes: notes ?? null,
+      drawingId: drawingId ?? null,
       sortOrder: ctx.options.replaceLists ? index : start + count,
     });
     ctx.summary.create++;

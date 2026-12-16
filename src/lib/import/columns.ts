@@ -61,6 +61,20 @@ const webshopCodeColumns: ColumnDef[] = WEBSHOP_COUNTRIES.map((country) => ({
   help: "Code of the part on the webshop of this country (set in Admin > Webshops). Empty = keep the current code.",
 }));
 
+const oemPartNumberColumn: ColumnDef = {
+  key: "oemPartNumber",
+  label: "OEM part number",
+  aliases: ["oem number", "oem", "oem sifra", "fabricka sifra"],
+  help: 'Factory part number of the manufacturer. Empty = keep the current value; "-" clears it.',
+};
+
+const oemManufacturerColumn: ColumnDef = {
+  key: "oemManufacturer",
+  label: "OEM manufacturer",
+  aliases: ["manufacturer", "proizvodjac", "oem proizvodjac", "proizvodjac dela", "fabrika"],
+  help: 'Manufacturer of the part. Empty = keep the current value; "-" clears it.',
+};
+
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
 
 export const KINDS: KindDef[] = [
@@ -136,7 +150,8 @@ export const KINDS: KindDef[] = [
       ...nameTranslations,
       { key: "description", label: "Description", aliases: ["opis"], help: "" },
       ...descriptionTranslations,
-      { key: "oemPartNumber", label: "OEM part number", aliases: ["oem number", "oem", "fabricka sifra"], help: "" },
+      oemPartNumberColumn,
+      oemManufacturerColumn,
       { key: "status", label: "Status", aliases: [], help: "Active, Discontinued or Archived." },
       { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },
       { key: "supersessionNote", label: "Replacement note", aliases: ["supersession note", "napomena zamene"], help: "" },
@@ -157,11 +172,19 @@ export const KINDS: KindDef[] = [
     columns: [
       { ...articleNumber, help: "Article number of the product." },
       { key: "revision", label: "Revision", aliases: ["revizija"], help: "Empty = all revisions. A revision that does not exist yet is created (as draft)." },
+      {
+        key: "drawing",
+        label: "Drawing",
+        aliases: ["crtez", "naziv crteza", "drawing title", "drawing name", "risba", "exploded view"],
+        help: 'Title of a drawing of this product, as on its Drawings tab (the English or Slovenian title works too). Empty = keep the current drawing (none for a new row); "-" removes the drawing. A title that is not found gives a warning and the row stays without a drawing.',
+      },
       { key: "position", label: "Position", aliases: ["pos", "pozicija", "item"], help: 'Number from the drawing, e.g. "12" or "12a".' },
       { ...partNumber, help: "Part number. A new part is created if Part name is filled in." },
       { key: "partName", label: "Part name", aliases: ["naziv dela", "name", "naziv"], help: "Needed only for parts that do not exist yet." },
       { key: "quantity", label: "Quantity", aliases: ["qty", "kolicina", "kom"], help: "Whole number, 1 if empty." },
       { key: "notes", label: "Notes", aliases: ["note", "napomena"], help: "" },
+      { ...oemPartNumberColumn, help: `${oemPartNumberColumn.help} Saved on the part itself, so it applies to every product that uses the part.` },
+      { ...oemManufacturerColumn, help: `${oemManufacturerColumn.help} Saved on the part itself, so it applies to every product that uses the part.` },
       ...webshopCodeColumns,
     ],
   },

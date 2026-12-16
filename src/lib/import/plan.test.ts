@@ -41,15 +41,19 @@ const snapshot = (): Snapshot => ({
       lifecycleStatus: "ACTIVE",
       categoryLinks: [{ categoryId: "c2", isPrimary: true }],
       revisions: [{ id: "r1", label: "2022+" }],
+      drawings: [
+        { id: "d1", title: "Motor", titleEn: "Engine", titleSl: null },
+        { id: "d2", title: "Kućište", titleEn: null, titleSl: null },
+      ],
       parts: [
-        { id: "pp1", partNumber: "A-1", revisionId: null, position: "1", quantity: 1, notes: null, sortOrder: 0 },
-        { id: "pp2", partNumber: "A-2", revisionId: null, position: "2", quantity: 2, notes: null, sortOrder: 1 },
+        { id: "pp1", partNumber: "A-1", revisionId: null, drawingId: null, position: "1", quantity: 1, notes: null, sortOrder: 0 },
+        { id: "pp2", partNumber: "A-2", revisionId: null, drawingId: "d1", position: "2", quantity: 2, notes: null, sortOrder: 1 },
       ],
     },
   ],
   parts: [
-    { id: "s1", partNumber: "A-1", name: "Screw", ...tr, description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
-    { id: "s2", partNumber: "A-2", name: "Nut", ...tr, description: null, oemPartNumber: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
+    { id: "s1", partNumber: "A-1", name: "Screw", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
+    { id: "s2", partNumber: "A-2", name: "Nut", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
   ],
   supersessions: [["A-2", "A-1"]],
   webshops: [{ id: "w1", name: "Webshop SI" }],
@@ -237,9 +241,49 @@ describe("buildPlan", () => {
     expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
     expect(result.operations.createParts).toMatchObject([{ partNumber: "B-9", name: "Spring" }]);
     expect(result.operations.createRevisions).toEqual([{ articleNumber: "100", label: "2024" }]);
-    expect(result.operations.updateProductParts).toEqual([{ id: "pp1", quantity: 3, notes: null, sortOrder: 0 }]);
+    expect(result.operations.updateProductParts).toEqual([{ id: "pp1", quantity: 3, notes: null, drawingId: null, sortOrder: 0 }]);
     expect(result.operations.createProductParts[0]).toMatchObject({ partNumber: "B-9", revisionLabel: "2024", quantity: 1, sortOrder: 1 });
     expect(result.operations.deleteProductParts).toEqual(["pp2"]);
+  });
+
+  it("puts parts on drawings by title and warns about unknown drawings", () => {
+    const result = plan([
+      sheet("Product parts", [
+        ["Article number", "Position", "Part number", "Part name", "Drawing"],
+        ["100", "1", "A-1", "", "engine"],
+        ["100", "2", "A-2", "", "-"],
+        ["100", "7", "B-9", "Spring", "kućište"],
+        ["100", "8", "B-8", "Pin", "Nepostojeći"],
+        ["100", "2", "A-2", "", ""],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.updateProductParts).toEqual([
+      { id: "pp1", quantity: 1, notes: null, drawingId: "d1", sortOrder: 0 },
+      { id: "pp2", quantity: 1, notes: null, drawingId: null, sortOrder: 1 },
+    ]);
+    expect(result.operations.createProductParts.map((r) => [r.partNumber, r.drawingId])).toEqual([
+      ["B-9", "d2"],
+      ["B-8", null],
+      ["A-2", null],
+    ]);
+    expect(result.issues.filter((i) => i.level === "warning").map((i) => i.row)).toEqual([5]);
+  });
+
+  it("writes OEM part number and manufacturer to parts from the parts list", () => {
+    const result = plan([
+      sheet("Product parts", [
+        ["Article number", "Position", "Part number", "Part name", "OEM part number", "Proizvođač"],
+        ["100", "1", "A-1", "", "F-100", "Loncin"],
+        ["100", "9", "A-1", "", "F-999", ""],
+        ["100", "2", "A-2", "", "", "-"],
+        ["100", "7", "B-9", "Spring", "F-9", "Briggs"],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.updateParts).toEqual([{ id: "s1", data: { oemPartNumber: "F-100", oemManufacturer: "Loncin" } }]);
+    expect(result.operations.createParts).toMatchObject([{ partNumber: "B-9", oemPartNumber: "F-9", oemManufacturer: "Briggs" }]);
+    expect(result.issues.filter((i) => i.level === "warning").map((i) => i.row)).toEqual([3]);
   });
 
   it("rejects unknown parts, products, duplicates and bad quantities", () => {

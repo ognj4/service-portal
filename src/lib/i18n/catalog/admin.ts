@@ -1793,13 +1793,17 @@ export default {
     "Objavljeni dokumenti, katerih naslov ali opis nima prevoda v angleščino ali slovenščino.",
   ],
   "Import parts from Excel": ["Uvoz delova iz Excela", "Uvoz delov iz Excela"],
-  "All rows of the file are added to this device. A part that already exists is linked as it is, without changing its data. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.": [
-    "Svi redovi iz fajla se dodaju ovom uređaju. Deo koji već postoji se povezuje takav kakav je, bez izmene njegovih podataka. Novi deo se pravi kada je popunjen Part name i vidi se i u listi svih rezervnih delova. Code RS, Code BA i Code SI povezuju deo sa webshopom te zemlje.",
-    "Vse vrstice datoteke se dodajo tej napravi. Del, ki že obstaja, se poveže takšen, kot je, brez spremembe njegovih podatkov. Nov del se ustvari, ko je izpolnjen Part name, in je viden tudi na seznamu vseh rezervnih delov. Code RS, Code BA in Code SI povežejo del s spletno trgovino te države.",
+  "All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.": [
+    "Svi redovi iz fajla se dodaju ovom uređaju. Deo koji već postoji se povezuje takav kakav je; u njega se upisuju samo OEM broj i OEM proizvođač ako su popunjeni. Novi deo se pravi kada je popunjen Part name i pojavljuje se i u listi svih rezervnih delova. Code RS, Code BA i Code SI povezuju deo sa webshopom te zemlje.",
+    "Vse vrstice datoteke se dodajo tej napravi. Obstoječi del se poveže tak, kot je; vanj se vpišeta le številka OEM in proizvajalec OEM, če sta izpolnjena. Nov del se ustvari, ko je izpolnjen Part name, in se prikaže tudi na seznamu vseh rezervnih delov. Code RS, Code BA in Code SI povežejo del s spletno trgovino te države.",
   ],
-  "(columns: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).": [
-    "(kolone: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).",
-    "(stolpci: Position, Part number, Part name, Quantity, Notes, Revision, Code RS, Code BA, Code SI).",
+  "In the Drawing column write the title of one of this device's drawings and the part is put on that drawing.": [
+    "U kolonu Drawing upišite naziv jednog od crteža ovog uređaja i deo se stavlja na taj crtež.",
+    "V stolpec Drawing vpišite naslov ene od risb te naprave in del se postavi na to risbo.",
+  ],
+  "(columns: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).": [
+    "(kolone: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).",
+    "(stolpci: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).",
   ],
   "No webshop for {value}. Add the country to a webshop in Admin > Webshops, or use the webshop name in the column, e.g. \"Code {name}\".": [
     "Nema webshopa za {value}. Dodajte zemlju webshopu u Admin > Webshopovi ili u koloni koristite naziv webshopa, npr. \"Code {name}\".",

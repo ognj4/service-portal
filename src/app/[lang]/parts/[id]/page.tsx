@@ -92,6 +92,7 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
 
   const details: [string, React.ReactNode][] = [[t("Part number"), <span key="p" className="font-mono">{part.partNumber}</span>]];
   if (part.oemPartNumber && canSeeInternal(user.role)) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
+  if (part.oemManufacturer && canSeeInternal(user.role)) details.push([t("OEM manufacturer"), part.oemManufacturer]);
   details.push([t("Status"), <PartStatusBadge key="s" status={part.status} />]);
 
   return (
