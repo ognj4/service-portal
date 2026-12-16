@@ -14,6 +14,9 @@ import { diffIds, MAX_COMPATIBLE_PRODUCTS } from "@/lib/parts/compatibility";
 import type { PickedProduct } from "@/components/admin/product-picker";
 import { releaseFile } from "@/lib/storage/files";
 import { partSlugs } from "@/lib/catalog/link-lookup";
+import type { PartStatus } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import { isPartStatus, normalizePartFilter, partListWhere, type PartAdminFilter } from "@/lib/parts/admin-filter";
 
 /** Lanac zamena od dela nadole (deo, njegova zamena, zamena zamene...), najviše 100 koraka. */
 async function supersessionChain(startId: string) {
@@ -177,4 +180,116 @@ async function removePart(id: string): Promise<{ error?: string }> {
   });
   revalidatePath("/admin/parts");
   return {};
+}
+
+// ---------------------------------------------------------------------------
+// Masovne akcije iz liste delova
+// ---------------------------------------------------------------------------
+
+export type PartBulkTarget = { ids: string[] } | { filter: PartAdminFilter };
+export type PartBulkResult = { changed?: number; skipped?: number; error?: string };
+
+const BULK_LIMIT = 5000;
+const BULK_CHUNK = 500;
+
+/** Uslov za označene delove ili za sve koji odgovaraju filteru (filter se ponovo primenjuje na serveru). */
+async function bulkWhere(target: PartBulkTarget): Promise<{ where?: Prisma.SparePartWhereInput; error?: string }> {
+  if ("ids" in target) {
+    const ids = Array.isArray(target.ids) ? [...new Set(target.ids.filter((id) => typeof id === "string"))] : [];
+    if (ids.length === 0) return { error: "Select at least one part." };
+    if (ids.length > BULK_LIMIT) return { error: `At most ${BULK_LIMIT} parts at once.` };
+    return { where: { id: { in: ids } } };
+  }
+  const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
+  return { where: partListWhere(normalizePartFilter(target.filter ?? {}), shops.map((s) => s.id)) };
+}
+
+/**
+ * Masovna promena statusa delova. Delovi koji već imaju taj status se preskaču,
+ * a za svaki promenjeni ide poseban red u audit log.
+ */
+export async function setPartsStatus(target: PartBulkTarget, status: PartStatus): Promise<PartBulkResult> {
+  const actor = await requireAdmin();
+  if (!isPartStatus(status)) return { error: "Unknown status." };
+  const { where, error } = await bulkWhere(target);
+  if (!where) return { error };
+
+  const parts = await db.sparePart.findMany({
+    where: { AND: [where, { status: { not: status } }] },
+    select: { id: true, status: true },
+    take: BULK_LIMIT + 1,
+  });
+  if (parts.length > BULK_LIMIT) return { error: `More than ${BULK_LIMIT} parts match. Narrow the filter.` };
+  if (parts.length === 0) return { changed: 0 };
+
+  const ipAddress = await clientIp();
+  const action = status === "ARCHIVED" ? "ARCHIVE" : "UPDATE";
+  for (let i = 0; i < parts.length; i += BULK_CHUNK) {
+    const chunk = parts.slice(i, i + BULK_CHUNK);
+    await db.$transaction([
+      db.sparePart.updateMany({
+        where: { id: { in: chunk.map((p) => p.id) } },
+        data: { status, updatedById: actor.id },
+      }),
+      db.auditLog.createMany({
+        data: chunk.map((p) => ({
+          action,
+          entityType: "SparePart",
+          entityId: p.id,
+          actorId: actor.id,
+          before: { status: p.status },
+          after: { status },
+          ipAddress,
+        })),
+      }),
+    ]);
+  }
+
+  revalidatePath("/admin/parts", "layout");
+  revalidatePath("/parts", "layout");
+  return { changed: parts.length };
+}
+
+/**
+ * Masovno brisanje delova. Delovi koji su u listi delova nekog uređaja se ne brišu
+ * (isto kao pojedinačno brisanje) i vraćaju se kao `skipped`; njih treba arhivirati.
+ */
+export async function deleteParts(target: PartBulkTarget): Promise<PartBulkResult> {
+  const actor = await requireAdmin();
+  const { where, error } = await bulkWhere(target);
+  if (!where) return { error };
+
+  const parts = await db.sparePart.findMany({
+    where,
+    select: { id: true, partNumber: true, name: true, imageFileId: true, _count: { select: { productParts: true } } },
+    take: BULK_LIMIT + 1,
+  });
+  if (parts.length > BULK_LIMIT) return { error: `More than ${BULK_LIMIT} parts match. Narrow the filter.` };
+  const removable = parts.filter((p) => p._count.productParts === 0);
+  const skipped = parts.length - removable.length;
+  if (removable.length === 0) return { changed: 0, skipped };
+
+  const ipAddress = await clientIp();
+  for (let i = 0; i < removable.length; i += BULK_CHUNK) {
+    const chunk = removable.slice(i, i + BULK_CHUNK);
+    await db.$transaction([
+      // Ponovo proveravamo upotrebu, ako je neko u međuvremenu dodao deo uređaju.
+      db.sparePart.deleteMany({ where: { id: { in: chunk.map((p) => p.id) }, productParts: { none: {} } } }),
+      db.auditLog.createMany({
+        data: chunk.map((p) => ({
+          action: "DELETE" as const,
+          entityType: "SparePart",
+          entityId: p.id,
+          actorId: actor.id,
+          before: { partNumber: p.partNumber, name: p.name },
+          ipAddress,
+        })),
+      }),
+    ]);
+  }
+  for (const part of removable) if (part.imageFileId) await releaseFile(part.imageFileId);
+
+  revalidatePath("/admin/parts", "layout");
+  revalidatePath("/parts", "layout");
+  return { changed: removable.length, skipped };
 }

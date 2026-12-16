@@ -104,4 +104,5 @@ export default {
   Polish: ["poljski", "poljščina"],
   "from {year}": ["od {year}", "od {year}"],
   "until {year}": ["do {year}", "do {year}"],
+  "Compatible with": ["Kompatibilno sa", "Združljivo z"],
 } as const;

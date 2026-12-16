@@ -1,4 +1,5 @@
-// Lista rezervnih delova: filter po statusu i po delovima bez linka ka webshopu, pretraga po šifri, nazivu i OEM šifri, sortiranje i paginacija.
+// Lista rezervnih delova: filter po statusu i po delovima bez linka ka webshopu, pretraga po šifri, nazivu i OEM šifri,
+// sortiranje, paginacija i masovne akcije (status, brisanje).
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -10,11 +11,13 @@ import { Input } from "@/components/ui/input";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { RowActions } from "@/components/admin/row-actions";
 import { deletePartFromList } from "./actions";
-import { PartStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { normalizePartFilter, partListWhere } from "@/lib/parts/admin-filter";
+import { PartBulkActions, SelectPagePartsCheckbox, SelectPartCheckbox } from "@/components/admin/part-bulk-actions";
+import { PartStatus } from "@/generated/prisma/enums";
 
 export const generateMetadata = () => pageMetadata("Parts", "Admin");
 
@@ -55,21 +58,12 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
   const t = await getT();
   await requireAdmin();
   const params = await searchParams;
-  const status = Object.values(PartStatus).find((s) => s === first(params.status));
-  const q = first(params.q).trim().slice(0, 100);
+  const filter = normalizePartFilter({ status: first(params.status), q: first(params.q), links: first(params.links) });
+  const { status, q = "" } = filter;
+  const missing = filter.links === "missing";
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
-  const missing = first(params.links) === "missing";
   const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
-
-  const contains = { contains: q, mode: "insensitive" } as const;
-  const where: Prisma.SparePartWhereInput = {
-    ...(status ? { status } : {}),
-    ...(q ? { OR: [{ partNumber: contains }, { name: contains }, { oemPartNumber: contains }] } : {}),
-    // Bez linka na bar jednom aktivnom webshopu.
-    ...(missing && shops.length > 0
-      ? { AND: [{ OR: shops.map((shop) => ({ webshopLinks: { none: { webshopId: shop.id } } })) }] }
-      : {}),
-  };
+  const where = partListWhere(filter, shops.map((shop) => shop.id));
   const [total, parts] = await Promise.all([
     db.sparePart.count({ where }),
     db.sparePart.findMany({
@@ -133,65 +127,73 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
       {parts.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">{t("No parts found.")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t("Part number")}</th>
-                <th className="px-4 py-3 font-medium">{t("Name")}</th>
-                <th className="px-4 py-3 font-medium">{t("OEM no.")}</th>
-                <th className="px-4 py-3 font-medium">{t("Used in")}</th>
-                {shops.length > 0 && <th className="px-4 py-3 font-medium">{t("Webshops")}</th>}
-                <th className="px-4 py-3 font-medium">{t("Status")}</th>
-                <th className="px-4 py-3 font-medium">{t("Added")}</th>
-                <th className="px-4 py-3">
-                  <span className="sr-only">{t("Actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {parts.map((part) => (
-                <tr key={part.id} className="align-top">
-                  <td className="px-4 py-3 font-mono text-xs">
-                    <Link href={`/admin/parts/${part.id}`} className="font-medium hover:underline">
-                      {part.partNumber}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    {part.name}
-                    {part.replacedBy && (
-                      <div className="text-muted-foreground">
-                        {t("Replaced by")}{" "}
-                        <Link href={`/admin/parts/${part.replacedBy.id}`} className="font-mono text-xs hover:underline">
-                          {part.replacedBy.partNumber}
-                        </Link>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">{part.oemPartNumber ?? "—"}</td>
-                  <td className="px-4 py-3">{part._count.productParts}</td>
-                  {shops.length > 0 && (
-                    <td className={cn("px-4 py-3", part.webshopLinks.length < shops.length && "text-amber-700")}>
-                      {part.webshopLinks.length} / {shops.length}
-                    </td>
-                  )}
-                  <td className="px-4 py-3">
-                    <PartStatusBadge status={part.status} />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.date(part.createdAt)}</td>
-                  <td className="px-4 py-3">
-                    <RowActions
-                      editHref={`/admin/parts/${part.id}`}
-                      deleteAction={deletePartFromList.bind(null, part.id)}
-                      confirmText={t("Delete {name} permanently? This cannot be undone.", { name: part.partNumber })}
-                      label={part.partNumber}
-                    />
-                  </td>
+        <PartBulkActions key={`${JSON.stringify(filter)}:${sort.value}:${pageSize}:${page}`} pageIds={parts.map((p) => p.id)} total={total} filter={filter}>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-muted-foreground">
+                <tr>
+                  <th className="w-10 py-3 pl-4">
+                    <SelectPagePartsCheckbox />
+                  </th>
+                  <th className="px-4 py-3 font-medium">{t("Part number")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Name")}</th>
+                  <th className="px-4 py-3 font-medium">{t("OEM no.")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Used in")}</th>
+                  {shops.length > 0 && <th className="px-4 py-3 font-medium">{t("Webshops")}</th>}
+                  <th className="px-4 py-3 font-medium">{t("Status")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Added")}</th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">{t("Actions")}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {parts.map((part) => (
+                  <tr key={part.id} className="align-top">
+                    <td className="py-3 pl-4">
+                      <SelectPartCheckbox id={part.id} label={part.partNumber} />
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs">
+                      <Link href={`/admin/parts/${part.id}`} className="font-medium hover:underline">
+                        {part.partNumber}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      {part.name}
+                      {part.replacedBy && (
+                        <div className="text-muted-foreground">
+                          {t("Replaced by")}{" "}
+                          <Link href={`/admin/parts/${part.replacedBy.id}`} className="font-mono text-xs hover:underline">
+                            {part.replacedBy.partNumber}
+                          </Link>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs">{part.oemPartNumber ?? "—"}</td>
+                    <td className="px-4 py-3">{part._count.productParts}</td>
+                    {shops.length > 0 && (
+                      <td className={cn("px-4 py-3", part.webshopLinks.length < shops.length && "text-amber-700")}>
+                        {part.webshopLinks.length} / {shops.length}
+                      </td>
+                    )}
+                    <td className="px-4 py-3">
+                      <PartStatusBadge status={part.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.date(part.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      <RowActions
+                        editHref={`/admin/parts/${part.id}`}
+                        deleteAction={deletePartFromList.bind(null, part.id)}
+                        confirmText={t("Delete {name} permanently? This cannot be undone.", { name: part.partNumber })}
+                        label={part.partNumber}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </PartBulkActions>
       )}
 
       <ListPagination page={page} pageCount={pageCount} pageSize={pageSize} total={total} href={href} />

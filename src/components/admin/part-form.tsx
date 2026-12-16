@@ -1,5 +1,5 @@
 "use client";
-// Forma rezervnog dela: šifra, naziv, OEM šifra i proizvođač, status, opis, zamenski deo i kompatibilni uređaji.
+// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji, naziv, status, opis i zamenski deo.
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -71,7 +71,7 @@ export function PartForm({
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <FormMessage message={state.message} />
       <Panel title={t("Details")}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <FormField
             name="partNumber"
             label={t("Part number")}
@@ -96,6 +96,23 @@ export function PartForm({
             errors={errors.oemManufacturer}
             maxLength={100}
           />
+        </div>
+        {/* Kompatibilnost je među glavnim podacima, odmah uz šifru i OEM šifru: po njoj se deo najčešće traži. */}
+        <div className="grid gap-2">
+          <span className="text-sm font-medium leading-none">{t("Compatible with")}</span>
+          <ProductPicker
+            name="compatibleProductIds"
+            label={t("Add compatible device")}
+            value={compatible}
+            onChange={setCompatible}
+            search={searchProducts}
+          />
+          {errors.compatibleProductIds && (
+            <p className="text-sm text-destructive">{errors.compatibleProductIds.map((e) => t.raw(e)).join(" ")}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t("Devices this part also fits. Devices that have this part in their spare parts list count automatically.")}
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <FormField name="name" label={t("Name")} defaultValue={values.name} errors={errors.name} required maxLength={200} />
@@ -147,22 +164,6 @@ export function PartForm({
             maxLength={500}
           />
         </div>
-      </Panel>
-
-      <Panel
-        title={t("Compatible devices")}
-        description={t("Devices this part also fits. Devices that have this part in their spare parts list count automatically.")}
-      >
-        <ProductPicker
-          name="compatibleProductIds"
-          label={t("Add compatible device")}
-          value={compatible}
-          onChange={setCompatible}
-          search={searchProducts}
-        />
-        {errors.compatibleProductIds && (
-          <p className="text-sm text-destructive">{errors.compatibleProductIds.map((e) => t.raw(e)).join(" ")}</p>
-        )}
       </Panel>
 
       <TranslationFields

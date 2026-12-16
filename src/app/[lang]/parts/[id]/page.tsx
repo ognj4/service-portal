@@ -37,6 +37,9 @@ export default async function PartPage(props: Props) {
 
 const visiblePart = { status: { not: "ARCHIVED" } } as const;
 
+/** Koliko kompatibilnih uređaja se vidi odmah uz šifru dela. */
+const COMPATIBLE_SHOWN = 6;
+
 async function Part({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [user, t] = await Promise.all([requireUser(), getT()]);
   const [{ id: param }, query] = await Promise.all([params, searchParams]);
@@ -90,9 +93,39 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
     .filter((p) => !usedIn.has(p.id))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Svi uređaji kojima deo odgovara (iz liste delova i ručno dodati), jednom po uređaju; prvih nekoliko
+  // se vidi odmah uz šifru, a ceo spisak je u tabeli ispod.
+  const fitsDevices = [...new Map([...uses.map((u) => u.productModel), ...alsoFits].map((p) => [p.id, p])).values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const shownDevices = fitsDevices.slice(0, COMPATIBLE_SHOWN);
+
   const details: [string, React.ReactNode][] = [[t("Part number"), <span key="p" className="font-mono">{part.partNumber}</span>]];
   if (part.oemPartNumber && canSeeInternal(user.role)) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
   if (part.oemManufacturer && canSeeInternal(user.role)) details.push([t("OEM manufacturer"), part.oemManufacturer]);
+  if (fitsDevices.length > 0) {
+    details.push([
+      t("Compatible with"),
+      <span key="c" className="font-medium">
+        {shownDevices.map((product, index) => (
+          <span key={product.id}>
+            {index > 0 && ", "}
+            <Link href={productPath(product)} className="hover:underline">
+              {product.name}
+            </Link>
+          </span>
+        ))}
+        {fitsDevices.length > shownDevices.length && (
+          <>
+            {" "}
+            <a href="#fits" className="font-normal text-muted-foreground hover:underline">
+              {t("and {count} more", { count: fitsDevices.length - shownDevices.length })}
+            </a>
+          </>
+        )}
+      </span>,
+    ]);
+  }
   details.push([t("Status"), <PartStatusBadge key="s" status={part.status} />]);
 
   return (
@@ -149,7 +182,7 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
         </div>
       </div>
 
-      <section className="grid gap-3">
+      <section id="fits" className="grid scroll-mt-20 gap-3">
         <h2 className="text-lg font-semibold">{t("Fits these devices")}</h2>
         {uses.length === 0 && alsoFits.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("No published devices use this part yet.")}</p>

@@ -85,7 +85,6 @@ export default {
     "npr. Novi deo koristiti od serijskog broja 12000",
     "npr. Nov del uporabite od serijske številke 12000",
   ],
-  "Compatible devices": ["Kompatibilni uređaji", "Združljive naprave"],
   "Devices this part also fits. Devices that have this part in their spare parts list count automatically.": [
     "Uređaji na koje ovaj deo takođe odgovara. Uređaji koji imaju ovaj deo u listi rezervnih delova se računaju automatski.",
     "Naprave, na katere ta del prav tako ustreza. Naprave, ki imajo ta del na seznamu rezervnih delov, se štejejo samodejno.",
@@ -934,6 +933,39 @@ export default {
     "Izbranih je vseh {count} naprav, ki ustrezajo filtru, na vseh straneh.",
   ],
   "Select {name}": ["Izaberi {name}", "Izberi {name}"],
+  "all parts that match the filter ({count})": [
+    "sve delove koji odgovaraju filteru ({count})",
+    "vse dele, ki ustrezajo filtru ({count})",
+  ],
+  "selected parts ({count})": ["izabrane delove ({count})", "izbrane dele ({count})"],
+  "Select all parts on this page": ["Izaberi sve delove na ovoj strani", "Izberi vse dele na tej strani"],
+  "Select all {count} parts that match the filter": [
+    "Izaberi svih {count} delova koji odgovaraju filteru",
+    "Izberi vseh {count} delov, ki ustrezajo filtru",
+  ],
+  "All {count} parts that match the filter are selected, on all pages.": [
+    "Izabrano je svih {count} delova koji odgovaraju filteru, na svim stranama.",
+    "Izbranih je vseh {count} delov, ki ustrezajo filtru, na vseh straneh.",
+  ],
+  "Mark {what} as active?": ["Označiti {what} kao aktivne?", "Označim {what} kot aktivne?"],
+  "Mark {what} as discontinued?": ["Označiti {what} kao van proizvodnje?", "Označim {what} kot ukinjene?"],
+  "Marked as active: {count}.": ["Označeno kao aktivno: {count}.", "Označeno kot aktivno: {count}."],
+  "Marked as discontinued: {count}.": ["Označeno kao van proizvodnje: {count}.", "Označeno kot ukinjeno: {count}."],
+  "Delete {what} permanently? Parts that devices use are skipped. This cannot be undone.": [
+    "Trajno obrisati {what}? Delovi koje uređaji koriste se preskaču. Ovo ne može da se poništi.",
+    "Trajno izbrišem {what}? Deli, ki jih uporabljajo naprave, se preskočijo. Tega ni mogoče razveljaviti.",
+  ],
+  "Deleted: {count}.": ["Obrisano: {count}.", "Izbrisano: {count}."],
+  "Not deleted because devices use them: {count}. Archive these instead.": [
+    "Nije obrisano jer ih uređaji koriste: {count}. Njih arhivirajte.",
+    "Ni izbrisano, ker jih uporabljajo naprave: {count}. Te raje arhivirajte.",
+  ],
+  "Select at least one part.": ["Izaberite bar jedan deo.", "Izberite vsaj en del."],
+  "At most {BULK_LIMIT} parts at once.": ["Najviše {BULK_LIMIT} delova odjednom.", "Največ {BULK_LIMIT} delov hkrati."],
+  "More than {BULK_LIMIT} parts match. Narrow the filter.": [
+    "Više od {BULK_LIMIT} delova odgovara. Suzite filter.",
+    "Ustreza več kot {BULK_LIMIT} delov. Zožite filter.",
+  ],
   "{n} users": {
     en: { one: "{n} user", other: "{n} users" },
     sr: { one: "{n} korisnik", few: "{n} korisnika", other: "{n} korisnika" },

@@ -243,6 +243,7 @@ export default {
   "This part was replaced by": ["Ovaj deo je zamenjen delom", "Ta del je nadomeščen z delom"],
   "Replaces:": ["Zamenjuje:", "Nadomešča:"],
   "Fits these devices": ["Odgovara ovim uređajima", "Ustreza tem napravam"],
+  "and {count} more": ["i još {count}", "in še {count}"],
   "No published devices use this part yet.": [
     "Nijedan objavljen uređaj još ne koristi ovaj deo.",
     "Nobena objavljena naprava še ne uporablja tega dela.",
