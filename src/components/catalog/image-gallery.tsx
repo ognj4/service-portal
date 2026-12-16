@@ -1,17 +1,26 @@
 "use client";
 // Galerija slika revizije: velika slika i sličice ispod. Klik na sličicu menja veliku sliku,
-// klik na veliku otvara original u novom tabu.
-import { useState } from "react";
+// klik na veliku otvara original u novom tabu. Kad ima više slika, prelazi se i strelicama
+// na slici, strelicama na tastaturi (dok je fokus u galeriji) i prevlačenjem na telefonu.
+import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type GalleryImage = { id: string; fileId: string; alt: string | null };
 
+/** Koliko piksela prst mora da pređe vodoravno da bi se računalo kao prevlačenje. */
+const SWIPE_MIN = 40;
+
 export function ImageGallery({ images, name }: { images: GalleryImage[]; name: string }) {
   const t = useT();
   const [selectedId, setSelectedId] = useState(images[0]?.id);
-  const selected = images.find((i) => i.id === selectedId) ?? images[0];
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const index = Math.max(0, images.findIndex((i) => i.id === selectedId));
+  const selected = images[index];
+  const many = images.length > 1;
 
   if (!selected) {
     return (
@@ -21,25 +30,76 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
     );
   }
 
+  function go(step: number) {
+    setSelectedId(images[(index + step + images.length) % images.length].id);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (!many) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      go(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      go(1);
+    }
+  }
+
+  function onTouchStart(e: TouchEvent) {
+    const touch = e.touches[0];
+    touchStart.current = { x: touch.clientX, y: touch.clientY };
+    swiped.current = false;
+  }
+
+  function onTouchEnd(e: TouchEvent) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!many || !start) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
+    swiped.current = true;
+    go(dx < 0 ? 1 : -1);
+  }
+
   return (
-    <div className="grid gap-3">
-      <a
-        href={`/api/files/${selected.fileId}`}
-        target="_blank"
-        rel="noreferrer"
-        className="overflow-hidden rounded-xl border"
-        title={t("Open full size")}
-      >
-        <FramedImage fileId={selected.fileId} alt={selected.alt ?? name} sizes="(min-width: 768px) 480px, 100vw" />
-      </a>
-      {images.length > 1 && (
+    <div className="grid gap-3" onKeyDown={onKeyDown}>
+      <div className="group relative" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <a
+          href={`/api/files/${selected.fileId}`}
+          target="_blank"
+          rel="noreferrer"
+          className="block overflow-hidden rounded-xl border"
+          title={t("Open full size")}
+          onClick={(e) => {
+            // Posle prevlačenja ne otvaramo sliku u novom tabu.
+            if (swiped.current) {
+              e.preventDefault();
+              swiped.current = false;
+            }
+          }}
+        >
+          <FramedImage fileId={selected.fileId} alt={selected.alt ?? name} sizes="(min-width: 768px) 480px, 100vw" />
+        </a>
+        {many && (
+          <>
+            <ArrowButton side="left" onClick={() => go(-1)} />
+            <ArrowButton side="right" onClick={() => go(1)} />
+            <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-background/90 px-2 py-0.5 text-xs text-muted-foreground tabular-nums shadow-sm">
+              {index + 1} / {images.length}
+            </span>
+          </>
+        )}
+      </div>
+      {many && (
         <ul className="flex flex-wrap gap-2">
-          {images.map((image, index) => (
+          {images.map((image, i) => (
             <li key={image.id}>
               <button
                 type="button"
                 onClick={() => setSelectedId(image.id)}
-                aria-label={t("Show image {number}", { number: index + 1 })}
+                aria-label={t("Show image {number}", { number: i + 1 })}
                 aria-pressed={image.id === selected.id}
                 className={cn(
                   "block size-16 overflow-hidden rounded-md border",
@@ -53,5 +113,25 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
         </ul>
       )}
     </div>
+  );
+}
+
+function ArrowButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const t = useT();
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={side === "left" ? t("Previous image") : t("Next image")}
+      className={cn(
+        "absolute top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-background/90 text-foreground shadow-sm transition",
+        "hover:border-primary hover:bg-primary hover:text-white focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
+        "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
+        side === "left" ? "left-3" : "right-3",
+      )}
+    >
+      <Icon className="size-5" aria-hidden />
+    </button>
   );
 }

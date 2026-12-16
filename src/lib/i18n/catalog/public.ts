@@ -86,6 +86,8 @@ export default {
   "No images": ["Nema slika", "Ni slik"],
   "Open full size": ["Otvori u punoj veličini", "Odpri v polni velikosti"],
   "Show image {number}": ["Prikaži sliku {number}", "Prikaži sliko {number}"],
+  "Previous image": ["Prethodna slika", "Prejšnja slika"],
+  "Next image": ["Sledeća slika", "Naslednja slika"],
   "Page sections": ["Delovi stranice", "Razdelki strani"],
   "Previous versions ({count})": ["Prethodne verzije ({count})", "Prejšnje različice ({count})"],
   Outdated: ["Zastarelo", "Zastarelo"],
