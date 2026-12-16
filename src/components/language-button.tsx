@@ -3,7 +3,7 @@
 // Dugme otvara mali meni u stilu portala (tamna podloga, narandžasti akcenat): oznaka zemlje,
 // naziv jezika na tom jeziku i kvačica kod trenutnog. Izbor se pamti u kolačiću i na nalogu,
 // pa se stranica ponovo učita na novom jeziku (adresa ostaje ista, proxy bira jezik po kolačiću).
-// Meni se crta u <body> (portal), jer red sa menijem u zaglavlju ima overflow-x-auto i odsekao bi ga.
+// Meni se crta u <body> (portal), da ga ne odseče bočni panel (MobileMenu) u kome se dugme takođe nalazi.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Globe, Loader2 } from "lucide-react";

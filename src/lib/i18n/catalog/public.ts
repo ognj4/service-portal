@@ -6,6 +6,9 @@ export default {
   "Close search": ["Zatvori pretragu", "Zapri iskanje"],
   "Notifications, {count} new": ["Obaveštenja, novih: {count}", "Obvestila, novih: {count}"],
   "Profile: {name}": ["Profil: {name}", "Profil: {name}"],
+  Menu: ["Meni", "Meni"],
+  "Open menu": ["Otvori meni", "Odpri meni"],
+  "Close menu": ["Zatvori meni", "Zapri meni"],
 
   // Početna
   "Everything for service, in one place": ["Sve za servis, na jednom mestu", "Vse za servis, na enem mestu"],
