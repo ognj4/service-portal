@@ -49,6 +49,9 @@ async function UserMenu() {
         </Button>
       )}
       <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
+        <Link href="/news">{t("News")}</Link>
+      </Button>
+      <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>
         <Link href="/service-info">{t("Service info")}</Link>
       </Button>
       <Button variant="ghost" size="sm" className="text-stone-200 hover:bg-white/10 hover:text-white" asChild>

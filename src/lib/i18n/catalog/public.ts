@@ -122,6 +122,21 @@ export default {
   "Show slide {number}": ["Prikaži slajd {number}", "Prikaži diapozitiv {number}"],
   "Previous slide": ["Prethodni slajd", "Prejšnji diapozitiv"],
   "Next slide": ["Sledeći slajd", "Naslednji diapozitiv"],
+  "Learn more": ["Saznaj više", "Več o tem"],
+  "All news": ["Sve novosti", "Vse novice"],
+  "No news right now.": ["Trenutno nema novosti.", "Trenutno ni novic."],
+  "See service info": ["Pogledajte servisne informacije", "Oglejte si servisne informacije"],
+  "Open link": ["Otvori link", "Odpri povezavo"],
+  "News and announcements": ["Novosti i obaveštenja", "Novice in obvestila"],
+  "New devices, service notices, offers and everything else worth knowing.": [
+    "Novi uređaji, servisna obaveštenja, akcije i sve ostalo što treba da znate.",
+    "Nove naprave, servisna obvestila, akcije in vse drugo, kar je dobro vedeti.",
+  ],
+  "Filter by tag": ["Filter po oznaci", "Filter po oznaki"],
+  "Read more": ["Pročitaj više", "Preberi več"],
+  "More news": ["Još novosti", "Več novic"],
+  Gallery: ["Galerija", "Galerija"],
+  "Image {number}": ["Slika {number}", "Slika {number}"],
 
   // Utisci i predlozi
   "Back to the page": ["Nazad na stranicu", "Nazaj na stran"],

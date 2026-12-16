@@ -35,6 +35,8 @@ export async function saveHomeSlide(id: string | null, _prev: FormState, formDat
   });
   revalidatePath("/admin/slides");
   revalidatePath("/");
+  revalidatePath("/news");
+  revalidatePath(`/news/${slide.id}`);
   if (!id) redirect(`/admin/slides/${slide.id}`);
   revalidatePath(`/admin/slides/${slide.id}`);
   return { success: true, message: "Saved.", values };
@@ -42,11 +44,17 @@ export async function saveHomeSlide(id: string | null, _prev: FormState, formDat
 
 export async function deleteHomeSlide(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
-  const slide = await db.homeSlide.findUnique({ where: { id }, select: { title: true, imageFileId: true } });
+  const slide = await db.homeSlide.findUnique({
+    where: { id },
+    select: { title: true, imageFileId: true, images: { select: { fileId: true } } },
+  });
   if (!slide) redirect("/admin/slides");
 
+  // Slike galerije se brišu zajedno sa novošću (onDelete: Cascade); fajlove oslobađamo posle.
   await db.homeSlide.delete({ where: { id } });
-  if (slide.imageFileId) await releaseFile(slide.imageFileId);
+  for (const fileId of new Set([slide.imageFileId, ...slide.images.map((i) => i.fileId)])) {
+    if (fileId) await releaseFile(fileId);
+  }
   await writeAudit({
     action: "DELETE",
     entityType: "HomeSlide",
@@ -57,5 +65,7 @@ export async function deleteHomeSlide(id: string): Promise<{ error?: string }> {
   });
   revalidatePath("/admin/slides");
   revalidatePath("/");
+  revalidatePath("/news");
+  revalidatePath(`/news/${id}`);
   redirect("/admin/slides");
 }

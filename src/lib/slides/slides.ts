@@ -25,11 +25,15 @@ export function isExternalLink(value: string): boolean {
   return !value.startsWith("/");
 }
 
+/** Najduži pun tekst slajda (stranica novosti). */
+export const HOME_SLIDE_BODY_MAX = 5000;
+
 export const HomeSlideSchema = z.object({
   title: z.string().trim().min(1, { error: "Title is required." }).max(120, { error: "Title is too long." }),
   text: optionalText("Text", 300),
   tag: optionalText("Tag", 30),
-  ...translationShape({ title: 120, text: 300, tag: 30 }),
+  body: optionalText("Full text", HOME_SLIDE_BODY_MAX),
+  ...translationShape({ title: 120, text: 300, tag: 30, body: HOME_SLIDE_BODY_MAX }),
   linkUrl: z
     .string()
     .trim()
@@ -40,8 +44,24 @@ export const HomeSlideSchema = z.object({
   sortOrder: z.coerce.number({ error: "Enter a whole number." }).int({ error: "Enter a whole number." }).min(0).max(9999),
 });
 
-export const HOME_SLIDE_TRANSLATED = ["title", "text", "tag"] as const;
-export const HOME_SLIDE_FIELDS = ["title", "text", "tag", "linkUrl", "status", "sortOrder", ...translationKeys(HOME_SLIDE_TRANSLATED)] as const;
+export const HOME_SLIDE_TRANSLATED = ["title", "text", "tag", "body"] as const;
+export const HOME_SLIDE_FIELDS = ["title", "text", "tag", "body", "linkUrl", "status", "sortOrder", ...translationKeys(HOME_SLIDE_TRANSLATED)] as const;
+
+/** Post novosti na blogu: slika, pun tekst, galerija i dugme ka linku. */
+export function newsPath(id: string): string {
+  return `/news/${id}`;
+}
+
+/** Različite oznake novosti, redom kojim se prvi put javljaju (najnovije prve). */
+export function newsTags(news: readonly { tag: string | null }[]): string[] {
+  return [...new Set(news.map((item) => item.tag?.trim()).filter((tag): tag is string => !!tag))];
+}
+
+/** Jedini red u HomeSettings. */
+export const HOME_SETTINGS_ID = "home";
+
+/** Koliko drugih novosti se nudi ispod posta. */
+export const MORE_NEWS_COUNT = 3;
 
 /** Koliko slajdova najviše ide u slider (i koliko servisnih vesti kad admin slajdova nema). */
 export const HOME_SLIDE_LIMIT = 6;

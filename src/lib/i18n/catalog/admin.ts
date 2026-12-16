@@ -236,20 +236,71 @@ export default {
   "Add images": ["Dodaj slike", "Dodaj slike"],
   "Link to a device": ["Poveži sa uređajem", "Poveži z napravo"],
   "Select a device or one of its revisions": ["Izaberite uređaj ili jednu od njegovih revizija", "Izberite napravo ali eno od njenih revizij"],
-  Slide: ["Slajd", "Diapozitiv"],
   "e.g. New robot mower QUIX 500": ["npr. Nova robotska kosačica QUIX 500", "npr. Nova robotska kosilnica QUIX 500"],
   Tag: ["Oznaka", "Oznaka"],
   NEW: ["NOVO", "NOVO"],
   "One or two short sentences.": ["Jedna ili dve kratke rečenice.", "En ali dva kratka stavka."],
   "Link (optional)": ["Link (nije obavezno)", "Povezava (neobvezno)"],
   "/products/... or https://...": ["/products/... ili https://...", "/products/... ali https://..."],
-  "Where a click on the slide leads. A portal address starts with /; outside links open in a new tab.": [
-    "Gde vodi klik na slajd. Adresa na portalu počinje sa /; spoljni linkovi se otvaraju u novom tabu.",
-    "Kam vodi klik na diapozitiv. Naslov na portalu se začne z /; zunanje povezave se odprejo v novem zavihku.",
+  "Shown as a button on the news page. A portal address starts with /; outside links open in a new tab.": [
+    "Prikazuje se kao dugme na stranici novosti. Adresa na portalu počinje sa /; spoljni linkovi se otvaraju u novom tabu.",
+    "Prikazana je kot gumb na strani novic. Naslov na portalu se začne z /; zunanje povezave se odprejo v novem zavihku.",
   ],
-  "Active (shown on the home page)": ["Aktivan (prikazuje se na početnoj)", "Aktiven (prikazan na začetni strani)"],
+  "Full text (optional)": ["Pun tekst (nije obavezno)", "Celotno besedilo (neobvezno)"],
+  "Full text": ["Pun tekst", "Celotno besedilo"],
+  "Full text is too long.": ["Pun tekst je predugačak.", "Celotno besedilo je predolgo."],
+  "An empty line starts a new paragraph.": ["Prazan red započinje novi pasus.", "Prazna vrstica začne nov odstavek."],
   "Archived (hidden)": ["Arhiviran (skriven)", "Arhiviran (skrit)"],
-  "Lower numbers are shown first.": ["Manji brojevi se prikazuju prvi.", "Manjše številke so prikazane prve."],
+  "The background of the home page and the news shown in the card next to it and on the news page.": [
+    "Pozadina početne strane i novosti koje se vrte u kartici pored nje i stoje na stranici novosti.",
+    "Ozadje začetne strani in novice, ki se vrtijo v kartici ob njem in so na strani novic.",
+  ],
+  "The card on the home page rotates up to {count} active news items, in the order below. A click opens the post on the news page, where all active news are listed newest first. Without any active news the card shows the latest published service info.": [
+    "Kartica na početnoj vrti do {count} aktivnih novosti, redom kao ispod. Klik otvara post na stranici novosti, gde su sve aktivne novosti, najnovije prve. Kad nema aktivnih novosti, kartica prikazuje poslednje objavljene servisne informacije.",
+    "Kartica na začetni strani vrti do {count} aktivnih novic, v vrstnem redu spodaj. Klik odpre objavo na strani novic, kjer so vse aktivne novice, najnovejše najprej. Ko aktivnih novic ni, kartica prikaže zadnje objavljene servisne informacije.",
+  ],
+  Post: ["Objava", "Objava"],
+  "Home page background": ["Pozadina početne strane", "Ozadje začetne strani"],
+  "Fixed image behind the title, search and news card. Use a wide photo, at least 1920 px wide. Without it the background is a dark gradient.": [
+    "Stalna slika iza naslova, pretrage i kartice sa novostima. Koristite široku fotografiju, bar 1920 px. Bez slike pozadina je tamni prelaz.",
+    "Stalna slika za naslovom, iskanjem in kartico z novicami. Uporabite široko fotografijo, vsaj 1920 px. Brez slike je ozadje temen prehod.",
+  ],
+  "No news yet. The home page shows the latest service info until you add one.": [
+    "Još nema novosti. Dok ne dodate prvu, početna prikazuje poslednje servisne informacije.",
+    "Novic še ni. Dokler ne dodate prve, začetna stran prikazuje zadnje servisne informacije.",
+  ],
+  "More images, shown below the text on the news page.": [
+    "Dodatne slike, prikazuju se ispod teksta na stranici novosti.",
+    "Dodatne slike, prikazane pod besedilom na strani novic.",
+  ],
+  "Main image": ["Glavna slika", "Glavna slika"],
+  "Small picture in the home page card and the cover on the news page. Use a wide photo, about 16:9.": [
+    "Mala sličica u kartici na početnoj i naslovna slika na stranici novosti. Koristite široku fotografiju, oko 16:9.",
+    "Majhna sličica v kartici na začetni strani in naslovna slika na strani novic. Uporabite široko fotografijo, približno 16:9.",
+  ],
+  "View on the portal": ["Pogledaj na portalu", "Poglej na portalu"],
+  "← All news": ["← Sve novosti", "← Vse novice"],
+  "After saving you can add the main image and the gallery.": [
+    "Posle čuvanja možete dodati glavnu sliku i galeriju.",
+    "Po shranjevanju lahko dodate glavno sliko in galerijo.",
+  ],
+  "Save and add images": ["Sačuvaj i dodaj slike", "Shrani in dodaj slike"],
+  "Delete post": ["Brisanje objave", "Brisanje objave"],
+  "Deletes the post and its images permanently. To hide it for a while, archive it instead.": [
+    "Trajno briše objavu i njene slike. Da je sakrijete na neko vreme, arhivirajte je.",
+    "Trajno izbriše objavo in njene slike. Če jo želite za nekaj časa skriti, jo arhivirajte.",
+  ],
+  "Delete the post “{title}”?": ["Obrisati objavu „{title}”?", "Izbrišem objavo »{title}«?"],
+  "All the details. Shown on the news page that opens with a click in the home page card.": [
+    "Sve pojedinosti. Prikazuje se na stranici novosti koja se otvara klikom u kartici na početnoj.",
+    "Vse podrobnosti. Prikazano je na strani novic, ki se odpre s klikom v kartici na začetni strani.",
+  ],
+  "Active (home page card and news page)": ["Aktivna (kartica na početnoj i stranica novosti)", "Aktivna (kartica na začetni strani in stran novic)"],
+  "Order in the home page card. Lower numbers are shown first.": [
+    "Redosled u kartici na početnoj. Manji brojevi se prikazuju prvi.",
+    "Vrstni red v kartici na začetni strani. Manjše številke so prikazane prve.",
+  ],
+  "NEW, Service, Sale": ["NOVO, Servis, Akcija", "NOVO, Servis, Akcija"],
   "Add part numbers": ["Dodaj brojeve delova", "Dodaj številke delov"],
   "One per line, or separated by ; or , (you can paste a column from Excel)": [
     "Jedan po redu, ili odvojeni sa ; ili , (možete nalepiti kolonu iz Excela)",
@@ -378,10 +429,6 @@ export default {
   Sent: ["Poslato", "Poslano"],
   Waiting: ["Čeka", "Čaka"],
   Failed: ["Neuspelo", "Neuspešno"],
-  "No slides yet. The home page shows the latest service info until you add one.": [
-    "Još nema slajdova. Početna stranica prikazuje najnovije servisne informacije dok ne dodate slajd.",
-    "Diapozitivov še ni. Začetna stran prikazuje najnovejše servisne informacije, dokler ne dodate diapozitiva.",
-  ],
   "Missing webshop links": ["Nedostaju linkovi za webshop", "Manjkajo povezave do spletne trgovine"],
   "Search parts": ["Pretraga delova", "Iskanje delov"],
   "Part number, name, OEM no.": ["Broj dela, naziv, OEM br.", "Številka dela, ime, OEM št."],
@@ -494,15 +541,6 @@ export default {
   "Products: separate article numbers with commas. Write \"@ revision\" after an article number to link the document only to that revision.": [
     "Uređaji: kataloške brojeve odvojite zarezima. Napišite \"@ revizija\" posle kataloškog broja da povežete dokument samo sa tom revizijom.",
     "Naprave: kataloške številke ločite z vejicami. Za kataloško številko napišite \"@ revizija\", da dokument povežete samo s to revizijo.",
-  ],
-  "← All slides": ["← Svi slajdovi", "← Vsi diapozitivi"],
-  "After saving you can add the image.": ["Posle čuvanja možete dodati sliku.", "Po shranjevanju lahko dodate sliko."],
-  "Save and add image": ["Sačuvaj i dodaj sliku", "Shrani in dodaj sliko"],
-  "Use a wide photo, about 16:9.": ["Koristite široku fotografiju, oko 16:9.", "Uporabite široko fotografijo, približno 16:9."],
-  "Delete slide": ["Brisanje slajda", "Brisanje diapozitiva"],
-  "Deletes the slide permanently. To hide it for a while, archive it instead.": [
-    "Trajno briše slajd. Da biste ga privremeno sakrili, arhivirajte ga.",
-    "Trajno izbriše diapozitiv. Če ga želite začasno skriti, ga arhivirajte.",
   ],
   "← All parts": ["← Svi delovi", "← Vsi deli"],
   "Not used in any product yet. Add it on a product page, in the Spare parts tab.": [
@@ -1014,11 +1052,6 @@ export default {
   "Brand and categories are kept for the next product.": [
     "Brend i kategorije ostaju za sledeći uređaj.",
     "Blagovna znamka in kategorije ostanejo za naslednjo napravo.",
-  ],
-  "Delete the slide “{title}”?": ["Obrisati slajd „{title}”?", "Izbrišem diapozitiv »{title}«?"],
-  "The slider next to the search on the home page shows up to {count} active slides. Without any active slide it shows the latest published service info.": [
-    "Slajder pored pretrage na početnoj prikazuje do {count} aktivnih slajdova. Bez aktivnog slajda prikazuje najnovije objavljene servisne informacije.",
-    "Drsnik ob iskanju na začetni strani prikaže do {count} aktivnih diapozitivov. Brez aktivnega diapozitiva prikaže najnovejše objavljene servisne informacije.",
   ],
   "Not yet": ["Još nije", "Še ne"],
   Never: ["Nikad", "Nikoli"],

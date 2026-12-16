@@ -1,123 +1,147 @@
 "use client";
-// Slider na desnoj strani uvodnog dela početne: slika preko celog slajda, oznaka, naslov i kratak tekst.
-// Sam prelazi na sledeći slajd na svakih nekoliko sekundi (stane dok je miš iznad ili je fokus unutra).
-// Bez slike slajd dobija tamnu podlogu u tonu portala.
-import { useEffect, useState } from "react";
+// Kartica sa novostima na početnoj (desno od pretrage). Novosti se smenjuju u istoj kartici:
+// oznaka (NEW, Servis, Akcija...), naslov, kratak tekst, mala sličica i dugme "Saznaj više",
+// koje otvara post na blogu novosti. Pozadina uvodnog dela je stalna (HeroBackground), ne menja se.
+//
+// Sledeća novost: kad se napuni traka napretka ispod kartice (CSS animacija). Traka stane dok je
+// miš iznad kartice ili je fokus u njoj, a kod "smanji pokrete" (prefers-reduced-motion) ne ide sama.
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { HeroSlide } from "@/lib/slides/home-slides";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
-const INTERVAL_MS = 6000;
+const INTERVAL_MS = 7000;
 
-export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
+export function HeroSlider({ slides, allHref }: { slides: HeroSlide[]; allHref: string }) {
   const t = useT();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = slides.length;
-
-  useEffect(() => {
-    if (count < 2 || paused) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % count), INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [count, paused]);
-
   if (count === 0) return null;
+
   const go = (next: number) => setIndex((next + count) % count);
+  const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
     <section
       aria-roledescription="carousel"
       aria-label={t("News")}
-      className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-stone-700 bg-stone-800 shadow-lg"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+      }}
+      className="relative z-30 w-full overflow-hidden rounded-2xl border border-white/10 bg-stone-950/55 shadow-2xl shadow-black/30 backdrop-blur-md"
     >
-      {slides.map((slide, i) => (
-        <div
-          key={slide.id}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={t("{number} of {count}", { number: i + 1, count })}
-          aria-hidden={i !== index}
-          className={cn(
-            "absolute inset-0 transition-opacity duration-700",
-            i === index ? "opacity-100" : "pointer-events-none opacity-0",
-          )}
-        >
-          <SlideBody slide={slide} active={i === index} />
-        </div>
-      ))}
+      <div className="grid">
+        {slides.map((slide, i) => (
+          <SlideCard key={slide.id} slide={slide} active={i === index} label={t("{number} of {count}", { number: i + 1, count })} />
+        ))}
+      </div>
 
-      {count > 1 && (
-        <>
-          <ArrowButton side="left" onClick={() => go(index - 1)} />
-          <ArrowButton side="right" onClick={() => go(index + 1)} />
-          <div className="absolute right-5 bottom-5 z-10 flex gap-1.5">
-            {slides.map((slide, i) => (
-              <button
-                key={slide.id}
-                type="button"
-                aria-label={t("Show slide {number}", { number: i + 1 })}
-                aria-current={i === index}
-                onClick={() => go(i)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === index ? "w-5 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70",
-                )}
-              />
-            ))}
-          </div>
-        </>
-      )}
+      <div className="flex items-center gap-3 border-t border-white/10 px-6 py-3">
+        {count > 1 ? (
+          <>
+            <span className="font-mono text-xs tracking-wider text-stone-400 tabular-nums" aria-hidden>
+              <span className="text-white">{pad(index + 1)}</span> / {pad(count)}
+            </span>
+            <div className="flex flex-1 items-center gap-1.5">
+              {slides.map((slide, i) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  aria-label={t("Show slide {number}", { number: i + 1 })}
+                  aria-current={i === index}
+                  onClick={() => go(i)}
+                  className={cn(
+                    "relative h-1 overflow-hidden rounded-full transition-all",
+                    i === index ? "w-10 bg-white/20" : "w-4 bg-white/25 hover:bg-white/50",
+                  )}
+                >
+                  {i === index && (
+                    <span
+                      key={index}
+                      onAnimationEnd={() => go(index + 1)}
+                      style={{ animationDuration: `${INTERVAL_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                      className="absolute inset-0 origin-left animate-[hero-progress_linear_forwards] rounded-full bg-primary motion-reduce:animate-none motion-reduce:scale-x-100"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+            <ArrowButton side="left" onClick={() => go(index - 1)} />
+            <ArrowButton side="right" onClick={() => go(index + 1)} />
+          </>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <Link
+          href={allHref}
+          prefetch={false}
+          className="ml-1 shrink-0 text-xs font-medium text-stone-300 underline-offset-4 transition hover:text-white hover:underline"
+        >
+          {t("All news")}
+        </Link>
+      </div>
     </section>
   );
 }
 
-function SlideBody({ slide, active }: { slide: HeroSlide; active: boolean }) {
-  const content = (
-    <>
-      {slide.imageFileId ? (
-        <Image
-          src={`/api/files/${slide.imageFileId}`}
-          alt=""
-          fill
-          sizes="(min-width: 1024px) 600px, 100vw"
-          unoptimized
-          className="object-cover"
-        />
-      ) : (
-        <div className="absolute inset-0 flex items-start justify-end bg-gradient-to-br from-stone-700 via-stone-800 to-orange-950 p-6">
-          <Info className="size-16 text-white/10" aria-hidden />
-        </div>
+function SlideCard({ slide, active, label }: { slide: HeroSlide; active: boolean; label: string }) {
+  const t = useT();
+  return (
+    <div
+      role="group"
+      aria-roledescription="slide"
+      aria-label={label}
+      aria-hidden={!active}
+      inert={!active}
+      className={cn(
+        "col-start-1 row-start-1 flex items-start gap-4 p-6 transition-all duration-500 sm:gap-5 sm:p-7",
+        active ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0",
       )}
-      <div className="absolute inset-x-0 bottom-0 grid gap-1 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-6 pt-16 pr-24 pb-5">
+    >
+      <div className="grid min-w-0 flex-1 content-start gap-3">
         {slide.tag && (
           <span className="w-fit rounded bg-primary px-2 py-0.5 text-[11px] font-semibold tracking-wide text-primary-foreground uppercase">
             {slide.tag}
           </span>
         )}
-        <span className="text-lg font-semibold text-white">{slide.title}</span>
-        {slide.text && <span className="line-clamp-2 text-sm text-stone-300">{slide.text}</span>}
+        <Link href={slide.href} prefetch={false} className="text-xl leading-snug font-semibold text-white hover:underline sm:text-2xl">
+          {slide.title}
+        </Link>
+        {slide.text && <p className="line-clamp-3 text-sm leading-relaxed text-stone-300">{slide.text}</p>}
+        <Button asChild size="sm" className="mt-1 w-fit">
+          <Link href={slide.href} prefetch={false}>
+            {t("Learn more")}
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
       </div>
-    </>
-  );
-  if (!slide.href) return content;
-  const className =
-    "absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white";
-  return slide.external ? (
-    <a href={slide.href} target="_blank" rel="noreferrer" tabIndex={active ? 0 : -1} className={className}>
-      {content}
-    </a>
-  ) : (
-    <Link href={slide.href} prefetch={false} tabIndex={active ? 0 : -1} className={className}>
-      {content}
-    </Link>
+      {slide.imageFileId && (
+        <Link
+          href={slide.href}
+          prefetch={false}
+          tabIndex={-1}
+          aria-hidden
+          className="group relative hidden size-24 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-stone-900 shadow-lg shadow-black/30 sm:block lg:size-28"
+        >
+          <Image
+            src={`/api/files/${slide.imageFileId}`}
+            alt=""
+            fill
+            sizes="112px"
+            unoptimized
+            className="object-cover transition duration-500 group-hover:scale-105"
+          />
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -129,12 +153,9 @@ function ArrowButton({ side, onClick }: { side: "left" | "right"; onClick: () =>
       type="button"
       onClick={onClick}
       aria-label={side === "left" ? t("Previous slide") : t("Next slide")}
-      className={cn(
-        "absolute top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-primary",
-        side === "left" ? "left-3" : "right-3",
-      )}
+      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-stone-200 transition hover:border-primary hover:bg-primary hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
     >
-      <Icon className="size-5" aria-hidden />
+      <Icon className="size-4" aria-hidden />
     </button>
   );
 }

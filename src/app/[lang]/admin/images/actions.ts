@@ -1,5 +1,6 @@
 "use server";
-// Server Actions za slike: slike uređaja, cover, logo brenda, slika kategorije, slika dela i slajda na početnoj.
+// Server Actions za slike: slike uređaja, cover, logo brenda, slika kategorije, slika dela, slike novosti
+// i stalna pozadina početne strane.
 // Fajl se proverava po sadržaju (checkImage), čuva u R2 (storeImage), a briše se tek kad
 // ga više ništa ne koristi (releaseFile).
 import { revalidatePath } from "@/lib/i18n/revalidate";
@@ -9,6 +10,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { checkImage } from "@/lib/storage/file-type";
 import { releaseFile, storeImage } from "@/lib/storage/files";
+import { HOME_SETTINGS_ID } from "@/lib/slides/slides";
 
 export type UploadState = { error?: string; success?: string };
 
@@ -153,10 +155,11 @@ export async function deleteImage(imageId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Logo brenda, slika kategorije, cover uređaja, slika dela i slajda (po jedna slika)
+// Logo brenda, slika kategorije, cover uređaja, slika dela, glavna slika novosti
+// i pozadina početne (po jedna slika)
 // ---------------------------------------------------------------------------
 
-type Owner = { kind: "Brand" | "Category" | "ProductModel" | "SparePart" | "HomeSlide"; id: string };
+type Owner = { kind: "Brand" | "Category" | "ProductModel" | "SparePart" | "HomeSlide" | "HomeHero"; id: string };
 
 async function currentFileId(owner: Owner): Promise<string | null | undefined> {
   switch (owner.kind) {
@@ -171,6 +174,12 @@ async function currentFileId(owner: Owner): Promise<string | null | undefined> {
       return (await db.sparePart.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
     case "HomeSlide":
       return (await db.homeSlide.findUnique({ where: { id: owner.id }, select: { imageFileId: true } }))?.imageFileId;
+    case "HomeHero":
+      // Red podešavanja možda još ne postoji: tada pozadine nema (null), a ne "ne postoji".
+      return (
+        (await db.homeSettings.findUnique({ where: { id: HOME_SETTINGS_ID }, select: { heroImageFileId: true } }))
+          ?.heroImageFileId ?? null
+      );
   }
 }
 
@@ -191,6 +200,13 @@ async function setOwnerFile(owner: Owner, fileId: string | null) {
     case "HomeSlide":
       await db.homeSlide.update({ where: { id: owner.id }, data: { imageFileId: fileId } });
       break;
+    case "HomeHero":
+      await db.homeSettings.upsert({
+        where: { id: HOME_SETTINGS_ID },
+        create: { id: HOME_SETTINGS_ID, heroImageFileId: fileId },
+        update: { heroImageFileId: fileId },
+      });
+      break;
   }
 }
 
@@ -200,15 +216,28 @@ const OWNER_PATHS: Record<Owner["kind"], string> = {
   ProductModel: "/admin/products",
   SparePart: "/admin/parts",
   HomeSlide: "/admin/slides",
+  HomeHero: "/admin/slides",
 };
 
 function revalidateOwner(owner: Owner) {
-  revalidatePath(`${OWNER_PATHS[owner.kind]}/${owner.id}`);
-  // Slajd se vidi i na listi slajdova i na početnoj strani.
-  if (owner.kind === "HomeSlide") {
-    revalidatePath(OWNER_PATHS.HomeSlide);
+  if (owner.kind === "HomeHero") {
+    revalidatePath(OWNER_PATHS.HomeHero);
     revalidatePath("/");
+    return;
   }
+  revalidatePath(`${OWNER_PATHS[owner.kind]}/${owner.id}`);
+  // Novost se vidi i na listi slajdova, na početnoj strani i na blogu.
+  if (owner.kind === "HomeSlide") {
+    revalidateNews(owner.id);
+  }
+}
+
+function revalidateNews(slideId: string) {
+  revalidatePath(OWNER_PATHS.HomeSlide);
+  revalidatePath(`${OWNER_PATHS.HomeSlide}/${slideId}`);
+  revalidatePath("/");
+  revalidatePath("/news");
+  revalidatePath(`/news/${slideId}`);
 }
 
 export async function uploadSingleImage(owner: Owner, _prev: UploadState, formData: FormData): Promise<UploadState> {
@@ -251,4 +280,74 @@ export async function removeSingleImage(owner: Owner): Promise<void> {
     ipAddress: await clientIp(),
   });
   revalidateOwner(owner);
+}
+
+// ---------------------------------------------------------------------------
+// Galerija novosti (dodatne slike na stranici novosti)
+// ---------------------------------------------------------------------------
+
+export async function uploadNewsImages(slideId: string, _prev: UploadState, formData: FormData): Promise<UploadState> {
+  const actor = await requireAdmin();
+  const slide = await db.homeSlide.findUnique({
+    where: { id: slideId },
+    select: { id: true, images: { select: { sortOrder: true } } },
+  });
+  if (!slide) return { error: "This slide no longer exists." };
+
+  const files = await readImages(formData, "images");
+  if ("error" in files) return files;
+
+  let sortOrder = Math.max(-1, ...slide.images.map((i) => i.sortOrder)) + 1;
+  for (const file of files) {
+    const stored = await storeImage(file, actor.id);
+    const image = await db.homeSlideImage.create({ data: { homeSlideId: slideId, fileId: stored.id, sortOrder: sortOrder++ } });
+    await writeAudit({
+      action: "CREATE",
+      entityType: "HomeSlideImage",
+      entityId: image.id,
+      actorId: actor.id,
+      after: { homeSlideId: slideId, fileId: stored.id, name: stored.originalName },
+      ipAddress: await clientIp(),
+    });
+  }
+
+  revalidateNews(slideId);
+  return { success: files.length === 1 ? "Image uploaded." : `Images uploaded: ${files.length}.` };
+}
+
+/** Pomeranje slike galerije levo/desno. */
+export async function moveNewsImage(imageId: string, change: "earlier" | "later"): Promise<void> {
+  await requireAdmin();
+  const image = await db.homeSlideImage.findUnique({ where: { id: imageId }, select: { homeSlideId: true } });
+  if (!image) return;
+  const images = await db.homeSlideImage.findMany({
+    where: { homeSlideId: image.homeSlideId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  const index = images.findIndex((i) => i.id === imageId);
+  const target = change === "earlier" ? index - 1 : index + 1;
+  if (target < 0 || target >= images.length) return;
+  [images[index], images[target]] = [images[target], images[index]];
+  await db.$transaction(
+    images.map((i, position) => db.homeSlideImage.update({ where: { id: i.id }, data: { sortOrder: position } })),
+  );
+  revalidateNews(image.homeSlideId);
+}
+
+export async function deleteNewsImage(imageId: string): Promise<void> {
+  const actor = await requireAdmin();
+  const image = await db.homeSlideImage.findUnique({ where: { id: imageId } });
+  if (!image) return;
+  await db.homeSlideImage.delete({ where: { id: imageId } });
+  await releaseFile(image.fileId);
+  await writeAudit({
+    action: "DELETE",
+    entityType: "HomeSlideImage",
+    entityId: imageId,
+    actorId: actor.id,
+    before: { homeSlideId: image.homeSlideId, fileId: image.fileId },
+    ipAddress: await clientIp(),
+  });
+  revalidateNews(image.homeSlideId);
 }

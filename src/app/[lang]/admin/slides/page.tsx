@@ -1,4 +1,5 @@
-// Slajdovi u slideru na početnoj strani. Kad nema nijednog aktivnog, slider prikazuje
+// Novosti i početna strana: stalna pozadina uvodnog dela i lista novosti. Aktivne novosti se vrte
+// u kartici na početnoj i sve su na blogu /news. Kad nema nijedne aktivne, kartica prikazuje
 // poslednje objavljene servisne informacije.
 import { Suspense } from "react";
 import Link from "next/link";
@@ -8,30 +9,54 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { Button } from "@/components/ui/button";
 import { FramedImage } from "@/components/framed-image";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
-import { HOME_SLIDE_LIMIT } from "@/lib/slides/slides";
+import { SingleImageField } from "@/components/admin/single-image-field";
+import { HOME_SETTINGS_ID, HOME_SLIDE_LIMIT } from "@/lib/slides/slides";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
-export const generateMetadata = () => pageMetadata("Home slides", "Admin");
+export const generateMetadata = () => pageMetadata("News and home", "Admin");
 
 export default async function HomeSlidesPage() {
   const t = await getT();
   return (
     <div className="grid gap-6">
+      <div className="grid gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("News and home")}</h1>
+        <p className="text-sm text-muted-foreground">
+          {t("The background of the home page and the news shown in the card next to it and on the news page.")}
+        </p>
+      </div>
+      <Suspense fallback={<div className="h-40 rounded-xl border" />}>
+        <HeroImage />
+      </Suspense>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Home slides")}</h1>
+          <h2 className="text-lg font-semibold">{t("News")}</h2>
           <p className="text-sm text-muted-foreground">
-            {t("The slider next to the search on the home page shows up to {count} active slides. Without any active slide it shows the latest published service info.", { count: HOME_SLIDE_LIMIT })}
+            {t("The card on the home page rotates up to {count} active news items, in the order below. A click opens the post on the news page, where all active news are listed newest first. Without any active news the card shows the latest published service info.", { count: HOME_SLIDE_LIMIT })}
           </p>
         </div>
         <Button asChild>
-          <Link href="/admin/slides/new">{t("New slide")}</Link>
+          <Link href="/admin/slides/new">{t("New post")}</Link>
         </Button>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">{t("Loading…")}</p>}>
         <SlideList />
       </Suspense>
     </div>
+  );
+}
+
+async function HeroImage() {
+  const t = await getT();
+  await requireAdmin();
+  const settings = await db.homeSettings.findUnique({ where: { id: HOME_SETTINGS_ID }, select: { heroImageFileId: true } });
+  return (
+    <SingleImageField
+      owner={{ kind: "HomeHero", id: HOME_SETTINGS_ID }}
+      fileId={settings?.heroImageFileId ?? null}
+      title={t("Home page background")}
+      description={t("Fixed image behind the title, search and news card. Use a wide photo, at least 1920 px wide. Without it the background is a dark gradient.")}
+    />
   );
 }
 
@@ -46,7 +71,7 @@ async function SlideList() {
   if (slides.length === 0) {
     return (
       <p className="rounded-xl border p-8 text-center text-muted-foreground">
-        {t("No slides yet. The home page shows the latest service info until you add one.")}
+        {t("No news yet. The home page shows the latest service info until you add one.")}
       </p>
     );
   }

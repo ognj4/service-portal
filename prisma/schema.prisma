@@ -322,6 +322,8 @@ model StoredFile {
   drawingSvgs      Drawing[]         @relation("DrawingSvg")
   serviceInfos     ServiceInfo[]
   homeSlides       HomeSlide[]       @relation("HomeSlideImage")
+  homeSlideImages  HomeSlideImage[]
+  homeHeroes       HomeSettings[]    @relation("HomeHeroImage")
 
   @@index([sha256])
 }
@@ -797,8 +799,9 @@ model Feedback {
   @@index([userId, createdAt])
 }
 
-// Slajdovi u slideru na početnoj strani (desna strana uvodnog dela). Pravi ih admin.
-// Kad nema nijednog aktivnog slajda, slider prikazuje poslednje objavljene servisne informacije.
+// Novosti i obaveštenja: vrte se u kartici na početnoj strani (desna strana uvodnog dela),
+// a sve su na blog stranici /news. Pravi ih admin.
+// Kad nema nijednog aktivnog slajda, kartica prikazuje poslednje objavljene servisne informacije.
 model HomeSlide {
   id        String       @id @default(cuid())
   title     String
@@ -810,14 +813,42 @@ model HomeSlide {
   tag       String? // mala oznaka iznad naslova, npr. NEW
   tagEn     String? // prevod na engleski; prazno = prikazuje se srpski
   tagSl     String? // prevod na slovenački; prazno = prikazuje se srpski
-  linkUrl   String? // klik na slajd: adresa na portalu (/products/...) ili spolja (https://...)
+  body      String? // pun tekst na stranici novosti (/news/[id]); prazno = samo naslov i kratak tekst
+  bodyEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  bodySl    String? // prevod na slovenački; prazno = prikazuje se srpski
+  linkUrl   String? // dugme na slajdu i stranici novosti: adresa na portalu (/products/...) ili spolja (https://...)
   status    RecordStatus @default(ACTIVE) // ARCHIVED = ne prikazuje se
   sortOrder Int          @default(0) // manji broj = prikazuje se ranije
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  imageFileId String?
+  imageFileId String? // glavna slika: sličica u kartici, naslovna slika na blogu
   image       StoredFile? @relation("HomeSlideImage", fields: [imageFileId], references: [id])
+  images      HomeSlideImage[] // dodatne slike (galerija na stranici novosti)
 
   @@index([status, sortOrder])
+  @@index([status, createdAt])
+}
+
+// Dodatna slika novosti, prikazuje se u galeriji na stranici novosti (/news/[id]).
+model HomeSlideImage {
+  id        String   @id @default(cuid())
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  homeSlideId String
+  homeSlide   HomeSlide  @relation(fields: [homeSlideId], references: [id], onDelete: Cascade)
+  fileId      String
+  file        StoredFile @relation(fields: [fileId], references: [id])
+
+  @@index([homeSlideId, sortOrder])
+}
+
+// Podešavanja početne strane. Uvek jedan red (id "home").
+model HomeSettings {
+  id        String   @id @default("home")
+  updatedAt DateTime @updatedAt
+
+  heroImageFileId String? // stalna pozadinska slika uvodnog dela; prazno = tamni prelaz
+  heroImage       StoredFile? @relation("HomeHeroImage", fields: [heroImageFileId], references: [id])
 }

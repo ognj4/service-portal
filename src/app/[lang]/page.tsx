@@ -1,5 +1,6 @@
 // Početna strana (samo za prijavljene), odozgo nadole:
-//   1. uvodni deo: pretraga celog portala i "Popular" levo, slider sa novostima desno
+//   1. uvodni deo: pretraga celog portala i "Popular" levo, kartica sa novostima desno;
+//      pozadina je stalna slika (admin je menja), klik na novost vodi na njen post na blogu /news
 //   2. brzi linkovi (Service info, Favorites, Notifications, Feedback)
 //   3. pločice brendova
 //   4. tamni blok rezervnih delova sa brendovima i linkom ka listi svih delova (/parts)
@@ -12,6 +13,7 @@ import { SearchForm } from "@/components/catalog/search-form";
 import { Tile } from "@/components/catalog/tile";
 import { FramedImage } from "@/components/framed-image";
 import { HeroSlider } from "@/components/home/hero-slider";
+import { HeroBackground } from "@/components/home/hero-background";
 import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
 import { requireUser } from "@/lib/auth/dal";
@@ -19,7 +21,7 @@ import { publicBrands } from "@/lib/catalog/queries";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
 import { popularLinks } from "@/lib/catalog/popular-queries";
-import { homeSlides } from "@/lib/slides/home-slides";
+import { homeHeroImage, homeSlides } from "@/lib/slides/home-slides";
 import { db } from "@/lib/db";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { getT } from "@/lib/i18n/server";
@@ -29,9 +31,14 @@ export default async function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader search={false} />
-      <section className="surface-dark bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pt-12 pb-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
-          <div className="grid gap-2">
+      {/* Stalna slika (HeroBackground) je pozadina cele sekcije (absolute, z-0). Tekst, pretraga i kartica
+          su iznad (z-30), a brze veze ispod sekcije (z-20) iznad slike, ali ispod predloga pretrage. */}
+      <section className="surface-dark relative bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950">
+        <Suspense>
+          <Background />
+        </Suspense>
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pt-14 pb-24 lg:min-h-[26rem] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="relative z-30 grid gap-2">
             <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{t("Everything for service, in one place")}</h1>
             <p className="mb-4 text-stone-400">{t("Search devices, documents, service info and spare parts")}</p>
             <SearchForm />
@@ -39,7 +46,7 @@ export default async function Home() {
               <Popular />
             </Suspense>
           </div>
-          <Suspense fallback={<div className="aspect-[16/10] w-full rounded-2xl border border-stone-700 bg-stone-800" />}>
+          <Suspense fallback={<div className="relative z-30 h-64 w-full rounded-2xl border border-white/10 bg-stone-950/40" />}>
             <Slides />
           </Suspense>
         </div>
@@ -86,11 +93,16 @@ async function Popular() {
   );
 }
 
+async function Background() {
+  await requireUser();
+  return <HeroBackground fileId={await homeHeroImage()} />;
+}
+
 async function Slides() {
   await requireUser();
-  const slides = await homeSlides();
+  const { slides, allHref } = await homeSlides();
   if (slides.length === 0) return null;
-  return <HeroSlider slides={slides} />;
+  return <HeroSlider slides={slides} allHref={allHref} />;
 }
 
 async function QuickLinks() {
@@ -107,7 +119,7 @@ async function QuickLinks() {
     { href: "/feedback", title: t("Feedback"), note: t("Report an error or idea"), icon: MessageSquare },
   ];
   return (
-    <nav aria-label={t("Quick links")} className="-mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <nav aria-label={t("Quick links")} className="relative z-20 -mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {links.map(({ href, title, note, icon: Icon }) => (
         <Link
           key={href}

@@ -75,3 +75,23 @@
   background-color: #1c1917;
   color: #f5f5f4;
 }
+
+/* Traka napretka u hero slideru na početnoj (kad se napuni, ide sledeći slajd). */
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Pozadina uvodnog dela početne se blago pojavi kad se učita. */
+@keyframes hero-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

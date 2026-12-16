@@ -13,7 +13,7 @@ export const TRANSLATED: Record<string, readonly string[]> = {
   SparePart: ["name", "description"],
   Drawing: ["title"],
   ServiceInfo: ["title", "summary"],
-  HomeSlide: ["title", "text", "tag"],
+  HomeSlide: ["title", "text", "tag", "body"],
 };
 
 export const RELATIONS: Record<string, Record<string, string>> = {
@@ -26,7 +26,7 @@ export const RELATIONS: Record<string, Record<string, string>> = {
   ProductModel: { brand: "Brand", coverFile: "StoredFile", createdBy: "User", updatedBy: "User", categoryLinks: "ProductCategoryLink", revisions: "ProductRevision", documentLinks: "DocumentLink", images: "ProductImage", attributeValues: "AttributeValue", parts: "ProductPart", drawings: "Drawing", favorites: "Favorite", viewedBy: "RecentlyViewed", serviceInfoLinks: "ServiceInfoLink", compatibleParts: "PartCompatibility" },
   ProductCategoryLink: { productModel: "ProductModel", category: "Category" },
   ProductRevision: { productModel: "ProductModel", documentLinks: "DocumentLink", productParts: "ProductPart", drawings: "Drawing", serviceInfoLinks: "ServiceInfoLink" },
-  StoredFile: { uploadedBy: "User", productImages: "ProductImage", brandLogos: "Brand", categoryImages: "Category", documentVersions: "DocumentVersion", productCovers: "ProductModel", partImages: "SparePart", drawingSvgs: "Drawing", serviceInfos: "ServiceInfo", homeSlides: "HomeSlide" },
+  StoredFile: { uploadedBy: "User", productImages: "ProductImage", brandLogos: "Brand", categoryImages: "Category", documentVersions: "DocumentVersion", productCovers: "ProductModel", partImages: "SparePart", drawingSvgs: "Drawing", serviceInfos: "ServiceInfo", homeSlides: "HomeSlide", homeSlideImages: "HomeSlideImage", homeHeroes: "HomeSettings" },
   ProductImage: { productModel: "ProductModel", file: "StoredFile" },
   AttributeDefinition: { category: "Category", values: "AttributeValue" },
   AttributeValue: { productModel: "ProductModel", attributeDefinition: "AttributeDefinition" },
@@ -47,5 +47,7 @@ export const RELATIONS: Record<string, Record<string, string>> = {
   Notification: { serviceInfo: "ServiceInfo", documentVersion: "DocumentVersion", createdBy: "User", emails: "EmailDelivery" },
   EmailDelivery: { notification: "Notification", user: "User" },
   Feedback: { user: "User", resolvedBy: "User" },
-  HomeSlide: { image: "StoredFile" },
+  HomeSlide: { image: "StoredFile", images: "HomeSlideImage" },
+  HomeSlideImage: { homeSlide: "HomeSlide", file: "StoredFile" },
+  HomeSettings: { heroImage: "StoredFile" },
 };
