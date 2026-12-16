@@ -48,6 +48,19 @@ function translations(key: string, label: string, aliases: string[]): ColumnDef[
 const nameTranslations = translations("name", "Name", ["naziv"]);
 const descriptionTranslations = translations("description", "Description", ["opis"]);
 const order: ColumnDef = { key: "sortOrder", label: "Order", aliases: ["sort order", "redosled"], help: "Whole number; smaller is shown first. 0 if empty." };
+/** Ključ kolone sa šifrom dela na webshopu: "webshop:rs" za "Code RS", "webshop:<naziv>" za "Code <naziv webshopa>". */
+export const WEBSHOP_KEY = "webshop:";
+
+/** Zemlje za kolone "Code RS", "Code BA", "Code SI" (listovi Parts i Product parts). */
+export const WEBSHOP_COUNTRIES = ["RS", "BA", "SI"];
+
+const webshopCodeColumns: ColumnDef[] = WEBSHOP_COUNTRIES.map((country) => ({
+  key: `${WEBSHOP_KEY}${country.toLowerCase()}`,
+  label: `Code ${country}`,
+  aliases: [`sifra ${country}`, `${country} code`, `${country} sifra`, `webshop code ${country}`],
+  help: "Code of the part on the webshop of this country (set in Admin > Webshops). Empty = keep the current code.",
+}));
+
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
 
 export const KINDS: KindDef[] = [
@@ -77,7 +90,7 @@ export const KINDS: KindDef[] = [
         label: "Category",
         aliases: ["kategorija", "category path", "path", "putanja"],
         required: true,
-        help: 'Name, or path for a subcategory: "Garden tools > Cultivators". Missing levels of the path are created.',
+        help: 'Name, or path for a subcategory: "Baštenski alati > Kultivatori". An existing category is also found by its English or Slovenian name. Missing levels of the path are created.',
       },
       { key: "slug", label: "Address", aliases: ["slug", "url", "adresa"], help: "Part of the link. Made from the name if empty. Used only for new categories." },
       ...translations("name", "Name", ["naziv"]).map((c) => ({ ...c, help: `${c.help} Applies to the last level of the path.` })),
@@ -101,7 +114,7 @@ export const KINDS: KindDef[] = [
         key: "category",
         label: "Category",
         aliases: ["kategorija", "category path", "vrsta proizvoda"],
-        help: 'Category of the brand, by name or path (e.g. "Garden tools > Cultivators"). Required for new products; for an existing product it becomes the main category.',
+        help: 'Category of the brand, by name or path (e.g. "Baštenski alati > Kultivatori"); the English or Slovenian name works too. Required for new products; for an existing product it becomes the main category.',
       },
       ...nameTranslations,
       { key: "description", label: "Description", aliases: ["opis"], help: "" },
@@ -133,6 +146,7 @@ export const KINDS: KindDef[] = [
         aliases: ["compatible devices", "compatible machines", "compatibility", "fits", "kompatibilni uredjaji", "kompatibilne masine", "kompatibilnost"],
         help: 'Article numbers of other devices this part fits, separated by ";" (e.g. "1001; 1002"). This becomes the full list for the part; "-" clears it. Devices that have the part in their parts list count anyway.',
       },
+      ...webshopCodeColumns,
     ],
   },
   {
@@ -148,6 +162,7 @@ export const KINDS: KindDef[] = [
       { key: "partName", label: "Part name", aliases: ["naziv dela", "name", "naziv"], help: "Needed only for parts that do not exist yet." },
       { key: "quantity", label: "Quantity", aliases: ["qty", "kolicina", "kom"], help: "Whole number, 1 if empty." },
       { key: "notes", label: "Notes", aliases: ["note", "napomena"], help: "" },
+      ...webshopCodeColumns,
     ],
   },
   {
@@ -157,7 +172,7 @@ export const KINDS: KindDef[] = [
     title: "Webshop codes",
     columns: [
       partNumber,
-      { key: "webshop", label: "Webshop", aliases: ["shop", "prodavnica"], required: true, help: "Webshop name, exactly as in Admin > Webshops." },
+      { key: "webshop", label: "Webshop", aliases: ["shop", "prodavnica"], required: true, help: "Webshop name as in Admin > Webshops, or the country of the webshop: RS, BA or SI." },
       { key: "code", label: "Code", aliases: ["webshop code", "article code", "sifra na webshopu", "sifra"], required: true, help: "Code of the part on that webshop." },
       { key: "url", label: "URL", aliases: ["link"], help: "Exact link to the product. Empty = link from the webshop template." },
       { key: "externalId", label: "External ID", aliases: ["id on webshop", "webshop id"], help: "" },

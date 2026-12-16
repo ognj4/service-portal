@@ -144,13 +144,10 @@ async function planFile(file: File, options: Options, scope?: ImportScope): Prom
   }
   const keys = collectKeys(parsed);
   const snapshot = await loadSnapshot(keys.articleNumbers, keys.partNumbers);
-  let sheetsToPlan = parsed;
-  if (scope) {
-    const withCodes = productWebshopCodes(parsed, snapshot.webshops);
-    sheetsToPlan = withCodes.parsed;
-    issues.push(...withCodes.issues);
-  }
-  const plan = buildPlan(sheetsToPlan, snapshot, options);
+  // Kolone "Code RS"... na listovima Parts i Product parts postaju redovi za webshopove.
+  const withCodes = productWebshopCodes(parsed, snapshot.webshops);
+  issues.push(...withCodes.issues);
+  const plan = buildPlan(withCodes.parsed, snapshot, options);
   plan.issues.unshift(...issues);
   return { plan, sha256 };
 }

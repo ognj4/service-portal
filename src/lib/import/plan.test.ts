@@ -358,3 +358,105 @@ describe("import on the product page", () => {
     expect(result.operations.deleteProductParts).toEqual(["pp2"]);
   });
 });
+
+describe("main import: categories by translated name", () => {
+  const translated = () => {
+    const data = snapshot();
+    data.brands[0].categories[1] = { ...data.brands[0].categories[1], name: "Kultivatori", nameEn: "Cultivators", nameSl: "Kultivatorji" };
+    return data;
+  };
+  const planWith = (sheets: Sheet[]) => {
+    const { parsed, issues } = parseSheets(sheets);
+    const result = buildPlan(parsed, translated(), { replaceLists: false });
+    result.issues.unshift(...issues);
+    return result;
+  };
+
+  it("finds a product category by its English or Slovenian name", () => {
+    const result = planWith([
+      sheet("Products", [
+        ["Article number", "Name", "Model designation", "Brand", "Category"],
+        ["201", "Tiller", "VT 1", "Villager", "Garden tools > Cultivators"],
+        ["202", "Tiller", "VT 2", "Villager", "Garden tools > Kultivatorji"],
+        ["203", "Tiller", "VT 3", "Villager", "Garden tools > Kultivatori"],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.createProducts.map((p) => p.categoryId)).toEqual(["c2", "c2", "c2"]);
+  });
+
+  it("updates an existing category found by its English name instead of creating a new one", () => {
+    const result = planWith([
+      sheet("Categories", [
+        ["Brand", "Category", "Description"],
+        ["Villager", "Garden tools > Cultivators", "Tillers"],
+      ]),
+    ]);
+    expect(result.operations.createCategories).toEqual([]);
+    expect(result.operations.updateCategories).toEqual([{ id: "c2", data: { description: "Tillers" } }]);
+  });
+});
+
+describe("main import: webshop codes", () => {
+  const webshops: Snapshot["webshops"] = [
+    { id: "w1", name: "Webshop SI", countryCodes: ["SI"] },
+    { id: "w2", name: "Webshop RS", countryCodes: ["RS", "ME"] },
+  ];
+  const planWith = (sheets: Sheet[]) => {
+    const data = snapshot();
+    data.webshops = webshops;
+    const first = parseSheets(sheets);
+    const withCodes = productWebshopCodes(first.parsed, data.webshops);
+    const result = buildPlan(withCodes.parsed, data, { replaceLists: false });
+    result.issues.unshift(...first.issues, ...withCodes.issues);
+    return result;
+  };
+  const links = (result: ReturnType<typeof planWith>) => result.operations.upsertWebshopLinks.map((l) => [l.partNumber, l.webshopId, l.articleCode]);
+
+  it("reads Code RS / Code SI columns on the Parts and Product parts sheets", () => {
+    const result = planWith([
+      sheet("Parts", [
+        ["Part number", "Name", "Code RS", "Code SI"],
+        ["B-1", "Spring", "RS-B1", ""],
+      ]),
+      sheet("Product parts", [
+        ["Article number", "Position", "Part number", "Code SI"],
+        ["100", "3", "A-2", "SI-A2"],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(links(result)).toEqual([
+      ["B-1", "w2", "RS-B1"],
+      ["A-2", "w1", "SI-A2"],
+    ]);
+  });
+
+  it("puts Code RS, BA and SI columns in the Parts and Product parts sheets", () => {
+    expect(mapHeaders("parts", ["Part number", "Code RS", "Šifra BA", "SI code"])).toEqual(["partNumber", "webshop:rs", "webshop:ba", "webshop:si"]);
+  });
+
+  it("accepts the country of the webshop in the Webshop codes sheet", () => {
+    const result = planWith([
+      sheet("Webshop codes", [
+        ["Part number", "Webshop", "Code"],
+        ["A-1", "SI", "SI-1"],
+        ["A-2", "rs", "RS-2"],
+        ["A-2", "Webshop SI", "SI-2"],
+        ["A-1", "HU", "HU-1"],
+      ]),
+    ]);
+    expect(links(result)).toEqual([
+      ["A-2", "w2", "RS-2"],
+      ["A-2", "w1", "SI-2"],
+    ]);
+    expect(result.issues.map((i) => [i.row, i.message.split(".")[0]])).toEqual([[5, 'Webshop "HU" not found']]);
+  });
+
+  it("asks for the webshop name when a country has more than one webshop", () => {
+    const data = snapshot();
+    data.webshops = [...webshops, { id: "w3", name: "Second RS", countryCodes: ["RS"] }];
+    const first = parseSheets([sheet("Webshop codes", [["Part number", "Webshop", "Code"], ["A-1", "RS", "X"]])]);
+    const result = buildPlan(first.parsed, data, { replaceLists: false });
+    expect(result.issues.map((i) => i.message)).toEqual(["More than one webshop for RS: Webshop RS, Second RS. Write the webshop name."]);
+  });
+});

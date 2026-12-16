@@ -1,10 +1,11 @@
 // Šablon za uvoz: Excel sa po jednim listom za svaku vrstu podataka i listom "Instructions".
 import "server-only";
 import ExcelJS from "exceljs";
-import { KINDS } from "./columns";
+import { KINDS, WEBSHOP_KEY } from "./columns";
 
 /** Kolone sa šiframa su tekstualne, da Excel ne skine nule sa početka (0012 → 12). */
 const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber", "compatibleProducts"]);
+const isTextColumn = (key: string) => TEXT_COLUMNS.has(key) || key.startsWith(WEBSHOP_KEY);
 
 export async function buildTemplate(): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
@@ -20,7 +21,8 @@ export async function buildTemplate(): Promise<Uint8Array> {
     "Existing products are matched by article number, parts by part number. Nothing is imported until you check the preview and confirm.",
     "If any row has an error, nothing is imported. Fix the file and upload it again.",
     "New products and new revisions are created as drafts: publish them in the admin panel.",
-    'Categories: write the path for a subcategory, e.g. "Garden tools > Cultivators". Missing levels are created.',
+    'Categories: write the Serbian name, or the path for a subcategory, e.g. "Baštenski alati > Kultivatori". The English or Slovenian name also finds an existing category. Missing levels are created.',
+    'Webshop codes: in the Parts and Product parts sheets, columns "Code RS", "Code BA" and "Code SI" link the part to the webshop of that country (set in Admin > Webshops). Add a column like "Code <webshop name>" for any other webshop. In the Webshop codes sheet, Webshop can be the webshop name or the country (RS, BA, SI).',
     'Translations: columns ending in EN and SI (e.g. "Name EN", "Description SI") hold the English and Slovenian text. Where a translation is empty, the Serbian text is shown.',
     "Sheets are imported in this order: Brands, Categories, Products, Parts, Product parts, Webshop codes. A later sheet can use what an earlier one creates.",
     "",
@@ -44,7 +46,7 @@ export async function buildTemplate(): Promise<Uint8Array> {
       header: column.label,
       key: column.key,
       width: Math.max(14, column.label.length + 4),
-      style: TEXT_COLUMNS.has(column.key) ? { numFmt: "@" } : {},
+      style: isTextColumn(column.key) ? { numFmt: "@" } : {},
     }));
     sheet.getRow(1).font = { bold: true };
   }
@@ -53,28 +55,19 @@ export async function buildTemplate(): Promise<Uint8Array> {
   return new Uint8Array(buffer as ArrayBuffer);
 }
 
-/** Zemlje za kolone "Code RS"... u šablonu za uvoz sa stranice uređaja. */
-const WEBSHOP_COUNTRIES = ["RS", "BA", "SI"];
-
 /** Šablon za uvoz sa stranice uređaja: jedan list sa listom delova, bez šifre artikla. */
 export async function buildProductPartsTemplate(): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Service Portal";
   const kind = KINDS.find((k) => k.kind === "productParts")!;
-  const codeColumns = WEBSHOP_COUNTRIES.map((country) => ({
-    key: `code${country}`,
-    label: `Code ${country}`,
-    required: false,
-    help: `Code of the part on the ${country} webshop. Empty = keep the current code.`,
-  }));
-  const columns = [...kind.columns.filter((c) => c.key !== "articleNumber"), ...codeColumns];
+  const columns = kind.columns.filter((c) => c.key !== "articleNumber");
 
   const sheet = workbook.addWorksheet(kind.sheetName, { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.columns = columns.map((column) => ({
     header: column.label,
     key: column.key,
     width: Math.max(14, column.label.length + 4),
-    style: TEXT_COLUMNS.has(column.key) || column.key.startsWith("code") ? { numFmt: "@" } : {},
+    style: isTextColumn(column.key) ? { numFmt: "@" } : {},
   }));
   sheet.getRow(1).font = { bold: true };
 

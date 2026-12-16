@@ -1372,9 +1372,9 @@ export default {
     "Naziv brenda (iz portala ili sa lista Brands).",
     "Ime blagovne znamke (iz portala ali z lista Brands).",
   ],
-  "Name, or path for a subcategory: \"Garden tools > Cultivators\". Missing levels of the path are created.": [
-    "Naziv, ili putanja za podkategoriju: \"Garden tools > Cultivators\". Nivoi putanje koji nedostaju se prave.",
-    "Ime ali pot za podkategorijo: \"Garden tools > Cultivators\". Manjkajoče ravni poti se ustvarijo.",
+  "Name, or path for a subcategory: \"Baštenski alati > Kultivatori\". An existing category is also found by its English or Slovenian name. Missing levels of the path are created.": [
+    "Naziv, ili putanja za podkategoriju: \"Baštenski alati > Kultivatori\". Postojeća kategorija se pronalazi i po engleskom ili slovenačkom nazivu. Nivoi putanje koji nedostaju se prave.",
+    "Ime ali pot za podkategorijo: \"Baštenski alati > Kultivatori\". Obstoječa kategorija se najde tudi po angleškem ali slovenskem imenu. Manjkajoče ravni poti se ustvarijo.",
   ],
   "Part of the link. Made from the name if empty. Used only for new categories.": [
     "Deo linka. Pravi se od naziva ako je prazno. Koristi se samo za nove kategorije.",
@@ -1389,9 +1389,9 @@ export default {
     "Naziv brenda. Obavezno za nove uređaje.",
     "Ime blagovne znamke. Obvezno za nove naprave.",
   ],
-  "Category of the brand, by name or path (e.g. \"Garden tools > Cultivators\"). Required for new products; for an existing product it becomes the main category.": [
-    "Kategorija brenda, po nazivu ili putanji (npr. \"Garden tools > Cultivators\"). Obavezno za nove uređaje; za postojeći uređaj postaje glavna kategorija.",
-    "Kategorija blagovne znamke, po imenu ali poti (npr. \"Garden tools > Cultivators\"). Obvezno za nove naprave; za obstoječo napravo postane glavna kategorija.",
+  "Category of the brand, by name or path (e.g. \"Baštenski alati > Kultivatori\"); the English or Slovenian name works too. Required for new products; for an existing product it becomes the main category.": [
+    "Kategorija brenda, po nazivu ili putanji (npr. \"Baštenski alati > Kultivatori\"); može i engleski ili slovenački naziv. Obavezno za nove uređaje; za postojeći uređaj postaje glavna kategorija.",
+    "Kategorija blagovne znamke, po imenu ali poti (npr. \"Baštenski alati > Kultivatori\"); deluje tudi angleško ali slovensko ime. Obvezno za nove naprave; za obstoječo napravo postane glavna kategorija.",
   ],
   "8, 12, 13 or 14 digits.": ["8, 12, 13 ili 14 cifara.", "8, 12, 13 ali 14 števk."],
   "Active or Discontinued.": ["Active ili Discontinued.", "Active ali Discontinued."],
@@ -1423,9 +1423,17 @@ export default {
     "Potrebno samo za dele, ki še ne obstajajo.",
   ],
   "Whole number, 1 if empty.": ["Ceo broj, 1 ako je prazno.", "Celo število, 1, če je prazno."],
-  "Webshop name, exactly as in Admin > Webshops.": [
-    "Naziv webshopa, tačno kao u Admin > Webshopovi.",
-    "Ime spletne trgovine, točno kot v Admin > Spletne trgovine.",
+  "Webshop name as in Admin > Webshops, or the country of the webshop: RS, BA or SI.": [
+    "Naziv webshopa kao u Admin > Webshopovi, ili zemlja webshopa: RS, BA ili SI.",
+    "Ime spletne trgovine kot v Admin > Spletne trgovine ali država spletne trgovine: RS, BA ali SI.",
+  ],
+  "Code of the part on the webshop of this country (set in Admin > Webshops). Empty = keep the current code.": [
+    "Šifra dela na webshopu ove zemlje (podešava se u Admin > Webshopovi). Prazno = ostaje trenutna šifra.",
+    "Šifra dela v spletni trgovini te države (nastavi se v Admin > Spletne trgovine). Prazno = ostane trenutna šifra.",
+  ],
+  "More than one webshop for {value}: {list}. Write the webshop name.": [
+    "Više webshopova za {value}: {list}. Upišite naziv webshopa.",
+    "Več spletnih trgovin za {value}: {list}. Vpišite ime spletne trgovine.",
   ],
   "Code of the part on that webshop.": ["Šifra dela na tom webshopu.", "Šifra dela v tej spletni trgovini."],
   "Exact link to the product. Empty = link from the webshop template.": [

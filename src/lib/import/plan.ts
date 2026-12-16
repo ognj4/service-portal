@@ -3,7 +3,7 @@
 // Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
 import { MAX_COMPATIBLE_PRODUCTS, splitCodeList } from "@/lib/parts/compatibility";
-import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, type ImportKind } from "./columns";
+import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, WEBSHOP_KEY, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
 // Ulaz
@@ -165,7 +165,7 @@ export function parseSheets(sheets: Sheet[]): { parsed: ParsedSheet[]; issues: I
     }
     seenKinds.set(kind, sheet.name);
 
-    const keys = mapHeaders(kind, headers);
+    const keys = mapImportHeaders(kind, headers);
     const def = KIND_BY_NAME[kind];
     const ignored = headers.filter((h, i) => h && !keys[i]);
     if (ignored.length) {
@@ -211,11 +211,7 @@ export function parseProductPartsSheet(sheets: Sheet[], articleNumber: string): 
 
   const [header, ...data] = sheet.rows;
   const headers = header.cells.map((c) => c.trim());
-  // Kolone "Code RS", "Šifra BA", "SI code"...: šifra dela na webshopu te zemlje (ili webshopa tog naziva).
-  const keys = mapHeaders("productParts", headers).map((key, i) => {
-    const target = key ? null : webshopColumnTarget(headers[i]);
-    return target ? `${WEBSHOP_KEY}${target}` : key;
-  });
+  const keys = mapImportHeaders("productParts", headers);
   const ignored = headers.filter((h, i) => h && !keys[i]);
   if (ignored.length) issues.push({ sheet: sheet.name, row: header.row, level: "warning", message: `Columns not used: ${ignored.join(", ")}.` });
   if (!keys.includes("partNumber")) {
@@ -235,7 +231,24 @@ export function parseProductPartsSheet(sheets: Sheet[], articleNumber: string): 
   return { parsed: [{ name: sheet.name, kind: "productParts", rows }], issues };
 }
 
-const WEBSHOP_KEY = "webshop:";
+/** Listovi na kojima kolone "Code RS", "Code <naziv webshopa>"... upisuju šifru dela na webshopu. */
+const SHEETS_WITH_WEBSHOP_CODES: ImportKind[] = ["parts", "productParts"];
+
+/**
+ * Kolone lista kao mapHeaders, a na listovima Parts i Product parts i kolone sa šiframa za webshopove:
+ * "Code RS", "Šifra BA", "SI code" (zemlja webshopa) ili "Code <naziv webshopa>".
+ */
+function mapImportHeaders(kind: ImportKind, headers: string[]): (string | null)[] {
+  const keys = mapHeaders(kind, headers);
+  if (!SHEETS_WITH_WEBSHOP_CODES.includes(kind)) return keys;
+  return keys.map((key, i) => {
+    if (key) return key;
+    const target = webshopColumnTarget(headers[i]);
+    const webshopKey = target ? `${WEBSHOP_KEY}${target}` : null;
+    return webshopKey && !keys.includes(webshopKey) ? webshopKey : null;
+  });
+}
+
 const CODE_WORDS = ["webshopcode", "webshopsifra", "sifrawebshop", "code", "sifra"];
 
 /** "Code RS" / "Šifra BA" / "SI code" → "rs" / "ba" / "si"; null ako kolona nije šifra za webshop. */
@@ -249,15 +262,15 @@ export function webshopColumnTarget(header: string): string | null {
 }
 
 /**
- * Kolone sa šiframa za webshopove iz uvoza sa stranice uređaja pretvara u list "Webshop codes",
- * pa ih uvozi isti kod kao opšti uvoz. Kolona se vezuje za webshop po zemlji ("Code RS") ili nazivu.
+ * Kolone sa šiframa za webshopove (listovi Parts i Product parts) pretvara u list "Webshop codes",
+ * pa ih uvozi isti kod kao list Webshop codes. Kolona se vezuje za webshop po zemlji ("Code RS") ili nazivu.
  * Prazna ćelija ne menja ništa.
  */
 export function productWebshopCodes(parsed: ParsedSheet[], webshops: Snapshot["webshops"]): { parsed: ParsedSheet[]; issues: Issue[] } {
   const issues: Issue[] = [];
   const result: ParsedSheet[] = [...parsed];
   for (const sheet of parsed) {
-    if (sheet.kind !== "productParts") continue;
+    if (!SHEETS_WITH_WEBSHOP_CODES.includes(sheet.kind)) continue;
     const targets = [...new Set(sheet.rows.flatMap((r) => Object.keys(r.values).filter((k) => k.startsWith(WEBSHOP_KEY))))].map((k) => k.slice(WEBSHOP_KEY.length));
     const shopByTarget = new Map<string, string>();
     for (const target of targets) {
@@ -496,6 +509,14 @@ export function splitPath(value: string): string[] {
     .filter(Boolean);
 }
 
+type CategoryNames = { name: string; nameEn?: string | null; nameSl?: string | null };
+
+/** Kategorija se prepoznaje po srpskom nazivu, a i po engleskom ili slovenačkom prevodu. */
+function categoryNameMatches(category: CategoryNames, value: string): boolean {
+  const v = lower(value);
+  return [category.name, category.nameEn, category.nameSl].some((n) => !!n && lower(n) === v);
+}
+
 function findBrand(ctx: Ctx, value: string) {
   return ctx.brands.find((b) => lower(b.name) === lower(value)) ?? ctx.brands.find((b) => b.slug === lower(value));
 }
@@ -605,9 +626,10 @@ function planCategories(ctx: Ctx) {
     if (brand && errors.ok) {
       let parentId: string | null = null;
       for (const name of path) {
-        const found: Snapshot["brands"][number]["categories"][number] | undefined = brand.categories.find(
-          (c) => c.parentId === parentId && lower(c.name) === lower(name),
-        );
+        // Prvo po srpskom nazivu, pa po prevodu ("Cultivators" pronalazi "Kultivatori").
+        const siblings = brand.categories.filter((c) => c.parentId === parentId);
+        const found: Snapshot["brands"][number]["categories"][number] | undefined =
+          siblings.find((c) => lower(c.name) === lower(name)) ?? siblings.find((c) => categoryNameMatches(c, name));
         levels.push({ name, existing: found });
         if (!found) break;
         parentId = found.id;
@@ -670,17 +692,21 @@ function planCategories(ctx: Ctx) {
 
 function findCategory(brand: Snapshot["brands"][number], value: string): { id?: string; error?: string } {
   const byId = new Map(brand.categories.map((c) => [c.id, c]));
-  const matches = (c: { name: string; slug: string }, part: string) => lower(c.name) === lower(part) || c.slug === lower(part);
   const path = splitPath(value);
-  const candidates = brand.categories.filter((c) => {
-    // Putanja se poklapa odozdo nagore: poslednji deo je sama kategorija, pre njega roditelji.
-    let current: typeof c | undefined = c;
-    for (let i = path.length - 1; i >= 0; i--) {
-      if (!current || !matches(current, path[i])) return false;
-      current = current.parentId ? byId.get(current.parentId) : undefined;
-    }
-    return true;
-  });
+  type Category = Snapshot["brands"][number]["categories"][number];
+  const byPath = (matches: (c: Category, part: string) => boolean) =>
+    brand.categories.filter((c) => {
+      // Putanja se poklapa odozdo nagore: poslednji deo je sama kategorija, pre njega roditelji.
+      let current: Category | undefined = c;
+      for (let i = path.length - 1; i >= 0; i--) {
+        if (!current || !matches(current, path[i])) return false;
+        current = current.parentId ? byId.get(current.parentId) : undefined;
+      }
+      return true;
+    });
+  // Prvo po srpskom nazivu ili adresi, pa i po engleskom ili slovenačkom nazivu.
+  const bySerbianName = byPath((c, part) => lower(c.name) === lower(part) || c.slug === lower(part));
+  const candidates = bySerbianName.length ? bySerbianName : byPath((c, part) => categoryNameMatches(c, part) || c.slug === lower(part));
   if (candidates.length === 1) return { id: candidates[0].id };
   if (candidates.length === 0) return { error: `Category "${value}" not found in brand ${brand.name}.` };
   return { error: `Category "${value}" exists more than once in brand ${brand.name}. Write the path, e.g. "Program > ${path.at(-1)}".` };
@@ -1027,13 +1053,15 @@ function planWebshopCodes(ctx: Ctx) {
     const v = row.values;
     const errors = rowErrors(ctx, row);
     const partNumber = normalizePartNumber(v.partNumber ?? "");
-    const shop = v.webshop ? ctx.snapshot.webshops.find((w) => lower(w.name) === lower(v.webshop)) : undefined;
+    const found = v.webshop ? findWebshop(ctx.snapshot.webshops, v.webshop) : [];
+    const shop = found.length === 1 ? found[0] : undefined;
     const code = v.code ?? "";
 
     if (!partNumber) errors.add("Part number is empty.");
     else if (!ctx.partExists(partNumber)) errors.add(`Part ${partNumber} not found. Add it to the Parts sheet or the portal.`);
     if (!v.webshop) errors.add("Webshop is empty.");
-    else if (!shop) errors.add(`Webshop "${v.webshop}" not found. Webshops: ${shopNames}.`);
+    else if (found.length === 0) errors.add(`Webshop "${v.webshop}" not found. Webshops: ${shopNames}.`);
+    else if (!shop) errors.add(`More than one webshop for ${v.webshop}: ${found.map((w) => w.name).join(", ")}. Write the webshop name.`);
     if (!code) errors.add("Code is empty.");
     else if (code.length > 100) errors.add("Code is too long (max 100 characters).");
     const url = optionalText(v.url, 1000, "URL", errors);
@@ -1069,6 +1097,13 @@ function planWebshopCodes(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `${partNumber} on ${shop!.name}: code ${code}` });
     }
   }
+}
+
+/** Webshop po nazivu, a ako nema takvog naziva, po zemlji (RS, BA, SI). Više rezultata: zemlja ima više webshopova. */
+function findWebshop(webshops: Snapshot["webshops"], value: string): Snapshot["webshops"] {
+  const byName = webshops.filter((w) => lower(w.name) === lower(value));
+  if (byName.length) return byName.slice(0, 1);
+  return webshops.filter((w) => (w.countryCodes ?? []).some((c) => lower(c) === lower(value)));
 }
 
 /** Da li plan sme da se izvrši: nema grešaka i ima bar jednu izmenu. */
