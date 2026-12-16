@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { DRAWING_FIELDS, DrawingSchema } from "@/lib/drawings/drawings";
-import { MAX_SVG_BYTES, sanitizeSvg, svgPositions } from "@/lib/drawings/svg";
+import { MAX_SVG_BYTES, cleanSvg } from "@/lib/drawings/svg";
 import { releaseFile, storeDrawingSvg } from "@/lib/storage/files";
 
 type SvgUpload = { file: File; clean: string; positions: string[] };
@@ -18,9 +18,9 @@ async function readSvg(formData: FormData): Promise<SvgUpload | null | { error: 
   const svg = formData.get("svg");
   if (!(svg instanceof File) || svg.size === 0) return null;
   if (svg.size > MAX_SVG_BYTES) return { error: `${svg.name} is larger than 20 MB.` };
-  const clean = sanitizeSvg(await svg.text());
+  const clean = cleanSvg(await svg.text());
   if (!clean) return { error: `${svg.name} is not an SVG drawing. PDF drawings go to Documents as Exploded view.` };
-  return { file: svg, clean, positions: svgPositions(clean) };
+  return { file: svg, clean: clean.svg, positions: clean.positions };
 }
 
 async function checkRevision(productId: string, revisionId: string | null): Promise<boolean> {

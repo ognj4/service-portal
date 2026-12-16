@@ -3,7 +3,8 @@
 //   1. atribut data-position="12"
 //   2. id elementa kao "pos-12", "pos_12", "position12" ili "p12"
 //   3. tekst <text> koji je samo broj, npr. "12" ili "12a"
-// Radi i u browseru i na serveru (jsdom), jer koristi samo standardni DOM.
+// Pravila su u positionFromAttributes i positionFromText: browser ih primenjuje na DOM
+// (findPositionElements), a server na SVG dok ga čita pri uploadu (lib/drawings/svg.ts).
 
 const ID_PATTERN = /^(?:position|pos|p)[-_]?([0-9]{1,4}[a-z]?)$/i;
 const TEXT_PATTERN = /^[0-9]{1,4}[a-z]?$/i;
@@ -13,16 +14,25 @@ export function positionKey(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/** Pozicija iz atributa data-position ili id elementa, ili null. */
+export function positionFromAttributes(dataPosition: string | null | undefined, id: string | null | undefined): string | null {
+  if (dataPosition && dataPosition.trim()) return positionKey(dataPosition);
+  const match = id?.match(ID_PATTERN);
+  if (match) return positionKey(match[1]);
+  return null;
+}
+
+/** Pozicija iz teksta elementa <text> ("12", "12a"), ili null. */
+export function positionFromText(text: string): string | null {
+  const trimmed = text.trim();
+  return TEXT_PATTERN.test(trimmed) ? positionKey(trimmed) : null;
+}
+
 /** Pozicija koju element označava na crtežu, ili null. */
 export function elementPosition(el: Element): string | null {
-  const data = el.getAttribute("data-position");
-  if (data && data.trim()) return positionKey(data);
-  const match = el.getAttribute("id")?.match(ID_PATTERN);
-  if (match) return positionKey(match[1]);
-  if (el.localName === "text") {
-    const text = el.textContent?.trim() ?? "";
-    if (TEXT_PATTERN.test(text)) return positionKey(text);
-  }
+  const fromAttributes = positionFromAttributes(el.getAttribute("data-position"), el.getAttribute("id"));
+  if (fromAttributes) return fromAttributes;
+  if (el.localName === "text") return positionFromText(el.textContent ?? "");
   return null;
 }
 

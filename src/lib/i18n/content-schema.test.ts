@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RELATIONS, TRANSLATED } from "./content-schema";
 
-const schema = readFileSync(join(process.cwd(), "prisma/schema.prisma"), "utf8");
+// Na Windowsu git daje CRLF, pa redove svodimo na \n pre čitanja.
+const schema = readFileSync(join(process.cwd(), "prisma/schema.prisma"), "utf8").replace(/\r\n/g, "\n");
 const models = new Map([...schema.matchAll(/\nmodel (\w+) \{\n([\s\S]*?)\n\}/g)].map((m) => [m[1], m[2]]));
 
 describe("content translation schema", () => {
