@@ -2,7 +2,7 @@
 // servisere i admine) i filter po statusu, a uz to jedan od dva načina (tabovi, nikad oba odjednom):
 //   - po kategoriji dela: levo stablo pogon > grupa > podgrupa sa brojem delova,
 //   - po mašini: brend, kategorija uređaja i uređaj na koji deo odgovara.
-// Arhivirani delovi se ne vide.
+// Arhivirani delovi se ne vide. Uz svaki deo su dugmad ka webshopovima svih zemalja.
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
@@ -27,6 +27,8 @@ import { db as baseDb } from "@/lib/db";
 import { flattenTree, descendantIds } from "@/lib/catalog/category-tree";
 import { rollupCounts, visiblePartCategories } from "@/lib/parts/part-categories";
 import { PartCategoryNav } from "@/components/catalog/part-category-nav";
+import { ShopButtons } from "@/components/catalog/shop-buttons";
+import { shopLinksForParts } from "@/lib/webshops/queries";
 
 export const generateMetadata = () => pageMetadata("Spare parts");
 
@@ -156,6 +158,8 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       : [],
     group ? db.sparePart.count({ where: baseWhere }) : null,
   ]);
+  // Linkovi ka svim aktivnim webshopovima (sve zemlje); webshop zemlje korisnika je prvi.
+  const shopLinks = await shopLinksForParts(user.countryId, parts.map((p) => p.id));
   // Broj delova po kategoriji (sa podkategorijama); prazne kategorije se ne prikazuju.
   const totals = rollupCounts(partCategories, new Map(groupCounts.map((c) => [c.partCategoryId!, c._count._all])));
   // Put do izabrane kategorije ostaje vidljiv i kad u njoj nema delova za ostale filtere.
@@ -300,6 +304,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                     <th className="px-4 py-3 font-medium">{t("Name")}</th>
                     <th className="px-4 py-3 font-medium">{t("Fits")}</th>
                     <th className="px-4 py-3 font-medium">{t("Status")}</th>
+                    <th className="px-4 py-3 text-right font-medium">{t("Webshop")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -359,6 +364,9 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                         </td>
                         <td className="px-4 py-3">
                           <PartStatusBadge status={part.status} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <ShopButtons links={shopLinks[part.id] ?? []} title={(shop) => t("Buy on {shop}", { shop })} />
                         </td>
                       </tr>
                     );
