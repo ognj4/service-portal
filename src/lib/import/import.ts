@@ -27,7 +27,7 @@ const PREVIEW_LIMIT = 500;
 export type ImportScope = { articleNumber: string };
 
 async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Promise<Snapshot> {
-  const [brands, products, parts, supersessions, webshops, webshopLinks] = await Promise.all([
+  const [brands, products, parts, supersessions, webshops, webshopLinks, partCategories] = await Promise.all([
     db.brand.findMany({
       select: {
         id: true,
@@ -98,6 +98,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
         supersessionNote: true,
         replacedBy: { select: { partNumber: true } },
         compatibleWith: true,
+        partCategoryId: true,
       },
     }),
     db.sparePart.findMany({
@@ -109,6 +110,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
       where: { part: { partNumber: { in: partNumbers, mode: "insensitive" } } },
       select: { webshopId: true, articleCode: true, url: true, externalId: true, part: { select: { partNumber: true } } },
     }),
+    db.partCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, nameSl: true, sortOrder: true, status: true } }),
   ]);
 
   // Šifre delova su u portalu velikim slovima, ali stariji unosi možda nisu: poredimo velikim.
@@ -127,6 +129,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
     supersessions: supersessions.map((p) => [up(p.partNumber), up(p.replacedBy!.partNumber)]),
     webshops: webshops.map(({ countries, ...w }) => ({ ...w, countryCodes: countries.map((c) => c.code) })),
     webshopLinks: webshopLinks.map(({ part, ...l }) => ({ ...l, partNumber: up(part.partNumber) })),
+    partCategories,
   };
 }
 

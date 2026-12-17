@@ -25,6 +25,7 @@ export async function buildTemplate(): Promise<Uint8Array> {
     'Webshop codes: in the Parts and Product parts sheets, columns "Code RS", "Code BA" and "Code SI" link the part to the webshop of that country (set in Admin > Webshops). Add a column like "Code <webshop name>" for any other webshop. In the Webshop codes sheet, Webshop can be the webshop name or the country (RS, BA, SI).',
     'Translations: columns ending in RS hold the Serbian text, columns ending in EN and SI (e.g. "Name EN", "Part name SI", "Description SI") the English and Slovenian text. Where a translation is empty, the Serbian text is shown.',
     'Compatible with: in the Parts and Product parts sheets, free text with the devices the part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.',
+    'Part category: in the Parts sheet, the category from Admin > Part categories as a path, e.g. "Motorni > Filteri > Filteri vazduha". Use the last level (subgroup). The name alone is enough when it is unique. "-" removes the category.',
     "Sheets are imported in this order: Brands, Categories, Products, Parts, Product parts, Webshop codes. A later sheet can use what an earlier one creates.",
     "",
   ];

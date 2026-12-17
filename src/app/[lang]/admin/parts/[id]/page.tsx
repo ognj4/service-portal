@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { deletePart, savePart } from "../actions";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { PartForm } from "@/components/admin/part-form";
+import { partCategorySelectOptions } from "../../part-categories/options";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { SingleImageField } from "@/components/admin/single-image-field";
 import { PartWebshopLinks } from "@/components/admin/part-webshop-links";
@@ -146,6 +147,7 @@ async function Part({ params }: { params: Props["params"] }) {
             replacementPartNumber: part.replacedBy?.partNumber ?? "",
           }}
           cancelHref="/admin/parts"
+          categoryOptions={await partCategorySelectOptions()}
         />
 
         <Collapsible

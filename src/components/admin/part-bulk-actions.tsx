@@ -1,10 +1,10 @@
 "use client";
 // Masovni izbor u listi delova: polje za označavanje u svakom redu, "označi sve na strani",
-// pa "svi koji odgovaraju filteru" (i na drugim stranama), i dugmad za status i brisanje.
+// pa "svi koji odgovaraju filteru" (i na drugim stranama), i dugmad za status, kategoriju dela i brisanje.
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
-import { Archive, CircleCheck, CircleSlash, Trash2, X } from "lucide-react";
+import { Archive, CircleCheck, CircleSlash, ListTree, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { deleteParts, setPartsStatus, type PartBulkResult } from "@/app/[lang]/admin/parts/actions";
+import { deleteParts, setPartsCategory, setPartsStatus, type PartBulkResult } from "@/app/[lang]/admin/parts/actions";
 import type { PartAdminFilter } from "@/lib/parts/admin-filter";
 import type { PartStatus } from "@/generated/prisma/enums";
 import { useT } from "@/lib/i18n/client";
@@ -26,6 +26,9 @@ function useSelection(): Selection {
   return value;
 }
 
+/** Vrednost u izboru kategorije koja skida kategoriju sa delova. */
+const NONE = "__none";
+
 const checkboxClass = "size-4 cursor-pointer accent-primary align-middle";
 
 /** Stranica daje `key` sa filterom i brojem strane, pa nova strana ili novi filter kreće sa praznim izborom. */
@@ -33,12 +36,15 @@ export function PartBulkActions({
   pageIds,
   total,
   filter,
+  categoryOptions,
   children,
 }: {
   pageIds: string[];
   /** Broj delova koji odgovaraju filteru, na svim stranama. */
   total: number;
   filter: PartAdminFilter;
+  /** Kategorije delova sa celom putanjom; deo se stavlja samo u poslednji nivo (leaf). */
+  categoryOptions: { id: string; label: string; leaf: boolean }[];
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -46,6 +52,7 @@ export function PartBulkActions({
   const [allMatching, setAllMatching] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [categoryId, setCategoryId] = useState("");
 
   const selection = useMemo<Selection>(
     () => ({
@@ -76,11 +83,16 @@ export function PartBulkActions({
     setAllMatching(false);
   };
 
-  const run = (question: MessageKey, done: MessageKey, action: (target: Parameters<typeof deleteParts>[0]) => Promise<PartBulkResult>) => {
+  const run = (
+    question: MessageKey,
+    done: MessageKey,
+    action: (target: Parameters<typeof deleteParts>[0]) => Promise<PartBulkResult>,
+    vars: Record<string, string> = {},
+  ) => {
     const what = allMatching
       ? t("all parts that match the filter ({count})", { count: total })
       : t("selected parts ({count})", { count });
-    if (!window.confirm(t(question, { what }))) return;
+    if (!window.confirm(t(question, { what, ...vars }))) return;
     setMessage(null);
     startTransition(async () => {
       const result = await action(allMatching ? { filter } : { ids: [...selected] });
@@ -101,6 +113,16 @@ export function PartBulkActions({
 
   const status = (value: PartStatus, question: MessageKey, done: MessageKey) =>
     run(question, done, (target) => setPartsStatus(target, value));
+
+  const setCategory = () => {
+    if (!categoryId) return;
+    if (categoryId === NONE) {
+      run("Remove the category from {what}?", "Category removed: {count}.", (target) => setPartsCategory(target, null));
+      return;
+    }
+    const category = categoryOptions.find((o) => o.id === categoryId)?.label ?? "";
+    run("Put {what} in the category {category}?", "Category set: {count}.", (target) => setPartsCategory(target, categoryId), { category });
+  };
 
   return (
     <SelectionContext.Provider value={selection}>
@@ -126,6 +148,30 @@ export function PartBulkActions({
                 <Archive />
                 {t("Archive")}
               </Button>
+              <span className="flex items-center gap-1">
+                <label htmlFor="bulk-category" className="sr-only">
+                  {t("Part category")}
+                </label>
+                <select
+                  id="bulk-category"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                  disabled={pending}
+                  className="h-8 max-w-72 rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  <option value="">{t("Part category…")}</option>
+                  <option value={NONE}>{t("No category")}</option>
+                  {categoryOptions.map((option) => (
+                    <option key={option.id} value={option.id} disabled={!option.leaf}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <Button size="sm" variant="outline" disabled={pending || !categoryId} onClick={setCategory}>
+                  <ListTree />
+                  {t("Set category")}
+                </Button>
+              </span>
               <Button
                 size="sm"
                 variant="outline"

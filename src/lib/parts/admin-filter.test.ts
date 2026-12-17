@@ -17,6 +17,15 @@ describe("normalizePartFilter", () => {
   });
 });
 
+describe("part category filter", () => {
+  it("keeps the category and filters by the whole branch or by parts without a category", () => {
+    expect(normalizePartFilter({ category: " c1 " })).toEqual({ category: "c1" });
+    expect(partListWhere({ category: "c1" }, [], ["c1", "c2"])).toEqual({ AND: [{ partCategoryId: { in: ["c1", "c2"] } }] });
+    expect(partListWhere({ category: "c1" }, [])).toEqual({ AND: [{ partCategoryId: { in: ["c1"] } }] });
+    expect(partListWhere({ category: "none" }, [])).toEqual({ AND: [{ partCategoryId: null }] });
+  });
+});
+
 describe("partListWhere", () => {
   it("is empty without a filter", () => {
     expect(partListWhere({}, ["s1"])).toEqual({});

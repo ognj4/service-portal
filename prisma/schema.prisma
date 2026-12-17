@@ -540,11 +540,39 @@ model SparePart {
   updatedById String?
   updatedBy   User?   @relation("SparePartUpdatedBy", fields: [updatedById], references: [id])
 
+  // Kategorija dela (podgrupa iz stabla PartCategory), samo za pretragu na stranici "Svi delovi".
+  partCategoryId String?
+  partCategory   PartCategory? @relation(fields: [partCategoryId], references: [id], onDelete: SetNull)
+
   productParts ProductPart[]
   webshopLinks PartWebshopLink[]
 
   @@index([name])
   @@index([oemPartNumber])
+  @@index([partCategoryId])
+}
+
+// Kategorije rezervnih delova: posebno stablo, nezavisno od brendova i kategorija uređaja
+// (npr. Motorni > Filteri > Filteri vazduha). Vidi se samo na stranici "Svi delovi"; na uređaju
+// su delovi i dalje po crtežu. Iste grupe pod različitim pogonima su posebne kategorije.
+// parentId: null = prvi nivo (pogon). Admin može da doda, preimenuje, premesti i arhivira kategorije.
+model PartCategory {
+  id        String       @id @default(cuid())
+  name      String
+  nameEn    String? // prevod na engleski; prazno = prikazuje se srpski
+  nameSl    String? // prevod na slovenački; prazno = prikazuje se srpski
+  status    RecordStatus @default(ACTIVE)
+  sortOrder Int          @default(0) // manji broj = prikazuje se ranije
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  parentId String?
+  parent   PartCategory?  @relation("PartCategoryTree", fields: [parentId], references: [id])
+  children PartCategory[] @relation("PartCategoryTree")
+
+  parts SparePart[]
+
+  @@index([parentId])
 }
 
 // Deo u listi rezervnih delova uređaja (red tabele): pozicija sa crteža, deo i količina.

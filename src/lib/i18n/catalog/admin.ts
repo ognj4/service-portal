@@ -1901,4 +1901,43 @@ export default {
   ],
   "Message is too long.": ["Poruka je predugačka.", "Sporočilo je predolgo."],
   "Choose who gets it.": ["Izaberite kome ide.", "Izberite, komu je namenjeno."],
+  // Kategorije rezervnih delova
+  "New part category": ["Nova kategorija delova", "Nova kategorija delov"],
+  "Edit part category": ["Izmena kategorije delova", "Urejanje kategorije delov"],
+  "← All part categories": ["← Sve kategorije delova", "← Vse kategorije delov"],
+  "All part categories": ["Sve kategorije delova", "Vse kategorije delov"],
+  "Groups of spare parts for the All parts page: drive type, group and subgroup. On a device the parts stay listed by drawing.": [
+    "Grupe rezervnih delova za stranicu Svi delovi: pogon, grupa i podgrupa. Na uređaju delovi ostaju po crtežu.",
+    "Skupine rezervnih delov za stran Vsi deli: pogon, skupina in podskupina. Na napravi ostanejo deli razvrščeni po risbi.",
+  ],
+  "Parts without a category": ["Delovi bez kategorije", "Deli brez kategorije"],
+  "Enter the next category.": ["Unesite sledeću kategoriju.", "Vnesite naslednjo kategorijo."],
+  "None (top level, e.g. Petrol-powered)": ["Nema (prvi nivo, npr. Motorni)", "Brez (prva raven, npr. Motorni)"],
+  "Parts in {name} and its subcategories: {count}.": [
+    "Delova u kategoriji {name} (sa podkategorijama): {count}.",
+    "Delov v kategoriji {name} (s podkategorijami): {count}.",
+  ],
+  "Show parts": ["Prikaži delove", "Prikaži dele"],
+  "Only a category without subcategories and parts can be deleted. {name} has {subcategories} and {parts}. Move them first, or archive it instead.": [
+    "Može se obrisati samo kategorija bez podkategorija i delova. {name} ima {subcategories} i {parts}. Prvo ih premestite ili je arhivirajte.",
+    "Izbrisati je mogoče le kategorijo brez podkategorij in delov. {name} ima {subcategories} in {parts}. Najprej jih premaknite ali jo arhivirajte.",
+  ],
+  "{name} still has {count}. Move them to another category first, or archive it.": [
+    "{name} još ima {count}. Prvo ih premestite u drugu kategoriju ili je arhivirajte.",
+    "{name} še ima {count}. Najprej jih premaknite v drugo kategorijo ali jo arhivirajte.",
+  ],
+  "No category": ["Bez kategorije", "Brez kategorije"],
+  "Without category": ["Bez kategorije", "Brez kategorije"],
+  "Part category…": ["Kategorija dela…", "Kategorija dela…"],
+  "Set category": ["Postavi kategoriju", "Nastavi kategorijo"],
+  "Put {what} in the category {category}?": ["Staviti {what} u kategoriju {category}?", "Uvrstiti {what} v kategorijo {category}?"],
+  "Category set: {count}.": ["Kategorija postavljena: {count}.", "Kategorija nastavljena: {count}."],
+  "Remove the category from {what}?": ["Ukloniti kategoriju sa {what}?", "Odstraniti kategorijo z {what}?"],
+  "Category removed: {count}.": ["Kategorija uklonjena: {count}.", "Kategorija odstranjena: {count}."],
+  "Used only to find the part on the All parts page. On devices the part stays listed by drawing.": [
+    "Služi samo za pronalaženje dela na stranici Svi delovi. Na uređajima deo ostaje po crtežu.",
+    "Uporablja se samo za iskanje dela na strani Vsi deli. Na napravah ostane del razvrščen po risbi.",
+  ],
+  "Select the last level (subgroup), not a group.": ["Izaberite poslednji nivo (podgrupu), ne grupu.", "Izberite zadnjo raven (podskupino), ne skupine."],
+  "Select an existing category.": ["Izaberite postojeću kategoriju.", "Izberite obstoječo kategorijo."],
 } as const;

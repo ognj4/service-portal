@@ -105,4 +105,6 @@ export default {
   "from {year}": ["od {year}", "od {year}"],
   "until {year}": ["do {year}", "do {year}"],
   "Compatible with": ["Kompatibilno sa", "Združljivo z"],
+  "Part categories": ["Kategorije delova", "Kategorije delov"],
+  "Part category": ["Kategorija dela", "Kategorija dela"],
 } as const;

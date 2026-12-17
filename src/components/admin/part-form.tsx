@@ -1,5 +1,5 @@
 "use client";
-// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji (tekst), naziv, status, opis i zamenski deo.
+// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji (tekst), naziv, status, kategorija, opis i zamenski deo.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -26,6 +26,7 @@ type Initial = {
   replacementPartNumber?: string | null;
   supersessionNote?: string | null;
   compatibleWith?: string | null;
+  partCategoryId?: string | null;
   [translation: string]: unknown;
 };
 
@@ -35,10 +36,13 @@ export function PartForm({
   action: serverAction,
   initial = {},
   cancelHref,
+  categoryOptions,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   cancelHref: string;
+  /** Kategorije delova sa celom putanjom ("Motorni > Filteri > Filteri vazduha"). */
+  categoryOptions: { id: string; label: string; leaf: boolean }[];
 }) {
   const t = useT();
   const [state, action, pending] = useActionState(
@@ -60,6 +64,7 @@ export function PartForm({
     status: initial.status ?? "ACTIVE",
     replacementPartNumber: initial.replacementPartNumber ?? "",
     supersessionNote: initial.supersessionNote ?? "",
+    partCategoryId: initial.partCategoryId ?? "",
   };
 
   return (
@@ -123,6 +128,28 @@ export function PartForm({
               ))}
             </select>
           </div>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="partCategoryId">{t("Part category")}</Label>
+          <select
+            id="partCategoryId"
+            name="partCategoryId"
+            defaultValue={values.partCategoryId}
+            aria-invalid={errors.partCategoryId ? true : undefined}
+            className={`h-9 ${inputClass}`}
+          >
+            <option value="">{t("No category")}</option>
+            {categoryOptions.map((option) => (
+              // Kategorije sa podkategorijama se vide radi orijentacije; deo ide u podgrupu (poslednji nivo).
+              <option key={option.id} value={option.id} disabled={!option.leaf && option.id !== values.partCategoryId}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {errors.partCategoryId && <p className="text-sm text-destructive">{errors.partCategoryId.map((e) => t.raw(e)).join(" ")}</p>}
+          <p className="text-xs text-muted-foreground">
+            {t("Used only to find the part on the All parts page. On devices the part stays listed by drawing.")}
+          </p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="description">{t("Description (optional)")}</Label>

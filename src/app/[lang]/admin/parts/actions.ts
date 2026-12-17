@@ -14,6 +14,7 @@ import { partSlugs } from "@/lib/catalog/link-lookup";
 import type { PartStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { isPartStatus, normalizePartFilter, partListWhere, type PartAdminFilter } from "@/lib/parts/admin-filter";
+import { partCategoryBranch } from "../part-categories/options";
 
 /** Lanac zamena od dela nadole (deo, njegova zamena, zamena zamene...), najviše 100 koraka. */
 async function supersessionChain(startId: string) {
@@ -41,6 +42,13 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
 
   const before = id ? await db.sparePart.findUnique({ where: { id } }) : null;
   if (id && !before) return { message: "This part no longer exists.", values };
+
+  // Deo ide u poslednji nivo stabla (podgrupu). Kategorija koju deo već ima ostaje i ako je u međuvremenu dobila podkategorije.
+  if (data.partCategoryId && data.partCategoryId !== before?.partCategoryId) {
+    const category = await db.partCategory.findUnique({ where: { id: data.partCategoryId }, select: { _count: { select: { children: true } } } });
+    if (!category) return { errors: { partCategoryId: ["Select an existing category."] }, values };
+    if (category._count.children > 0) return { errors: { partCategoryId: ["Select the last level (subgroup), not a group."] }, values };
+  }
 
   const taken = await db.sparePart.findFirst({
     where: { partNumber: { equals: data.partNumber, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
@@ -75,12 +83,13 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
         });
   });
 
-  const summary = (p: { partNumber: string; name: string; status: string; replacedById: string | null; compatibleWith: string | null }) => ({
+  const summary = (p: { partNumber: string; name: string; status: string; replacedById: string | null; compatibleWith: string | null; partCategoryId: string | null }) => ({
     partNumber: p.partNumber,
     name: p.name,
     status: p.status,
     replacedById: p.replacedById,
     compatibleWith: p.compatibleWith,
+    partCategoryId: p.partCategoryId,
   });
   await writeAudit({
     action: id ? "UPDATE" : "CREATE",
@@ -93,6 +102,7 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   });
 
   revalidatePath("/admin/parts");
+  revalidatePath("/parts", "layout");
   // "Save & add next": odmah prazna forma za sledeći deo, sa porukom koji je deo sačuvan.
   if (formData.get("next") === "new") redirect(`/admin/parts/new?saved=${part.id}`);
   redirect(`/admin/parts/${part.id}`);
@@ -176,8 +186,12 @@ async function bulkWhere(target: PartBulkTarget): Promise<{ where?: Prisma.Spare
     if (ids.length > BULK_LIMIT) return { error: `At most ${BULK_LIMIT} parts at once.` };
     return { where: { id: { in: ids } } };
   }
-  const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
-  return { where: partListWhere(normalizePartFilter(target.filter ?? {}), shops.map((s) => s.id)) };
+  const filter = normalizePartFilter(target.filter ?? {});
+  const [shops, categoryIds] = await Promise.all([
+    db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } }),
+    partCategoryBranch(filter.category),
+  ]);
+  return { where: partListWhere(filter, shops.map((s) => s.id), categoryIds) };
 }
 
 /**
@@ -268,4 +282,54 @@ export async function deleteParts(target: PartBulkTarget): Promise<PartBulkResul
   revalidatePath("/admin/parts", "layout");
   revalidatePath("/parts", "layout");
   return { changed: removable.length, skipped };
+}
+
+/**
+ * Masovno postavljanje kategorije dela (podgrupe). null skida kategoriju.
+ * Delovi koji već imaju tu kategoriju se preskaču; za svaki promenjeni ide red u audit log.
+ */
+export async function setPartsCategory(target: PartBulkTarget, categoryId: string | null): Promise<PartBulkResult> {
+  const actor = await requireAdmin();
+  if (categoryId !== null) {
+    const category = typeof categoryId === "string" ? await db.partCategory.findUnique({ where: { id: categoryId }, select: { _count: { select: { children: true } } } }) : null;
+    if (!category) return { error: "Select an existing category." };
+    if (category._count.children > 0) return { error: "Select the last level (subgroup), not a group." };
+  }
+  const { where, error } = await bulkWhere(target);
+  if (!where) return { error };
+
+  const parts = await db.sparePart.findMany({
+    where: { AND: [where, categoryId === null ? { partCategoryId: { not: null } } : { OR: [{ partCategoryId: null }, { partCategoryId: { not: categoryId } }] }] },
+    select: { id: true, partCategoryId: true },
+    take: BULK_LIMIT + 1,
+  });
+  if (parts.length > BULK_LIMIT) return { error: `More than ${BULK_LIMIT} parts match. Narrow the filter.` };
+  if (parts.length === 0) return { changed: 0 };
+
+  const ipAddress = await clientIp();
+  for (let i = 0; i < parts.length; i += BULK_CHUNK) {
+    const chunk = parts.slice(i, i + BULK_CHUNK);
+    await db.$transaction([
+      db.sparePart.updateMany({
+        where: { id: { in: chunk.map((p) => p.id) } },
+        data: { partCategoryId: categoryId, updatedById: actor.id },
+      }),
+      db.auditLog.createMany({
+        data: chunk.map((p) => ({
+          action: "UPDATE" as const,
+          entityType: "SparePart",
+          entityId: p.id,
+          actorId: actor.id,
+          before: { partCategoryId: p.partCategoryId },
+          after: { partCategoryId: categoryId },
+          ipAddress,
+        })),
+      }),
+    ]);
+  }
+
+  revalidatePath("/admin/parts", "layout");
+  revalidatePath("/admin/part-categories", "layout");
+  revalidatePath("/parts", "layout");
+  return { changed: parts.length };
 }

@@ -1,6 +1,6 @@
 "use client";
-// Stablo kategorija jednog brenda u adminu. Kategorije sa podkategorijama se skupljaju i
-// proširuju klikom; na početku se vide samo kategorije prvog nivoa.
+// Stablo kategorija jednog brenda u adminu (i stablo kategorija delova). Kategorije sa podkategorijama
+// se skupljaju i proširuju klikom; na početku se vide samo kategorije prvog nivoa.
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -9,15 +9,18 @@ import { Button } from "@/components/ui/button";
 import { MoveButtons } from "@/components/admin/move-buttons";
 import { RecordStatusBadge } from "@/components/admin/record-status-badge";
 import { useT } from "@/lib/i18n/client";
+import type { PluralKey } from "@/lib/i18n/translate";
 
 export type CategoryTreeRow = {
   id: string;
   parentId: string | null;
   name: string;
-  slug: string;
+  /** Adresa kategorije; bez nje (kategorije delova) kolona se ne prikazuje. */
+  slug?: string;
   depth: number;
   status: "ACTIVE" | "ARCHIVED";
   childCount: number;
+  /** Broj uređaja (kategorije uređaja) ili delova (kategorije delova). */
   productCount: number;
   moveUp?: () => Promise<void>;
   moveDown?: () => Promise<void>;
@@ -28,12 +31,18 @@ export function CategoryTree({
   brandArchived,
   newCategoryHref,
   rows,
+  basePath = "/admin/categories",
+  countKey = "{n} devices",
 }: {
   brandName: string;
   brandArchived: boolean;
   newCategoryHref: string;
   rows: CategoryTreeRow[];
+  /** Admin adresa kategorija: <basePath>/<id> i <basePath>/<id>/new. */
+  basePath?: string;
+  countKey?: PluralKey;
 }) {
+  const showSlug = rows.some((r) => r.slug !== undefined);
   const t = useT();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [brandOpen, setBrandOpen] = useState(true);
@@ -116,7 +125,7 @@ export function CategoryTree({
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">{t("Name")}</th>
-                  <th className="px-4 py-3 font-medium">{t("Address")}</th>
+                  {showSlug && <th className="px-4 py-3 font-medium">{t("Address")}</th>}
                   <th className="px-4 py-3 font-medium">{t("Order")}</th>
                   <th className="px-4 py-3 font-medium">{t("Status")}</th>
                   <th className="px-4 py-3" />
@@ -168,7 +177,7 @@ export function CategoryTree({
                             <span className="w-6" aria-hidden />
                           )}
                           <Link
-                            href={`/admin/categories/${row.id}`}
+                            href={`${basePath}/${row.id}`}
                             className={
                               row.depth === 0
                                 ? "font-semibold hover:underline"
@@ -188,14 +197,16 @@ export function CategoryTree({
                           )}
                           {row.productCount > 0 && (
                             <span className="text-xs text-muted-foreground">
-                              · {t.n(row.productCount, "{n} devices")}
+                              · {t.n(row.productCount, countKey)}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-2 font-mono text-xs">
-                        {row.slug}
-                      </td>
+                      {showSlug && (
+                        <td className="px-4 py-2 font-mono text-xs">
+                          {row.slug}
+                        </td>
+                      )}
                       <td className="px-4 py-2">
                         <MoveButtons
                           up={row.moveUp}
@@ -208,7 +219,7 @@ export function CategoryTree({
                       </td>
                       <td className="px-4 py-2 text-right">
                         <Link
-                          href={`/admin/categories/${row.id}/new`}
+                          href={`${basePath}/${row.id}/new`}
                           className="text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
                         >
                           {t("+ Subcategory")}

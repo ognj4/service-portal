@@ -95,6 +95,14 @@ const compatibleColumn: ColumnDef = {
   help: 'Free text: the devices this part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.',
 };
 
+/** Kategorija dela iz stabla "Part categories" (samo list Parts). */
+const partCategoryColumn: ColumnDef = {
+  key: "partCategory",
+  label: "Part category",
+  aliases: ["category", "part group", "kategorija", "kategorija dela", "grupa", "grupa dela", "podgrupa", "kategorija rd"],
+  help: 'Category of the part from Admin > Part categories, as a path: "Motorni > Filteri > Filteri vazduha" (the last level, a subgroup). The name alone works if it is unique. Empty = keep the current category; "-" removes it.',
+};
+
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
 
 /** Kolone lista Product parts koje se upisuju u sam deo. */
@@ -184,6 +192,7 @@ export const KINDS: KindDef[] = [
       { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },
       { key: "supersessionNote", label: "Replacement note", aliases: ["supersession note", "napomena zamene"], help: "" },
       compatibleColumn,
+      partCategoryColumn,
       ...webshopCodeColumns,
     ],
   },

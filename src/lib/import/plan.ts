@@ -2,6 +2,7 @@
 // Čista funkcija (bez baze): isti plan se prikazuje kao pregled i, posle potvrde, izvršava.
 // Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
+import { findPartCategory, partCategoryPath } from "@/lib/parts/part-categories";
 import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, WEBSHOP_KEY, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
@@ -64,7 +65,11 @@ export type Snapshot = {
     supersessionNote: string | null;
     /** Uređaji kojima deo odgovara (slobodan tekst). */
     compatibleWith: string | null;
+    /** Kategorija dela (podgrupa iz stabla PartCategory). */
+    partCategoryId?: string | null;
   } & Translations<"name" | "description">)[];
+  /** Celo stablo kategorija delova, za kolonu "Part category". */
+  partCategories?: { id: string; parentId: string | null; name: string; nameEn: string | null; nameSl: string | null; sortOrder: number; status: RecordStatus }[];
   /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
   supersessions: [string, string][];
   /** countryCodes: zemlje webshopa (RS, BA, SI...), za kolone "Code RS" u uvozu sa stranice uređaja. */
@@ -118,6 +123,7 @@ type PartData = {
   oemPartNumber: string | null;
   oemManufacturer: string | null;
   compatibleWith: string | null;
+  partCategoryId?: string | null;
   status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
   supersessionNote: string | null;
 } & Translations<"name" | "description">;
@@ -839,6 +845,7 @@ function planParts(ctx: Ctx) {
     const oemManufacturer = optionalText(v.oemManufacturer, 100, "OEM manufacturer", errors);
     const supersessionNote = optionalText(v.supersessionNote, 500, "Replacement note", errors);
     const compatibleWith = optionalText(v.compatibleWith, COMPATIBLE_MAX, "Compatible with", errors);
+    const partCategoryId = partCategoryFrom(ctx, v.partCategory, errors);
     let status: PartData["status"] | undefined;
     if (v.status) {
       status = PART_STATUS[lower(v.status)];
@@ -861,6 +868,7 @@ function planParts(ctx: Ctx) {
         oemPartNumber: oemPartNumber ?? null,
         oemManufacturer: oemManufacturer ?? null,
         compatibleWith: compatibleWith ?? null,
+        ...(partCategoryId ? { partCategoryId } : {}),
         status: status ?? "ACTIVE",
         supersessionNote: supersessionNote ?? null,
       });
@@ -870,9 +878,12 @@ function planParts(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}` });
       continue;
     }
-    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, compatibleWith, status, supersessionNote });
+    const data = diff({ ...existing, partCategoryId: existing.partCategoryId ?? null }, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, compatibleWith, partCategoryId, status, supersessionNote });
+
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
+    // U pregledu piše "part category", a ne ime polja iz baze.
     const fields = Object.keys(data)
+      .map((key) => (key === "partCategoryId" ? "part category" : key))
       .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : []);
     if (fields.length === 0) {
       ctx.summary.unchanged++;
@@ -899,6 +910,27 @@ function planParts(ctx: Ctx) {
       ctx.ops.setReplacements.push({ partNumber, replacedByNumber: target });
     }
   }
+}
+
+/**
+ * Kategorija dela iz kolone "Part category": undefined = ne menja se, null = briše se ("-").
+ * Mora biti poslednji nivo stabla (podgrupa).
+ */
+function partCategoryFrom(ctx: Ctx, value: string | undefined, errors: { add: (m: string) => void }): string | null | undefined {
+  if (!value) return undefined;
+  if (value === CLEAR) return null;
+  const categories = ctx.snapshot.partCategories ?? [];
+  const found = findPartCategory(categories, value);
+  if ("error" in found) {
+    errors.add(found.error);
+    return undefined;
+  }
+  if (categories.some((c) => c.parentId === found.category.id)) {
+    const path = partCategoryPath(categories, found.category.id);
+    errors.add(`Part category "${path}" has subgroups. Choose one of them (the last level).`);
+    return undefined;
+  }
+  return found.category.id;
 }
 
 /** Zamene ne smeju da naprave krug (A → B → A), ni sa zamenama koje već postoje u portalu. */

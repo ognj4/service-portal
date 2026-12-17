@@ -227,6 +227,55 @@ describe("buildPlan", () => {
     expect(cleared.operations.updateParts).toEqual([{ id: "s1", data: { compatibleWith: null } }]);
   });
 
+  it("sets the part category by path or unique name, and clears it with a dash", () => {
+    const categories: Snapshot["partCategories"] = [
+      { id: "m", parentId: null, name: "Motorni", nameEn: "Petrol-powered", nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "mf", parentId: "m", name: "Filteri", nameEn: "Filters", nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "mfa", parentId: "mf", name: "Filteri vazduha", nameEn: "Air filters", nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "e", parentId: null, name: "Električni", nameEn: null, nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "ek", parentId: "e", name: "Kompresori", nameEn: null, nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "eka", parentId: "ek", name: "Filteri vazduha", nameEn: null, nameSl: null, sortOrder: 0, status: "ACTIVE" },
+      { id: "ekv", parentId: "ek", name: "Ventili", nameEn: null, nameSl: null, sortOrder: 0, status: "ACTIVE" },
+    ];
+    const withCategories = (rows: string[][]) => {
+      const { parsed } = parseSheets([sheet("Parts", rows)]);
+      const snap = snapshot();
+      snap.partCategories = categories;
+      snap.parts[1].partCategoryId = "ekv";
+      return buildPlan(parsed, snap, { replaceLists: false });
+    };
+
+    const result = withCategories([
+      ["Part number", "Name RS", "Part category"],
+      ["A-1", "", "Motorni > Filteri > Filteri vazduha"],
+      ["A-2", "", "-"],
+      ["B-1", "Ventil", "Ventili"],
+      ["B-2", "Filter", "Petrol-powered > Filters > Air filters"],
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.operations.updateParts).toEqual([
+      { id: "s1", data: { partCategoryId: "mfa" } },
+      { id: "s2", data: { partCategoryId: null } },
+    ]);
+    expect(result.operations.createParts).toMatchObject([
+      { partNumber: "B-1", partCategoryId: "ekv" },
+      { partNumber: "B-2", partCategoryId: "mfa" },
+    ]);
+    expect(result.changes[0].text).toBe("Part A-1: part category");
+
+    const errors = withCategories([
+      ["Part number", "Name RS", "Kategorija dela"],
+      ["A-1", "", "Filteri vazduha"],
+      ["A-2", "", "Motorni > Filteri"],
+      ["B-1", "Ventil", "Nepostojeća"],
+    ]).issues.map((i) => [i.row, i.message]);
+    expect(errors).toEqual([
+      [2, expect.stringContaining("is in more than one place")],
+      [3, 'Part category "Motorni > Filteri" has subgroups. Choose one of them (the last level).'],
+      [4, expect.stringContaining('"Nepostojeća" not found')],
+    ]);
+  });
+
   it("finds replacement loops with existing replacements", () => {
     const result = plan([sheet("Parts", [["Part number", "Name", "Replaced by"], ["A-1", "", "A-2"]])]);
     expect(result.issues.some((i) => i.message.startsWith("Replacement loop"))).toBe(true);

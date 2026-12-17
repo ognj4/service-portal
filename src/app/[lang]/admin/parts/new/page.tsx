@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { savePart } from "../actions";
 import { PartForm } from "@/components/admin/part-form";
+import { partCategorySelectOptions } from "../../part-categories/options";
 import { SavedNotice } from "@/components/admin/form-layout";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
@@ -50,6 +51,7 @@ async function NewPart({ searchParams }: { searchParams: Props["searchParams"] }
         key={savedPart?.id ?? "new"}
         action={savePart}
         cancelHref="/admin/parts"
+        categoryOptions={await partCategorySelectOptions()}
       />
     </>
   );

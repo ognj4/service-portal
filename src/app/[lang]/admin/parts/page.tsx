@@ -1,6 +1,6 @@
 // Lista rezervnih delova: filter po statusu, po delovima bez linka ka webshopu i bez "Compatible with",
-// pretraga po šifri, nazivu, OEM šifri i "Compatible with", sortiranje, paginacija, masovne akcije (status, brisanje)
-// i izmena "Compatible with" na licu mesta.
+// filter po kategoriji dela (i "bez kategorije"), pretraga po šifri, nazivu, OEM šifri i "Compatible with", sortiranje,
+// paginacija, masovne akcije (status, kategorija, brisanje) i izmena "Compatible with" na licu mesta.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -20,6 +20,11 @@ import { getT, pageMetadata } from "@/lib/i18n/server";
 import { normalizePartFilter, partListWhere } from "@/lib/parts/admin-filter";
 import { PartBulkActions, SelectPagePartsCheckbox, SelectPartCheckbox } from "@/components/admin/part-bulk-actions";
 import { PartStatus } from "@/generated/prisma/enums";
+import { AutoSubmitSelect } from "@/components/catalog/auto-submit-select";
+import { NO_CATEGORY } from "@/lib/parts/admin-filter";
+import { descendantIds } from "@/lib/catalog/category-tree";
+import { partCategoryOptions, partCategoryPath } from "@/lib/parts/part-categories";
+import { allPartCategories } from "../part-categories/options";
 
 export const generateMetadata = () => pageMetadata("Parts", "Admin");
 
@@ -60,13 +65,23 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
   const t = await getT();
   await requireAdmin();
   const params = await searchParams;
-  const filter = normalizePartFilter({ status: first(params.status), q: first(params.q), links: first(params.links), compat: first(params.compat) });
+  const filter = normalizePartFilter({
+    status: first(params.status),
+    q: first(params.q),
+    links: first(params.links),
+    compat: first(params.compat),
+    category: first(params.category),
+  });
   const { status, q = "" } = filter;
   const missing = filter.links === "missing";
   const noCompat = filter.compat === "missing";
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
-  const shops = await db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
-  const where = partListWhere(filter, shops.map((shop) => shop.id));
+  const [shops, categories] = await Promise.all([db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } }), allPartCategories()]);
+  // Nepoznata kategorija iz adrese se ignoriše.
+  if (filter.category && filter.category !== NO_CATEGORY && !categories.some((c) => c.id === filter.category)) delete filter.category;
+  const categoryIds = filter.category && filter.category !== NO_CATEGORY ? [...descendantIds(categories, filter.category)] : undefined;
+  const categoryOptions = partCategoryOptions(categories).map((o) => ({ ...o, label: o.label + (o.archived ? ` (${t("archived")})` : "") }));
+  const where = partListWhere(filter, shops.map((shop) => shop.id), categoryIds);
   const [total, parts] = await Promise.all([
     db.sparePart.count({ where }),
     db.sparePart.findMany({
@@ -80,6 +95,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
         name: true,
         oemPartNumber: true,
         compatibleWith: true,
+        partCategoryId: true,
         status: true,
         createdAt: true,
         replacedBy: { select: { id: true, partNumber: true } },
@@ -90,7 +106,14 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
   ]);
   const pageCount = pageCountOf(total, pageSize);
 
-  const current = { status, q: q || undefined, links: missing ? "missing" : undefined, compat: noCompat ? "missing" : undefined, ...query };
+  const current = {
+    status,
+    q: q || undefined,
+    links: missing ? "missing" : undefined,
+    compat: noCompat ? "missing" : undefined,
+    category: filter.category,
+    ...query,
+  };
   const href = (changes: Record<string, string | number | undefined>) => listHref("/admin/parts", current, changes);
   const pill = (active: boolean) =>
     cn("rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent", active && "bg-accent");
@@ -127,14 +150,40 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
           </Button>
         </form>
       </div>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <form action="/admin/parts" className="flex items-center gap-2">
+          <HiddenFields values={current} omit={["category"]} />
+          <label htmlFor="category" className="text-sm text-muted-foreground">
+            {t("Part category")}
+          </label>
+          <AutoSubmitSelect id="category" name="category" defaultValue={filter.category ?? ""} className="h-9 max-w-96 rounded-md border border-input bg-background px-2 text-sm">
+            <option value="">{t("All categories")}</option>
+            <option value={NO_CATEGORY}>{t("Without category")}</option>
+            {categoryOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </AutoSubmitSelect>
+          <noscript>
+            <Button type="submit" variant="outline" size="sm">
+              {t("Filter")}
+            </Button>
+          </noscript>
+        </form>
         <SortSelect action="/admin/parts" value={sort.value} options={SORTS} hidden={current} />
       </div>
 
       {parts.length === 0 ? (
         <p className="rounded-xl border p-8 text-center text-muted-foreground">{t("No parts found.")}</p>
       ) : (
-        <PartBulkActions key={`${JSON.stringify(filter)}:${sort.value}:${pageSize}:${page}`} pageIds={parts.map((p) => p.id)} total={total} filter={filter}>
+        <PartBulkActions
+          key={`${JSON.stringify(filter)}:${sort.value}:${pageSize}:${page}`}
+          pageIds={parts.map((p) => p.id)}
+          total={total}
+          filter={filter}
+          categoryOptions={categoryOptions}
+        >
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
@@ -145,6 +194,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
                   <th className="px-4 py-3 font-medium">{t("Part number")}</th>
                   <th className="px-4 py-3 font-medium">{t("Name")}</th>
                   <th className="px-4 py-3 font-medium">{t("OEM no.")}</th>
+                  <th className="px-4 py-3 font-medium">{t("Part category")}</th>
                   <th className="w-1/3 px-4 py-3 font-medium">{t("Compatible with")}</th>
                   <th className="px-4 py-3 font-medium">{t("Used in")}</th>
                   {shops.length > 0 && <th className="px-4 py-3 font-medium">{t("Webshops")}</th>}
@@ -178,6 +228,15 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{part.oemPartNumber ?? "—"}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {part.partCategoryId ? (
+                        <Link href={href({ category: part.partCategoryId, page: undefined })} className="hover:text-foreground hover:underline">
+                          {partCategoryPath(categories, part.partCategoryId)}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-4 py-2">
                       <CompatibleWithCell
                         key={part.compatibleWith ?? ""}

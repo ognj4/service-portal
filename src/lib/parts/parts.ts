@@ -38,6 +38,12 @@ export const PartSchema = z.object({
   // Šifra zamenskog dela; server je pretvara u ID.
   replacementPartNumber: z.string().trim().toUpperCase().max(50, { error: "Part number is too long." }),
   supersessionNote: optionalText("Note", 500),
+  // Kategorija dela (podgrupa) za stranicu "Svi delovi"; prazno = bez kategorije.
+  partCategoryId: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v) => v || null),
   ...translationShape({ name: 200, description: 2000 }),
 });
 
@@ -53,6 +59,7 @@ export const PART_FIELDS = [
   "status",
   "replacementPartNumber",
   "supersessionNote",
+  "partCategoryId",
   ...translationKeys(PART_TRANSLATED),
 ] as const;
 

@@ -201,10 +201,6 @@ export default {
     sr: { one: "{n} deo", few: "{n} dela", other: "{n} delova" },
     sl: { one: "{n} del", two: "{n} dela", few: "{n} deli", other: "{n} delov" },
   },
-  "All spare parts. Filter by brand, category or the machine they fit.": [
-    "Svi rezervni delovi. Filtrirajte po brendu, kategoriji ili mašini za koju odgovaraju.",
-    "Vsi rezervni deli. Filtrirajte po blagovni znamki, kategoriji ali stroju, ki mu ustrezajo.",
-  ],
   "Part number, name or OEM no.": ["Šifra, naziv ili OEM broj", "Številka, naziv ali številka OEM"],
   "Part number or name": ["Šifra ili naziv", "Številka ali naziv"],
   // Interni sadržaj (zaposleni, serviseri i admini)
@@ -345,4 +341,21 @@ export default {
   "Choose what the feedback is about.": ["Izaberite o čemu se radi.", "Izberite, za kaj gre."],
   "Please write a few words.": ["Napišite bar nekoliko reči.", "Napišite vsaj nekaj besed."],
   "At most 4000 characters.": ["Najviše 4000 znakova.", "Največ 4000 znakov."],
+  // Svi delovi: dva načina pretrage
+  "Find parts": ["Pronađi delove", "Iskanje delov"],
+  "By part category": ["Po kategoriji dela", "Po kategoriji dela"],
+  "By machine": ["Po mašini", "Po stroju"],
+  "Find a part by its type: drive type, group and subgroup.": [
+    "Pronađite deo po vrsti: pogon, grupa i podgrupa.",
+    "Poiščite del po vrsti: pogon, skupina in podskupina.",
+  ],
+  "Choose a brand, a device category or a machine to see the parts that fit it.": [
+    "Izaberite brend, kategoriju uređaja ili mašinu da vidite delove koji joj odgovaraju.",
+    "Izberite blagovno znamko, kategorijo naprave ali stroj in videli boste dele, ki ustrezajo.",
+  ],
+  "All spare parts. Search by part category or by the machine they fit.": [
+    "Svi rezervni delovi. Pretražite po kategoriji dela ili po mašini kojoj odgovaraju.",
+    "Vsi rezervni deli. Iščite po kategoriji dela ali po stroju, ki mu ustrezajo.",
+  ],
+  "No parts have a category yet.": ["Nijedan deo još nema kategoriju.", "Noben del še nima kategorije."],
 } as const;
