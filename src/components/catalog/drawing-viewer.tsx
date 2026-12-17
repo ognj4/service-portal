@@ -2,7 +2,9 @@
 // Interaktivni SVG crtež: zum (točkić, dugmad), pomeranje prevlačenjem, a brojevi koji postoje
 // u tabeli delova su klikabilni. Izabrana pozicija se označi na crtežu i u tabeli, a pozicija
 // reda preko kog je miš u tabeli se blago označi (pregled). Crtež može i preko celog ekrana.
-// SVG je očišćen pri uploadu (vidi lib/drawings/svg.ts), pa ga ubacujemo direktno.
+// SVG je očišćen pri uploadu (vidi lib/drawings/svg.ts), pa ga ubacujemo direktno. Učitava se
+// tek kad se crtež prikaže (src = /api/drawings/<id>), a ne u HTML-u stranice: veliki crteži su
+// inače trošili previše memorije na serveru i na telefonu.
 import { useEffect, useRef, useState } from "react";
 import { Expand, Maximize, Minus, Plus, Shrink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,14 +34,15 @@ function zoomView(view: View | null, factor: number, cx?: number, cy?: number) {
 }
 
 export function DrawingViewer({
-  svg,
+  src,
   title,
   labels,
   selected,
   hovered = null,
   onSelect,
 }: {
-  svg: string;
+  /** Adresa sa koje se učitava SVG crteža. */
+  src: string;
   title: string;
   /** Pozicija (ključ) → kratak opis za oblačić, npr. "P-100 Spark plug". Samo ove pozicije su klikabilne. */
   labels: Map<string, string>;
@@ -52,6 +55,8 @@ export function DrawingViewer({
   const hostRef = useRef<HTMLDivElement>(null);
   const t = useT();
   const [fullscreen, setFullscreen] = useState(false);
+  const [svg, setSvg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const viewRef = useRef<View | null>(null);
   const [tooltip, setTooltip] = useState<{ key: string; x: number; y: number } | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -62,10 +67,26 @@ export function DrawingViewer({
   const apply = (box: Box) => applyBox(viewRef.current, box);
   const zoom = (factor: number, cx?: number, cy?: number) => zoomView(viewRef.current, factor, cx, cy);
 
+  // Učitavanje crteža.
+  useEffect(() => {
+    // Novi crtež dobija novu instancu (key u roditelju), pa stanje ne treba resetovati.
+    const controller = new AbortController();
+    fetch(src, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
+      .then(setSvg)
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [src]);
+
   // Ubacivanje crteža i priprema klikabilnih pozicija.
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || !svg) return;
     host.innerHTML = svg;
     const root = host.querySelector("svg");
     if (!root) return;
@@ -209,6 +230,11 @@ export function DrawingViewer({
         .drawing-viewer [data-sp-key]:not(.sp-hit) { pointer-events: none; }
       `}</style>
       <div ref={hostRef} className="dv-host h-[28rem] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[36rem]" />
+      {!svg && (
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+          {failed ? t("The drawing could not be loaded.") : t("Loading…")}
+        </p>
+      )}
       {tooltip && labels.get(tooltip.key) && (
         <div
           className="pointer-events-none absolute z-10 max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow"

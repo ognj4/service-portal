@@ -114,6 +114,7 @@ export default {
     "Kolesce za povečavo · vlečenje za premik · klik na številko poišče del",
   ],
   "Zoom in": ["Uvećaj", "Povečaj"],
+  "The drawing could not be loaded.": ["Crtež nije moguće učitati.", "Risbe ni bilo mogoče naložiti."],
   "Zoom out": ["Umanji", "Pomanjšaj"],
   "Fit to view": ["Ceo crtež", "Prilagodi pogledu"],
   "Exit full screen": ["Izađi iz celog ekrana", "Izhod iz celozaslonskega načina"],

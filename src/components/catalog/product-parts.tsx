@@ -42,7 +42,6 @@ export type ProductDrawing = {
   id: string;
   title: string;
   revisionLabel: string | null;
-  svg: string;
 };
 
 function PartLink({
@@ -164,7 +163,8 @@ export function ProductParts({
         {drawing && (
           <div className="lg:sticky lg:top-16">
             <DrawingViewer
-              svg={drawing.svg}
+              key={drawing.id}
+              src={`/api/drawings/${drawing.id}`}
               title={drawing.title}
               labels={labels}
               selected={selected}

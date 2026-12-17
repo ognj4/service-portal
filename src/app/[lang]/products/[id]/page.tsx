@@ -39,7 +39,6 @@ import { rowsForRevision } from "@/lib/parts/parts";
 import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
 import { canSeeInternal, visibleVisibilities } from "@/lib/auth/roles";
 import { contentDb } from "@/lib/db";
-import { getObjectBytes } from "@/lib/storage/storage";
 import { cn } from "@/lib/utils";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/config";
@@ -186,7 +185,6 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         id: true,
         title: true,
         productRevision: { select: { label: true } },
-        svgFile: { select: { storageKey: true } },
       },
     }),
     // Servisne informacije: objavljene, za ceo uređaj ili za izabranu (objavljenu) reviziju.
@@ -216,15 +214,13 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   const compatibleParts = compatibleRows.map((c) => c.part).filter((p) => !listedPartIds.has(p.id));
   const shopLinks = await shopLinksForParts(user.countryId, [...listedPartIds, ...compatibleParts.map((p) => p.id)]);
 
-  // SVG crteže ubacujemo direktno u stranicu (zbog klikabilnih pozicija).
-  const drawings = await Promise.all(
-    drawingRows.map(async (d) => ({
-      id: d.id,
-      title: d.title,
-      revisionLabel: revision ? null : (d.productRevision?.label ?? null),
-      svg: (await getObjectBytes(d.svgFile.storageKey)).toString("utf8"),
-    })),
-  );
+  // SVG crteže browser učitava tek kad se crtež prikaže (/api/drawings/<id>), a ne u HTML-u
+  // stranice: veliki crteži su inače trošili previše memorije na serveru i na telefonu.
+  const drawings = drawingRows.map((d) => ({
+    id: d.id,
+    title: d.title,
+    revisionLabel: revision ? null : (d.productRevision?.label ?? null),
+  }));
 
   // Cover slika uređaja ide prva, pa ostale slike uređaja (bez ponavljanja iste slike).
   const gallery = product.coverFileId
