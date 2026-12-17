@@ -7,7 +7,7 @@ import type { ShopLink } from "@/lib/webshops/queries";
 export function ShopButtons({ links, title }: { links: ShopLink[]; title: (shop: string) => string }) {
   if (links.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <div className="flex flex-wrap justify-end gap-1.5">
+    <div className="flex flex-wrap justify-end gap-1.5 xl:flex-nowrap">
       {links.map((link) => (
         <a
           key={link.webshop}

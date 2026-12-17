@@ -34,23 +34,35 @@ export const generateMetadata = () => pageMetadata("Spare parts");
 
 const PAGE_SIZE = 50;
 
+// Sadržaj stranice ostaje uobičajene širine; stablo kategorija je bočna traka levo, van sadržaja.
+const MAIN_CLASS = "mx-auto grid w-full min-w-0 max-w-7xl content-start gap-6 px-4 py-8";
+
 type Props = PageProps<"/[lang]/parts">;
 
 export default async function PartsPage(props: Props) {
   const t = await getT();
+  const heading = (
+    <>
+      <Breadcrumbs items={[{ label: t("Home"), href: "/" }, { label: t("Spare parts") }]} />
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Spare parts")}</h1>
+        <p className="text-sm text-muted-foreground">{t("All spare parts. Search by part category or by the machine they fit.")}</p>
+      </div>
+    </>
+  );
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
-        <Breadcrumbs items={[{ label: t("Home"), href: "/" }, { label: t("Spare parts") }]} />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Spare parts")}</h1>
-          <p className="text-sm text-muted-foreground">{t("All spare parts. Search by part category or by the machine they fit.")}</p>
-        </div>
-        <Suspense fallback={<p className="text-sm text-muted-foreground">{t("Loading…")}</p>}>
-          <Results searchParams={props.searchParams} />
-        </Suspense>
-      </main>
+      <Suspense
+        fallback={
+          <main className={MAIN_CLASS}>
+            {heading}
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
+          </main>
+        }
+      >
+        <Results searchParams={props.searchParams} heading={heading} />
+      </Suspense>
     </div>
   );
 }
@@ -60,7 +72,7 @@ function fitsProducts(productModel: Prisma.ProductModelWhereInput): Prisma.Spare
   return { productParts: { some: { productModel } } };
 }
 
-async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
+async function Results({ searchParams, heading }: { searchParams: Props["searchParams"]; heading: React.ReactNode }) {
   const [user, t] = await Promise.all([requireUser(), getT()]);
   // Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne prikazuju se.
   const showOem = canSeeInternal(user.role);
@@ -179,114 +191,130 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
   const selectClass =
     "h-10 rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50";
 
+  const categoryNav = byCategory && (
+    <PartCategoryNav
+      nodes={navNodes}
+      selectedPath={groupPath}
+      href={(id) => partListHref(active, { group: id })}
+      title={t("Part categories")}
+      allLabel={t("All parts")}
+      allCount={t.number(allCount ?? total)}
+      emptyText={t("No parts have a category yet.")}
+    />
+  );
+
   return (
-    <>
-      {/* Dva načina pretrage, samo jedan je aktivan. Pretraga i status ostaju pri promeni. */}
-      <div className="grid gap-2">
-        <nav aria-label={t("Find parts")} className="flex flex-wrap border-b">
-          <Link href={partListHref(active, { mode: "category" })} aria-current={byCategory ? "page" : undefined} className={tabClass(byCategory)}>
-            {t("By part category")}
-          </Link>
-          <Link href={partListHref(active, { mode: "machine" })} aria-current={!byCategory ? "page" : undefined} className={tabClass(!byCategory)}>
-            {t("By machine")}
-          </Link>
-        </nav>
-        <p className="text-sm text-muted-foreground">
-          {byCategory
-            ? t("Find a part by its type: drive type, group and subgroup.")
-            : t("Choose a brand, a device category or a machine to see the parts that fit it.")}
-        </p>
-      </div>
-
-      <FilterForm
-        action="/parts"
-        className={cn(
-          "grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2",
-          byCategory ? "lg:grid-cols-[3fr_1fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]",
-        )}
-      >
-        {!byCategory && <input type="hidden" name="mode" value="machine" />}
-        {group && <input type="hidden" name="group" value={group.id} />}
-        <label className="grid gap-1 text-sm">
-          <span className="text-muted-foreground">{t("Search")}</span>
-          <SearchSuggest key={filters.q ?? ""} scope="parts" name="q" defaultValue={filters.q} placeholder={showOem ? t("Part number, name or OEM no.") : t("Part number or name")} maxLength={100} className="h-10" />
-        </label>
-        {!byCategory && (
-          <>
-            <label className="grid gap-1 text-sm">
-              <span className="text-muted-foreground">{t("Brand")}</span>
-              <AutoSubmitSelect name="brand" defaultValue={brand?.slug ?? ""} resets={["category", "device"]} className={selectClass}>
-                <option value="">{t("All brands")}</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.slug}>
-                    {b.name}
-                  </option>
-                ))}
-              </AutoSubmitSelect>
-            </label>
-            <label className="grid gap-1 text-sm">
-              <span className="text-muted-foreground">{t("Category")}</span>
-              <AutoSubmitSelect
-                name="category"
-                defaultValue={category?.id ?? ""}
-                resets={["device"]}
-                disabled={!brand}
-                className={selectClass}
-              >
-                <option value="">{brand ? t("All categories") : t("Choose a brand first")}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {"  ".repeat(c.depth)}
-                    {c.name}
-                  </option>
-                ))}
-              </AutoSubmitSelect>
-            </label>
-            <label className="grid gap-1 text-sm">
-              <span className="text-muted-foreground">{t("Fits machine")}</span>
-              <AutoSubmitSelect name="device" defaultValue={device?.id ?? ""} disabled={!brand} className={selectClass}>
-                <option value="">{brand ? t("All machines") : t("Choose a brand first")}</option>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} · {d.modelDesignation}
-                  </option>
-                ))}
-              </AutoSubmitSelect>
-            </label>
-          </>
-        )}
-        <label className="grid gap-1 text-sm">
-          <span className="text-muted-foreground">{t("Status")}</span>
-          <AutoSubmitSelect name="status" defaultValue={filters.status ?? ""} className={selectClass}>
-            <option value="">{t("Any status")}</option>
-            <option value="ACTIVE">{t("Active")}</option>
-            <option value="DISCONTINUED">{t("Discontinued")}</option>
-          </AutoSubmitSelect>
-        </label>
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="h-10">
-            {t("Filter")}
-          </Button>
-          {hasFilters && (
-            <Button variant="ghost" className="h-10" asChild>
-              <Link href={clearHref}>{t("Clear")}</Link>
-            </Button>
-          )}
+    // Na širem ekranu kategorije su bočna traka uz levu ivicu, u visini liste delova i lepljiva pri skrolu;
+    // sadržaj ostaje uobičajene širine, centriran u ostatku ekrana. Na užem ekranu kategorije su iznad liste.
+    <main
+      className={cn(
+        "grid flex-1 content-start gap-x-6",
+        categoryNav ? "lg:grid-cols-[17rem_1fr_minmax(0,80rem)_1fr]" : "lg:grid-cols-[1fr_minmax(0,80rem)_1fr]",
+      )}
+    >
+      <div className={cn("grid min-w-0 content-start gap-6 px-4 pt-8 pb-6", categoryNav ? "lg:col-start-3" : "lg:col-start-2")}>
+        {heading}
+        {/* Dva načina pretrage, samo jedan je aktivan. Pretraga i status ostaju pri promeni. */}
+        <div className="grid gap-2">
+          <nav aria-label={t("Find parts")} className="flex flex-wrap border-b">
+            <Link href={partListHref(active, { mode: "category" })} aria-current={byCategory ? "page" : undefined} className={tabClass(byCategory)}>
+              {t("By part category")}
+            </Link>
+            <Link href={partListHref(active, { mode: "machine" })} aria-current={!byCategory ? "page" : undefined} className={tabClass(!byCategory)}>
+              {t("By machine")}
+            </Link>
+          </nav>
+          <p className="text-sm text-muted-foreground">
+            {byCategory
+              ? t("Find a part by its type: drive type, group and subgroup.")
+              : t("Choose a brand, a device category or a machine to see the parts that fit it.")}
+          </p>
         </div>
-      </FilterForm>
 
-      <div className={byCategory ? "grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]" : "grid gap-6"}>
-        {byCategory && (
-          <PartCategoryNav
-            nodes={navNodes}
-            selectedPath={groupPath}
-            href={(id) => partListHref(active, { group: id })}
-            title={t("Part categories")}
-            allLabel={t("All parts")}
-            allCount={t.number(allCount ?? total)}
-            emptyText={t("No parts have a category yet.")}
-          />
-        )}
+        <FilterForm
+          action="/parts"
+          className={cn(
+            "grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2",
+            byCategory ? "lg:grid-cols-[3fr_1fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]",
+          )}
+        >
+          {!byCategory && <input type="hidden" name="mode" value="machine" />}
+          {group && <input type="hidden" name="group" value={group.id} />}
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">{t("Search")}</span>
+            <SearchSuggest key={filters.q ?? ""} scope="parts" name="q" defaultValue={filters.q} placeholder={showOem ? t("Part number, name or OEM no.") : t("Part number or name")} maxLength={100} className="h-10" />
+          </label>
+          {!byCategory && (
+            <>
+              <label className="grid gap-1 text-sm">
+                <span className="text-muted-foreground">{t("Brand")}</span>
+                <AutoSubmitSelect name="brand" defaultValue={brand?.slug ?? ""} resets={["category", "device"]} className={selectClass}>
+                  <option value="">{t("All brands")}</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.slug}>
+                      {b.name}
+                    </option>
+                  ))}
+                </AutoSubmitSelect>
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="text-muted-foreground">{t("Category")}</span>
+                <AutoSubmitSelect
+                  name="category"
+                  defaultValue={category?.id ?? ""}
+                  resets={["device"]}
+                  disabled={!brand}
+                  className={selectClass}
+                >
+                  <option value="">{brand ? t("All categories") : t("Choose a brand first")}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {"  ".repeat(c.depth)}
+                      {c.name}
+                    </option>
+                  ))}
+                </AutoSubmitSelect>
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="text-muted-foreground">{t("Fits machine")}</span>
+                <AutoSubmitSelect name="device" defaultValue={device?.id ?? ""} disabled={!brand} className={selectClass}>
+                  <option value="">{brand ? t("All machines") : t("Choose a brand first")}</option>
+                  {devices.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} · {d.modelDesignation}
+                    </option>
+                  ))}
+                </AutoSubmitSelect>
+              </label>
+            </>
+          )}
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">{t("Status")}</span>
+            <AutoSubmitSelect name="status" defaultValue={filters.status ?? ""} className={selectClass}>
+              <option value="">{t("Any status")}</option>
+              <option value="ACTIVE">{t("Active")}</option>
+              <option value="DISCONTINUED">{t("Discontinued")}</option>
+            </AutoSubmitSelect>
+          </label>
+          <div className="flex items-end gap-2">
+            <Button type="submit" className="h-10">
+              {t("Filter")}
+            </Button>
+            {hasFilters && (
+              <Button variant="ghost" className="h-10" asChild>
+                <Link href={clearHref}>{t("Clear")}</Link>
+              </Button>
+            )}
+          </div>
+        </FilterForm>
+      </div>
+      {categoryNav && (
+        <aside className="hidden pb-8 pl-4 lg:col-start-1 lg:row-start-2 lg:block">
+          <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">{categoryNav}</div>
+        </aside>
+      )}
+      <div className={cn("grid min-w-0 content-start gap-6 px-4 pb-8 lg:row-start-2", categoryNav ? "lg:col-start-3" : "lg:col-start-2")}>
+        {categoryNav && <div className="lg:hidden">{categoryNav}</div>}
         <div className="grid min-w-0 content-start gap-4">
           <p className="text-sm text-muted-foreground">{t.n(total, "{n} parts")}</p>
 
@@ -397,6 +425,6 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
           )}
         </div>
       </div>
-    </>
+    </main>
   );
 }
