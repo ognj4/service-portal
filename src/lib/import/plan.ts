@@ -2,7 +2,6 @@
 // Čista funkcija (bez baze): isti plan se prikazuje kao pregled i, posle potvrde, izvršava.
 // Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
-import { MAX_COMPATIBLE_PRODUCTS, splitCodeList } from "@/lib/parts/compatibility";
 import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, WEBSHOP_KEY, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
@@ -63,8 +62,8 @@ export type Snapshot = {
     status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
     replacedByNumber: string | null;
     supersessionNote: string | null;
-    /** Šifre artikala uređaja sa kojima je deo ručno označen kao kompatibilan. */
-    compatibleArticles: string[];
+    /** Uređaji kojima deo odgovara (slobodan tekst). */
+    compatibleWith: string | null;
   } & Translations<"name" | "description">)[];
   /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
   supersessions: [string, string][];
@@ -105,12 +104,20 @@ type ProductData = {
   lifecycleStatus: "ACTIVE" | "DISCONTINUED";
 } & Translations<"name" | "description">;
 
+/** Polja dela koja se mogu menjati i sa lista Product parts. */
+const PART_FIELD_KEYS = ["oemPartNumber", "oemManufacturer", "nameEn", "nameSl", "compatibleWith"] as const;
+
+/** Najduži tekst "Compatible with" (kao u formi dela). */
+const COMPATIBLE_MAX = 2000;
+type PartFields = { [K in (typeof PART_FIELD_KEYS)[number]]: string | null };
+
 type PartData = {
   partNumber: string;
   name: string;
   description: string | null;
   oemPartNumber: string | null;
   oemManufacturer: string | null;
+  compatibleWith: string | null;
   status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
   supersessionNote: string | null;
 } & Translations<"name" | "description">;
@@ -125,8 +132,6 @@ export type Operations = {
   createParts: PartData[];
   updateParts: { id: string; data: Partial<PartData> }[];
   setReplacements: { partNumber: string; replacedByNumber: string | null }[];
-  /** Cela lista ručno kompatibilnih uređaja dela (zamenjuje postojeću). */
-  setCompatibility: { partNumber: string; articleNumbers: string[] }[];
   createProducts: (ProductData & { categoryId: string })[];
   updateProducts: { id: string; data: Partial<ProductData>; primaryCategoryId: string | null }[];
   createRevisions: { articleNumber: string; label: string }[];
@@ -324,9 +329,6 @@ export function collectKeys(parsed: ParsedSheet[]): { articleNumbers: string[]; 
       if (values.articleNumber) articleNumbers.add(values.articleNumber);
       if (values.partNumber) partNumbers.add(normalizePartNumber(values.partNumber));
       if (values.replacedBy && values.replacedBy !== CLEAR) partNumbers.add(normalizePartNumber(values.replacedBy));
-      if (values.compatibleProducts && values.compatibleProducts !== CLEAR) {
-        for (const an of splitCodeList(values.compatibleProducts)) articleNumbers.add(an);
-      }
     }
   }
   return { articleNumbers: [...articleNumbers], partNumbers: [...partNumbers] };
@@ -397,7 +399,6 @@ export function buildPlan(parsed: ParsedSheet[], snapshot: Snapshot, options: Op
     createParts: [],
     updateParts: [],
     setReplacements: [],
-    setCompatibility: [],
     createProducts: [],
     updateProducts: [],
     createRevisions: [],
@@ -837,6 +838,7 @@ function planParts(ctx: Ctx) {
     const oemPartNumber = optionalText(v.oemPartNumber, 50, "OEM part number", errors);
     const oemManufacturer = optionalText(v.oemManufacturer, 100, "OEM manufacturer", errors);
     const supersessionNote = optionalText(v.supersessionNote, 500, "Replacement note", errors);
+    const compatibleWith = optionalText(v.compatibleWith, COMPATIBLE_MAX, "Compatible with", errors);
     let status: PartData["status"] | undefined;
     if (v.status) {
       status = PART_STATUS[lower(v.status)];
@@ -845,23 +847,10 @@ function planParts(ctx: Ctx) {
     if (!existing && !name) errors.add("Name is required for a new part.");
     if (existing && name === null) errors.add("Name cannot be cleared.");
 
-    // Kompatibilni uređaji: prazno = bez izmene, "-" = brisanje, inače cela nova lista.
-    let compatible: string[] | undefined;
-    if (v.compatibleProducts) {
-      compatible = v.compatibleProducts === CLEAR ? [] : splitCodeList(v.compatibleProducts);
-      const missing = compatible.filter((an) => !ctx.productExists(an));
-      if (missing.length) {
-        errors.add(`Compatible products not found: ${missing.join(", ")}. Add them to the Products sheet or the portal.`);
-      }
-      if (compatible.length > MAX_COMPATIBLE_PRODUCTS) errors.add(`At most ${MAX_COMPATIBLE_PRODUCTS} compatible products per part.`);
-    }
-    const sameList = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
-    const compatibleChanged = compatible !== undefined && !sameList(compatible, existing?.compatibleArticles ?? []);
 
     errors.flush();
     if (!errors.ok) continue;
     if (v.replacedBy) replacements.push({ row, partNumber, value: v.replacedBy });
-    if (compatibleChanged) ctx.ops.setCompatibility.push({ partNumber, articleNumbers: compatible! });
 
     if (!existing) {
       ctx.ops.createParts.push({
@@ -871,21 +860,20 @@ function planParts(ctx: Ctx) {
         ...filled({ nameEn: translated.nameEn, nameSl: translated.nameSl, descriptionEn: translated.descriptionEn, descriptionSl: translated.descriptionSl }),
         oemPartNumber: oemPartNumber ?? null,
         oemManufacturer: oemManufacturer ?? null,
+        compatibleWith: compatibleWith ?? null,
         status: status ?? "ACTIVE",
         supersessionNote: supersessionNote ?? null,
       });
       ctx.newParts.add(partNumber);
       ctx.summary.create++;
       const replacement = v.replacedBy && v.replacedBy !== CLEAR ? `, replaced by ${normalizePartNumber(v.replacedBy)}` : "";
-      const fits = compatibleChanged ? `, fits ${compatible!.length} product${compatible!.length === 1 ? "" : "s"}` : "";
-      ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}${fits}` });
+      ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${name}${replacement}` });
       continue;
     }
-    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, status, supersessionNote });
+    const data = diff(existing, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, compatibleWith, status, supersessionNote });
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
     const fields = Object.keys(data)
-      .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : [])
-      .concat(compatibleChanged ? [`compatible products (${compatible!.length})`] : []);
+      .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : []);
     if (fields.length === 0) {
       ctx.summary.unchanged++;
       continue;
@@ -944,8 +932,9 @@ function planProductParts(ctx: Ctx) {
   const matched = new Set<string>();
   const touchedProducts = new Set<string>();
   const appended = new Map<string, number>();
-  // OEM podaci dela iz ovog lista: prvi red sa popunjenim podacima za deo važi.
-  const oemSet = new Map<string, { oemPartNumber: string | null | undefined; oemManufacturer: string | null | undefined }>();
+  // Podaci koji se upisuju u sam deo (OEM, prevodi naziva, kompatibilni uređaji), po šifri dela.
+  // Važi prvi red u kome je polje popunjeno; drugačija vrednost u kasnijem redu daje upozorenje.
+  const partFields = new Map<string, { row: ImportRow; data: Partial<PartFields> }>();
 
   ctx.sheet.rows.forEach((row, index) => {
     const v = row.values;
@@ -959,6 +948,8 @@ function planProductParts(ctx: Ctx) {
     const drawingTitle = v.drawing ?? "";
     const oemPartNumber = optionalText(v.oemPartNumber, 50, "OEM part number", errors);
     const oemManufacturer = optionalText(v.oemManufacturer, 100, "OEM manufacturer", errors);
+    const translated = translations(v, { partName: { label: "Part name", max: 200 } }, errors);
+    const compatibleWith = optionalText(v.compatibleWith, COMPATIBLE_MAX, "Compatible with", errors);
 
     if (!articleNumber) errors.add("Article number is empty.");
     else if (!ctx.productExists(articleNumber)) errors.add(`Product ${articleNumber} not found. Add it to the Products sheet or the portal.`);
@@ -988,8 +979,9 @@ function planProductParts(ctx: Ctx) {
         name: v.partName,
         ...NO_TRANSLATIONS,
         description: null,
-        oemPartNumber: oemPartNumber ?? null,
-        oemManufacturer: oemManufacturer ?? null,
+        oemPartNumber: null,
+        oemManufacturer: null,
+        compatibleWith: null,
         status: "ACTIVE",
         supersessionNote: null,
       });
@@ -997,31 +989,19 @@ function planProductParts(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${v.partName}` });
     }
 
-    // OEM šifra i proizvođač se upisuju u sam deo (važe za sve uređaje sa tim delom).
-    if (!createPart && (oemPartNumber !== undefined || oemManufacturer !== undefined)) {
-      const earlier = oemSet.get(partNumber);
-      if (earlier) {
-        if (
-          (oemPartNumber !== undefined && earlier.oemPartNumber !== undefined && oemPartNumber !== earlier.oemPartNumber) ||
-          (oemManufacturer !== undefined && earlier.oemManufacturer !== undefined && oemManufacturer !== earlier.oemManufacturer)
-        ) {
-          ctx.issues.push({ sheet: row.sheet, row: row.row, level: "warning", message: `Part ${partNumber} has different OEM data in an earlier row. The earlier row is used.` });
-        }
-      } else {
-        oemSet.set(partNumber, { oemPartNumber, oemManufacturer });
-        const existingPart = ctx.partsByNumber.get(partNumber);
-        const newPart = existingPart ? undefined : ctx.ops.createParts.find((p) => p.partNumber === partNumber);
-        if (existingPart) {
-          const data = diff(existingPart, { oemPartNumber, oemManufacturer });
-          if (Object.keys(data).length) {
-            ctx.ops.updateParts.push({ id: existingPart.id, data });
-            ctx.changes.push({ sheet: row.sheet, row: row.row, action: "update", text: `Part ${partNumber}: ${Object.keys(data).join(", ")}` });
-          }
-        } else if (newPart) {
-          if (oemPartNumber !== undefined) newPart.oemPartNumber = oemPartNumber;
-          if (oemManufacturer !== undefined) newPart.oemManufacturer = oemManufacturer;
-        }
-      }
+    // OEM podaci, prevodi naziva i "Compatible with" se upisuju u sam deo (važe za sve uređaje sa tim delom).
+    const fields: Partial<PartFields> = { oemPartNumber, oemManufacturer, nameEn: translated.partNameEn, nameSl: translated.partNameSl, compatibleWith };
+    let conflict = false;
+    const entry = partFields.get(partNumber) ?? { row, data: {} };
+    for (const key of PART_FIELD_KEYS) {
+      const value = fields[key];
+      if (value === undefined) continue;
+      if (entry.data[key] === undefined) entry.data[key] = value;
+      else if (entry.data[key] !== value) conflict = true;
+    }
+    partFields.set(partNumber, entry);
+    if (conflict) {
+      ctx.issues.push({ sheet: row.sheet, row: row.row, level: "warning", message: `Part ${partNumber} has different data in an earlier row. The earlier row is used.` });
     }
 
     const product = ctx.productsByArticle.get(articleNumber);
@@ -1105,6 +1085,21 @@ function planProductParts(ctx: Ctx) {
     ctx.summary.create++;
     ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `${label} × ${quantity}` });
   });
+
+  // Podaci dela iz lista: postojeći deo se menja, novi deo (iz ovog ili lista Parts) ih dobija pri pravljenju.
+  for (const [partNumber, { row, data }] of partFields) {
+    const existingPart = ctx.partsByNumber.get(partNumber);
+    if (existingPart) {
+      const changed = diff(existingPart, data);
+      if (Object.keys(changed).length) {
+        ctx.ops.updateParts.push({ id: existingPart.id, data: changed });
+        ctx.changes.push({ sheet: row.sheet, row: row.row, action: "update", text: `Part ${partNumber}: ${Object.keys(changed).join(", ")}` });
+      }
+    } else {
+      const newPart = ctx.ops.createParts.find((p) => p.partNumber === partNumber);
+      if (newPart) Object.assign(newPart, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
+    }
+  }
 
   // Zamena cele liste: redovi uređaja iz fajla koji nisu u fajlu se brišu.
   if (ctx.options.replaceLists) {

@@ -47,11 +47,9 @@ export default async function PartsPage(props: Props) {
   );
 }
 
-/** Deo odgovara uređajima iz uslova: nalazi se u njihovoj listi delova ili je ručno označen kao kompatibilan. */
+/** Deo odgovara uređajima iz uslova: nalazi se u njihovoj listi delova. */
 function fitsProducts(productModel: Prisma.ProductModelWhereInput): Prisma.SparePartWhereInput {
-  return {
-    OR: [{ productParts: { some: { productModel } } }, { compatibleProducts: { some: { productModel } } }],
-  };
+  return { productParts: { some: { productModel } } };
 }
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
@@ -85,7 +83,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
     ? await db.productModel.findMany({
         where: {
           ...productWhere,
-          OR: [{ parts: { some: {} } }, { compatibleParts: { some: {} } }],
+          parts: { some: {} },
         },
         orderBy: { name: "asc" },
         select: { id: true, name: true, modelDesignation: true },
@@ -106,6 +104,8 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
               { name: { contains: filters.q, mode: "insensitive" } },
               { nameEn: { contains: filters.q, mode: "insensitive" } },
               { nameSl: { contains: filters.q, mode: "insensitive" } },
+              // Kompatibilnost je slobodan tekst: nalazi i stare mašine koje nisu u portalu.
+              { compatibleWith: { contains: filters.q, mode: "insensitive" } },
             ],
           }
         : {},
@@ -130,7 +130,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
         imageFileId: true,
         replacedBy: { where: { status: { not: "ARCHIVED" } }, select: { id: true, slug: true, partNumber: true, name: true } },
         productParts: { where: publicUse, take: 10, select: { productModel: { select: PRODUCT_LINK } } },
-        compatibleProducts: { where: publicUse, take: 10, select: { productModel: { select: PRODUCT_LINK } } },
+        compatibleWith: true,
       },
     }),
   ]);
@@ -226,8 +226,8 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
             </thead>
             <tbody className="divide-y">
               {parts.map((part) => {
-                // Uređaji iz liste delova i ručno označeni, bez ponavljanja.
-                const fits = [...part.productParts, ...part.compatibleProducts]
+                // Uređaji iz liste delova, bez ponavljanja; ispod njih tekst "Compatible with".
+                const fits = part.productParts
                   .map((use) => use.productModel)
                   .filter((p, index, all) => all.findIndex((x) => x.id === p.id) === index);
                 return (
@@ -260,7 +260,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {fits.length === 0
-                        ? "—"
+                        ? !part.compatibleWith && "—"
                         : fits.slice(0, 3).map((p, index) => (
                             <span key={p.id}>
                               {index > 0 && ", "}
@@ -271,11 +271,12 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
                           ))}
                       {fits.length > 3 && (
                         <Link href={partPath(part)} className="ml-1 whitespace-nowrap hover:underline">
-                          {/* Po deset veza svake vrste; preko toga broj nije tačan. */}
+                          {/* Najviše deset veza; preko toga broj nije tačan. */}
                           +{fits.length - 3}
-                          {part.productParts.length === 10 || part.compatibleProducts.length === 10 ? "+" : ""} {t("more")}
+                          {part.productParts.length === 10 ? "+" : ""} {t("more")}
                         </Link>
                       )}
+                      {part.compatibleWith && <div className="line-clamp-2 whitespace-pre-line">{part.compatibleWith}</div>}
                     </td>
                     <td className="px-4 py-3">
                       <PartStatusBadge status={part.status} />

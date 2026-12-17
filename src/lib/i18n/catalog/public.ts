@@ -58,11 +58,6 @@ export default {
   "Buy in:": ["Kupi u:", "Kupi v:"],
   "Other countries": ["Druge zemlje", "Druge države"],
   "Choose webshop": ["Izaberite webshop", "Izberite spletno trgovino"],
-  "Other compatible parts": ["Ostali odgovarajući delovi", "Drugi združljivi deli"],
-  "Parts that also fit this device but are not shown on its drawings.": [
-    "Delovi koji takođe odgovaraju ovom uređaju, a nisu prikazani na njegovim crtežima.",
-    "Deli, ki prav tako ustrezajo tej napravi, a niso prikazani na njenih risbah.",
-  ],
   "Part number": ["Šifra dela", "Številka dela"],
   Name: ["Naziv", "Naziv"],
   Status: ["Status", "Stanje"],
@@ -196,7 +191,6 @@ export default {
   "Article number": ["Šifra artikla", "Številka artikla"],
   "OEM designation": ["OEM oznaka", "Oznaka OEM"],
   "Exploded view & parts": ["Crtež i delovi", "Risba in deli"],
-  "Compatible parts": ["Odgovarajući delovi", "Združljivi deli"],
   Revisions: ["Revizije", "Revizije"],
   "Revision:": ["Revizija:", "Revizija:"],
   "Revision {label}:": ["Revizija {label}:", "Revizija {label}:"],
@@ -250,7 +244,6 @@ export default {
     "Nobena objavljena naprava še ne uporablja tega dela.",
   ],
   Revision: ["Revizija", "Revizija"],
-  "Compatible, not on the drawing": ["Odgovara, nije na crtežu", "Ustreza, ni na risbi"],
 
   // Obaveštenja i mejlovi
   "New document: {title}": ["Nov dokument: {title}", "Nov dokument: {title}"],

@@ -85,11 +85,6 @@ export default {
     "npr. Novi deo koristiti od serijskog broja 12000",
     "npr. Nov del uporabite od serijske številke 12000",
   ],
-  "Devices this part also fits. Devices that have this part in their spare parts list count automatically.": [
-    "Uređaji na koje ovaj deo takođe odgovara. Uređaji koji imaju ovaj deo u listi rezervnih delova se računaju automatski.",
-    "Naprave, na katere ta del prav tako ustreza. Naprave, ki imajo ta del na seznamu rezervnih delov, se štejejo samodejno.",
-  ],
-  "Add compatible device": ["Dodaj kompatibilni uređaj", "Dodaj združljivo napravo"],
   "Save & add next": ["Sačuvaj i dodaj sledeći", "Shrani in dodaj naslednjega"],
   Publish: ["Objavi", "Objavi"],
   Unpublish: ["Povuci objavu", "Umakni objavo"],
@@ -306,7 +301,6 @@ export default {
     "Jedan po redu, ili odvojeni sa ; ili , (možete nalepiti kolonu iz Excela)",
     "Ena na vrstico ali ločene z ; ali , (prilepite lahko stolpec iz Excela)",
   ],
-  "No extra compatible parts.": ["Nema dodatnih kompatibilnih delova.", "Ni dodatnih združljivih delov."],
   "Also in the parts list above": ["Takođe u listi delova iznad", "Tudi na seznamu delov zgoraj"],
   "e.g. Owner manual": ["npr. Uputstvo za upotrebu", "npr. Navodila za uporabo"],
   "Linked ↗": ["Povezano ↗", "Povezano ↗"],
@@ -430,8 +424,12 @@ export default {
   Waiting: ["Čeka", "Čaka"],
   Failed: ["Neuspelo", "Neuspešno"],
   "Missing webshop links": ["Nedostaju linkovi za webshop", "Manjkajo povezave do spletne trgovine"],
+  Saved: ["Sačuvano", "Shranjeno"],
+  "Without Compatible with": ["Bez Compatible with", "Brez Compatible with"],
+  "Part number, name, OEM no., compatible with": ["Broj dela, naziv, OEM br., kompatibilnost", "Številka dela, ime, OEM št., združljivost"],
+  "Compatible with: {name}": ["Kompatibilno sa: {name}", "Združljivo z: {name}"],
+  "Compatible with is too long.": ["Tekst Compatible with je predugačak.", "Besedilo Compatible with je predolgo."],
   "Search parts": ["Pretraga delova", "Iskanje delov"],
-  "Part number, name, OEM no.": ["Broj dela, naziv, OEM br.", "Številka dela, ime, OEM št."],
   "OEM no.": ["OEM br.", "OEM št."],
   "Used in": ["Koristi se u", "Uporabljeno v"],
   "Search products": ["Pretraga uređaja", "Iskanje naprav"],
@@ -492,10 +490,6 @@ export default {
   "The product's categories have no specification fields yet.": [
     "Kategorije ovog uređaja još nemaju polja specifikacije.",
     "Kategorije te naprave še nimajo polj specifikacije.",
-  ],
-  "Parts that also fit this device but are not in its parts list (no position on the drawing). Users see them on the device page and can find them with the device filter in the parts list.": [
-    "Delovi koji takođe odgovaraju ovom uređaju, ali nisu u njegovoj listi delova (nemaju poziciju na crtežu). Korisnici ih vide na stranici uređaja i nalaze filterom po uređaju u listi delova.",
-    "Deli, ki prav tako ustrezajo tej napravi, a niso na njenem seznamu delov (nimajo pozicije na risbi). Uporabniki jih vidijo na strani naprave in jih najdejo s filtrom po napravi na seznamu delov.",
   ],
   "Not found on the drawing:": ["Nije pronađeno na crtežu:", "Ni najdeno na risbi:"],
   "Numbers on the drawing without a part:": ["Brojevi na crtežu bez dela:", "Številke na risbi brez dela:"],
@@ -1030,11 +1024,6 @@ export default {
     "Poznejša sprememba pokvari shranjene povezave.",
   ],
   "Adding…": ["Dodavanje…", "Dodajanje…"],
-  "Add compatible parts": ["Dodaj kompatibilne delove", "Dodaj združljive dele"],
-  "Remove {name} from compatible parts?": [
-    "Ukloniti {name} iz kompatibilnih delova?",
-    "Odstranim {name} iz združljivih delov?",
-  ],
   archived: ["arhiviran", "arhiviran"],
   "Add link": ["Dodaj link", "Dodaj povezavo"],
   "Remove {name} from this product?": ["Ukloniti {name} sa ovog uređaja?", "Odstranim {name} s te naprave?"],
@@ -1194,10 +1183,6 @@ export default {
     "Naprav v tej kategoriji ali podkategorijah: {linked}. Najprej jih premaknite.",
   ],
   "This slide no longer exists.": ["Ovaj slajd više ne postoji.", "Ta diapozitiv ne obstaja več."],
-  "Select at most {MAX_COMPATIBLE_PRODUCTS} devices.": [
-    "Izaberite najviše {MAX_COMPATIBLE_PRODUCTS} uređaja.",
-    "Izberite največ {MAX_COMPATIBLE_PRODUCTS} naprav.",
-  ],
   "This part no longer exists.": ["Ovaj deo više ne postoji.", "Ta del ne obstaja več."],
   "Another part already uses this part number.": [
     "Drugi deo već koristi ovaj broj.",
@@ -1262,10 +1247,6 @@ export default {
   "Not found: {value}. Add these parts first or remove them from the list.": [
     "Nije pronađeno: {value}. Prvo dodajte ove delove ili ih uklonite sa liste.",
     "Ni najdeno: {value}. Najprej dodajte te dele ali jih odstranite s seznama.",
-  ],
-  "Already compatible with {MAX_COMPATIBLE_PRODUCTS} devices: {value}.": [
-    "Već odgovara za {MAX_COMPATIBLE_PRODUCTS} uređaja: {value}.",
-    "Že ustreza {MAX_COMPATIBLE_PRODUCTS} napravam: {value}.",
   ],
   "Added parts: {count}. Already on the list: {already}.": [
     "Dodato delova: {count}. Već na listi: {already}.",
@@ -1494,10 +1475,6 @@ export default {
     "Broj novog dela koji zamenjuje ovaj.",
     "Številka novega dela, ki nadomešča tega.",
   ],
-  "Article numbers of other devices this part fits, separated by \";\" (e.g. \"1001; 1002\"). This becomes the full list for the part; \"-\" clears it. Devices that have the part in their parts list count anyway.": [
-    "Kataloški brojevi drugih uređaja kojima ovaj deo odgovara, odvojeni sa \";\" (npr. \"1001; 1002\"). Ovo postaje cela lista za deo; \"-\" je briše. Uređaji koji imaju deo u svojoj listi delova se svakako računaju.",
-    "Kataloške številke drugih naprav, ki jim ta del ustreza, ločene z \";\" (npr. \"1001; 1002\"). To postane celoten seznam za del; \"-\" ga izbriše. Naprave, ki imajo del na svojem seznamu delov, se štejejo vseeno.",
-  ],
   "Article number of the product.": ["Kataloški broj uređaja.", "Kataloška številka naprave."],
   "Empty = all revisions. A revision that does not exist yet is created (as draft).": [
     "Prazno = sve revizije. Revizija koja još ne postoji se pravi (kao nacrt).",
@@ -1514,6 +1491,40 @@ export default {
   "Needed only for parts that do not exist yet.": [
     "Potrebno samo za delove koji još ne postoje.",
     "Potrebno samo za dele, ki še ne obstajajo.",
+  ],
+  "Serbian name of the part. Required for new parts.": [
+    "Naziv dela na srpskom. Obavezno za nove delove.",
+    "Ime dela v srbščini. Obvezno za nove dele.",
+  ],
+  "Serbian name. Needed only for parts that do not exist yet; the name of an existing part is not changed.": [
+    "Naziv na srpskom. Potreban samo za delove koji još ne postoje; naziv postojećeg dela se ne menja.",
+    "Ime v srbščini. Potrebno samo za dele, ki še ne obstajajo; ime obstoječega dela se ne spremeni.",
+  ],
+  "English translation. Empty = keep the current translation; the Serbian text is shown until there is one. Saved on the part itself, so it applies to every product that uses the part.": [
+    "Prevod na engleski. Prazno = ostaje postojeći prevod; dok prevoda nema, prikazuje se srpski tekst. Upisuje se u sam deo, pa važi za sve uređaje koji koriste taj deo.",
+    "Prevod v angleščino. Prazno = ostane obstoječi prevod; dokler prevoda ni, se prikaže srbsko besedilo. Shrani se na sam del, zato velja za vse naprave, ki uporabljajo ta del.",
+  ],
+  "Slovenian translation. Empty = keep the current translation; the Serbian text is shown until there is one. Saved on the part itself, so it applies to every product that uses the part.": [
+    "Prevod na slovenački. Prazno = ostaje postojeći prevod; dok prevoda nema, prikazuje se srpski tekst. Upisuje se u sam deo, pa važi za sve uređaje koji koriste taj deo.",
+    "Prevod v slovenščino. Prazno = ostane obstoječi prevod; dokler prevoda ni, se prikaže srbsko besedilo. Shrani se na sam del, zato velja za vse naprave, ki uporabljajo ta del.",
+  ],
+  "Free text: the devices this part fits, also old machines that are not in the portal (e.g. \"VTB 850, VTB 950, K-12\"). Empty = keep the current text; \"-\" clears it.": [
+    "Slobodan tekst: uređaji kojima deo odgovara, i stare mašine koje nisu u portalu (npr. \"VTB 850, VTB 950, K-12\"). Prazno = ostaje postojeći tekst; \"-\" ga briše.",
+    "Prosto besedilo: naprave, ki jim del ustreza, tudi stari stroji, ki jih ni v portalu (npr. \"VTB 850, VTB 950, K-12\"). Prazno = ostane obstoječe besedilo; \"-\" ga izbriše.",
+  ],
+  "Free text: the devices this part fits, also old machines that are not in the portal (e.g. \"VTB 850, VTB 950, K-12\"). Empty = keep the current text; \"-\" clears it. Saved on the part itself, so it applies to every product that uses the part.": [
+    "Slobodan tekst: uređaji kojima deo odgovara, i stare mašine koje nisu u portalu (npr. \"VTB 850, VTB 950, K-12\"). Prazno = ostaje postojeći tekst; \"-\" ga briše. Upisuje se u sam deo, pa važi za sve uređaje koji koriste taj deo.",
+    "Prosto besedilo: naprave, ki jim del ustreza, tudi stari stroji, ki jih ni v portalu (npr. \"VTB 850, VTB 950, K-12\"). Prazno = ostane obstoječe besedilo; \"-\" ga izbriše. Shrani se na sam del, zato velja za vse naprave, ki uporabljajo ta del.",
+  ],
+  "Compatible with (optional)": ["Kompatibilno sa (nije obavezno)", "Združljivo z (neobvezno)"],
+  "e.g. VTB 850, VTB 950, older cultivator K-12": ["npr. VTB 850, VTB 950, stariji kultivator K-12", "npr. VTB 850, VTB 950, starejši kultivator K-12"],
+  "Free text: the devices this part fits, also old machines that are not in the portal. Users see it on the part page.": [
+    "Slobodan tekst: uređaji kojima deo odgovara, i stare mašine koje nisu u portalu. Korisnici ga vide na stranici dela.",
+    "Prosto besedilo: naprave, ki jim del ustreza, tudi stari stroji, ki jih ni v portalu. Uporabniki ga vidijo na strani dela.",
+  ],
+  "Part {partNumber} has different data in an earlier row. The earlier row is used.": [
+    "Deo {partNumber} ima drugačije podatke u ranijem redu. Koristi se raniji red.",
+    "Del {partNumber} ima drugačne podatke v prejšnji vrstici. Uporabi se prejšnja vrstica.",
   ],
   "Whole number, 1 if empty.": ["Ceo broj, 1 ako je prazno.", "Celo število, 1, če je prazno."],
   "Webshop name as in Admin > Webshops, or the country of the webshop: RS, BA or SI.": [
@@ -1652,14 +1663,6 @@ export default {
   ],
   "Name is required for a new part.": ["Naziv je obavezan za novi deo.", "Ime je obvezno za nov del."],
   "Name cannot be cleared.": ["Naziv se ne može obrisati.", "Imena ni mogoče izbrisati."],
-  "Compatible products not found: {value}. Add them to the Products sheet or the portal.": [
-    "Kompatibilni uređaji nisu pronađeni: {value}. Dodajte ih na list Products ili u portal.",
-    "Združljive naprave niso najdene: {value}. Dodajte jih na list Products ali v portal.",
-  ],
-  "At most {MAX_COMPATIBLE_PRODUCTS} compatible products per part.": [
-    "Najviše {MAX_COMPATIBLE_PRODUCTS} kompatibilnih uređaja po delu.",
-    "Največ {MAX_COMPATIBLE_PRODUCTS} združljivih naprav na del.",
-  ],
   "Part {partNumber}: {value}": ["Deo {partNumber}: {value}", "Del {partNumber}: {value}"],
   "A part cannot be replaced by itself.": [
     "Deo ne može biti zamenjen samim sobom.",
@@ -1825,17 +1828,17 @@ export default {
     "Objavljeni dokumenti, katerih naslov ali opis nima prevoda v angleščino ali slovenščino.",
   ],
   "Import parts from Excel": ["Uvoz delova iz Excela", "Uvoz delov iz Excela"],
-  "All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.": [
-    "Svi redovi iz fajla se dodaju ovom uređaju. Deo koji već postoji se povezuje takav kakav je; u njega se upisuju samo OEM broj i OEM proizvođač ako su popunjeni. Novi deo se pravi kada je popunjen Part name i pojavljuje se i u listi svih rezervnih delova. Code RS, Code BA i Code SI povezuju deo sa webshopom te zemlje.",
-    "Vse vrstice datoteke se dodajo tej napravi. Obstoječi del se poveže tak, kot je; vanj se vpišeta le številka OEM in proizvajalec OEM, če sta izpolnjena. Nov del se ustvari, ko je izpolnjen Part name, in se prikaže tudi na seznamu vseh rezervnih delov. Code RS, Code BA in Code SI povežejo del s spletno trgovino te države.",
+  "All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number, OEM manufacturer, Part name EN, Part name SI and Compatible with are written to it when filled in. A new part is created when Part name RS is filled in and also appears in the list of all spare parts. Compatible with is free text with the devices the part fits, also old machines that are not in the portal. Code RS, Code BA and Code SI link the part to the webshop of that country.": [
+    "Svi redovi iz fajla se dodaju ovom uređaju. Deo koji već postoji se povezuje takav kakav je; u njega se upisuju samo OEM broj, OEM proizvođač, Part name EN, Part name SI i Compatible with ako su popunjeni. Novi deo se pravi kada je popunjen Part name RS i pojavljuje se i u listi svih rezervnih delova. Compatible with je slobodan tekst sa uređajima kojima deo odgovara, i sa starim mašinama koje nisu u portalu. Code RS, Code BA i Code SI povezuju deo sa webshopom te zemlje.",
+    "Vse vrstice datoteke se dodajo tej napravi. Obstoječi del se poveže tak, kot je; vanj se vpišejo le številka OEM, proizvajalec OEM, Part name EN, Part name SI in Compatible with, če so izpolnjeni. Nov del se ustvari, ko je izpolnjen Part name RS, in se prikaže tudi na seznamu vseh rezervnih delov. Compatible with je prosto besedilo z napravami, ki jim del ustreza, tudi s starimi stroji, ki jih ni v portalu. Code RS, Code BA in Code SI povežejo del s spletno trgovino te države.",
   ],
   "In the Drawing column write the title of one of this device's drawings and the part is put on that drawing.": [
     "U kolonu Drawing upišite naziv jednog od crteža ovog uređaja i deo se stavlja na taj crtež.",
     "V stolpec Drawing vpišite naslov ene od risb te naprave in del se postavi na to risbo.",
   ],
-  "(columns: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).": [
-    "(kolone: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).",
-    "(stolpci: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).",
+  "(columns: Position, Part number, Part name RS, Part name EN, Part name SI, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Compatible with, Code RS, Code BA, Code SI).": [
+    "(kolone: Position, Part number, Part name RS, Part name EN, Part name SI, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Compatible with, Code RS, Code BA, Code SI).",
+    "(stolpci: Position, Part number, Part name RS, Part name EN, Part name SI, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Compatible with, Code RS, Code BA, Code SI).",
   ],
   "No webshop for {value}. Add the country to a webshop in Admin > Webshops, or use the webshop name in the column, e.g. \"Code {name}\".": [
     "Nema webshopa za {value}. Dodajte zemlju webshopu u Admin > Webshopovi ili u koloni koristite naziv webshopa, npr. \"Code {name}\".",

@@ -9,6 +9,7 @@ describe("PartSchema", () => {
       description: "",
       oemPartNumber: "",
       oemManufacturer: "",
+      compatibleWith: "  VTB 850, stari kultivator K-12 ",
       status: "ACTIVE",
       replacementPartNumber: " x-9 ",
       supersessionNote: "",
@@ -16,6 +17,7 @@ describe("PartSchema", () => {
     expect(part.partNumber).toBe("AB-123");
     expect(part.replacementPartNumber).toBe("X-9");
     expect(part.description).toBeNull();
+    expect(part.compatibleWith).toBe("VTB 850, stari kultivator K-12");
   });
 });
 

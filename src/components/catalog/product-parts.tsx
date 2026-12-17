@@ -24,6 +24,7 @@ type Part = {
   partNumber: string;
   name: string;
   status: PartStatus;
+  compatibleWith: string | null;
   replacedBy: { id: string; slug: string; partNumber: string; name: string; status: PartStatus } | null;
 };
 
@@ -68,7 +69,7 @@ function PartLink({
 function matches(row: ProductPartRow, query: string): boolean {
   if (!query) return true;
   const q = query.toLowerCase();
-  return [row.position, row.part.partNumber, row.part.name, row.part.replacedBy?.partNumber, row.notes].some((v) =>
+  return [row.position, row.part.partNumber, row.part.name, row.part.replacedBy?.partNumber, row.notes, row.part.compatibleWith].some((v) =>
     v?.toLowerCase().includes(q),
   );
 }
@@ -260,6 +261,11 @@ export function ProductParts({
                           </span>
                         )}
                         {compact && notes && <div className="text-xs text-muted-foreground">{notes}</div>}
+                        {compact && part.compatibleWith && (
+                          <div className="text-xs text-muted-foreground">
+                            {t("Compatible with")}: {part.compatibleWith}
+                          </div>
+                        )}
                         {part.replacedBy && part.replacedBy.status !== "ARCHIVED" && (
                           <div className="mt-1 text-xs">
                             <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-orange-700">
@@ -273,6 +279,11 @@ export function ProductParts({
                         <td className={cn(pad, "break-words")}>
                           {part.name}
                           {notes && <div className="text-xs text-muted-foreground">{notes}</div>}
+                          {part.compatibleWith && (
+                            <div className="text-xs text-muted-foreground">
+                              {t("Compatible with")}: {part.compatibleWith}
+                            </div>
+                          )}
                         </td>
                       )}
                       <td className={pad}>{quantity}</td>

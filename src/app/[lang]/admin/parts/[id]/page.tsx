@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { comparePositions } from "@/lib/parts/parts";
 import { requireAdmin } from "@/lib/auth/dal";
-import { deletePart, savePart, searchProductsForParts } from "../actions";
+import { deletePart, savePart } from "../actions";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { PartForm } from "@/components/admin/part-form";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
@@ -42,14 +42,6 @@ async function Part({ params }: { params: Props["params"] }) {
     include: {
       replacedBy: { select: { id: true, partNumber: true, name: true } },
       replaces: { select: { id: true, partNumber: true, name: true }, orderBy: { partNumber: "asc" } },
-      compatibleProducts: {
-        select: {
-          productModel: {
-            select: { id: true, name: true, articleNumber: true, modelDesignation: true, brand: { select: { name: true } } },
-          },
-        },
-        orderBy: { productModel: { name: "asc" } },
-      },
       productParts: {
         select: {
           id: true,
@@ -152,10 +144,8 @@ async function Part({ params }: { params: Props["params"] }) {
           initial={{
             ...part,
             replacementPartNumber: part.replacedBy?.partNumber ?? "",
-            compatibleProducts: part.compatibleProducts.map(({ productModel: p }) => ({ ...p, brand: p.brand.name })),
           }}
           cancelHref="/admin/parts"
-          searchProducts={searchProductsForParts}
         />
 
         <Collapsible

@@ -20,7 +20,6 @@ import { SectionNav, type SectionNavItem } from "@/components/catalog/section-na
 import { Button } from "@/components/ui/button";
 import { ProductDocuments } from "@/components/catalog/product-documents";
 import { ProductParts } from "@/components/catalog/product-parts";
-import { CompatiblePartsList } from "@/components/catalog/compatible-parts";
 import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
@@ -105,7 +104,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .map((l) => l.categoryId);
 
   const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
-  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, compatibleRows, country] = await Promise.all([
+  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, country] = await Promise.all([
     contentDb.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -170,6 +169,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
             partNumber: true,
             name: true,
             status: true,
+            compatibleWith: true,
             replacedBy: { select: { id: true, slug: true, partNumber: true, name: true, status: true } },
           },
         },
@@ -197,22 +197,13 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
       select: { serviceInfo: { select: SERVICE_INFO_ITEM_SELECT } },
     }),
-    // Ručno kompatibilni delovi (bez arhiviranih).
-    contentDb.partCompatibility.findMany({
-      where: { productModelId: product.id, part: { status: { not: "ARCHIVED" } } },
-      orderBy: { part: { partNumber: "asc" } },
-      select: { part: { select: { id: true, slug: true, partNumber: true, name: true, status: true } } },
-    }),
     // Zemlja korisnika: za izbor jezika glavnog dokumenta.
     contentDb.country.findUnique({ where: { id: user.countryId }, select: { code: true } }),
   ]);
   // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
   const serviceInfos = [...new Map(serviceInfoLinks.map((l) => [l.serviceInfo.id, l.serviceInfo])).values()];
 
-  // Deo koji je već u listi delova ne ponavljamo među kompatibilnim.
-  const listedPartIds = new Set(partRows.map((r) => r.part.id));
-  const compatibleParts = compatibleRows.map((c) => c.part).filter((p) => !listedPartIds.has(p.id));
-  const shopLinks = await shopLinksForParts(user.countryId, [...listedPartIds, ...compatibleParts.map((p) => p.id)]);
+  const shopLinks = await shopLinksForParts(user.countryId, [...new Set(partRows.map((r) => r.part.id))]);
 
   // SVG crteže browser učitava tek kad se crtež prikaže (/api/drawings/<id>), a ne u HTML-u
   // stranice: veliki crteži su inače trošili previše memorije na serveru i na telefonu.
@@ -284,9 +275,6 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       label: drawings.length > 0 ? t("Exploded view & parts") : t("Spare parts"),
       count: parts.length,
     });
-  }
-  if (compatibleParts.length > 0) {
-    sections.push({ id: "compatible-parts", label: t("Compatible parts"), count: compatibleParts.length });
   }
 
   const primaryCategory = primaryId ? byId.get(primaryId)?.name : null;
@@ -383,8 +371,6 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         shopLinks={shopLinks}
         showRevision={!revision}
       />
-
-      <CompatiblePartsList id="compatible-parts" parts={compatibleParts} shopLinks={shopLinks} />
     </>
   );
 }

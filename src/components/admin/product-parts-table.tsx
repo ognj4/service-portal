@@ -4,6 +4,7 @@
 // Kolona "Drawing" postoji kad uređaj ima bar dva crteža (sa jednim crtežem svi delovi su na njemu).
 // Iznad tabele su pretraga, sortiranje i filter po crtežu (samo u browseru, ništa se ne čuva).
 // Redovi se mogu označiti i sačuvati ili ukloniti odjednom; ikonica kopira red (npr. za drugi crtež).
+// "Compatible with" je podatak samog dela: čuva se odmah kad polje izgubi fokus, nezavisno od dugmeta Save.
 import { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Copy } from "lucide-react";
@@ -15,7 +16,9 @@ import {
   saveProductParts,
   updateProductPart,
 } from "@/app/[lang]/admin/products/part-actions";
+import { savePartCompatibleWith } from "@/app/[lang]/admin/parts/actions";
 import { Button } from "@/components/ui/button";
+import { CompatibleWithCell } from "./compatible-with-cell";
 import { ConfirmButton } from "./confirm-button";
 import type { FormState } from "@/lib/auth/validation";
 import { useT } from "@/lib/i18n/client";
@@ -33,6 +36,7 @@ export type PartRow = {
     partNumber: string;
     name: string;
     status: string;
+    compatibleWith: string | null;
     replacedBy: { id: string; partNumber: string } | null;
   };
 };
@@ -155,6 +159,14 @@ function Row({
         {row.part.status !== "ACTIVE" && <span className="ml-2 text-xs text-amber-700">{row.part.status.toLowerCase()}</span>}
       </td>
       <td className="px-2 py-2">
+        <CompatibleWithCell
+          key={row.part.compatibleWith ?? ""}
+          value={row.part.compatibleWith}
+          label={row.part.partNumber}
+          save={savePartCompatibleWith.bind(null, row.part.id)}
+        />
+      </td>
+      <td className="px-2 py-2">
         <input key={k} name="quantity" form={formId} type="number" min={1} defaultValue={values.quantity} aria-label={t("Quantity")} className={cell} />
       </td>
       <td className="px-2 py-2">
@@ -230,6 +242,7 @@ function NewRow({
         <td className="px-2 py-2">
           <input key={k} name="name" form={formId} defaultValue={values.name} maxLength={200} placeholder={t("Name (only for a new part)")} aria-label={t("New part name")} className={cell} />
         </td>
+        <td className="px-2 py-2" />
         <td className="px-2 py-2">
           <input key={k} name="quantity" form={formId} type="number" min={1} defaultValue={values.quantity} aria-label={t("New quantity")} className={cell} />
         </td>
@@ -254,7 +267,7 @@ function NewRow({
       </tr>
       {(error || (state.success && state.message)) && (
         <tr>
-          <td colSpan={drawings.length > 1 ? 9 : 8} className="px-2 pb-2">
+          <td colSpan={drawings.length > 1 ? 10 : 9} className="px-2 pb-2">
             {error ? (
               <p role="alert" className="text-sm text-destructive">{t.raw(error)}</p>
             ) : (
@@ -293,6 +306,7 @@ export function ProductPartsTable({
       return (
         row.part.partNumber.toLowerCase().includes(q) ||
         row.part.name.toLowerCase().includes(q) ||
+        (row.part.compatibleWith ?? "").toLowerCase().includes(q) ||
         (row.position ?? "").toLowerCase() === q
       );
     });
@@ -449,6 +463,7 @@ export function ProductPartsTable({
               <th className="w-20 px-2 py-2 font-medium">{t("Pos.")}</th>
               <th className="w-40 px-2 py-2 font-medium">{t("Part number")}</th>
               <th className="px-2 py-2 font-medium">{t("Name")}</th>
+              <th className="px-2 py-2 font-medium">{t("Compatible with")}</th>
               <th className="w-20 px-2 py-2 font-medium">{t("Qty")}</th>
               <th className="w-36 px-2 py-2 font-medium">{t("Revision")}</th>
               {hasDrawingColumn && <th className="w-40 px-2 py-2 font-medium">{t("Drawing")}</th>}
@@ -462,7 +477,7 @@ export function ProductPartsTable({
             ))}
             {filterActive && visible.length === 0 && (
               <tr>
-                <td colSpan={hasDrawingColumn ? 9 : 8} className="px-2 py-4 text-center text-muted-foreground">
+                <td colSpan={hasDrawingColumn ? 10 : 9} className="px-2 py-4 text-center text-muted-foreground">
                   {t("No parts match the filter.")}
                 </td>
               </tr>

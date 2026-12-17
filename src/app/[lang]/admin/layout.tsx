@@ -13,7 +13,7 @@ export default function AdminLayout({ children }: LayoutProps<"/[lang]/admin">) 
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-6 md:flex-row md:gap-6 md:py-8">
+      <div className="flex w-full flex-1 flex-col gap-4 px-4 py-6 md:flex-row md:gap-6 md:py-8">
         <aside className="md:w-48 md:shrink-0">
           <Suspense>
             <AdminNavGate />

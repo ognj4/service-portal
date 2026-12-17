@@ -147,7 +147,7 @@ async function suggestParts(q: string, limit: number, role: Role, t: Translator)
     db.sparePart.findMany({ where: { status: { not: "ARCHIVED" }, ...where }, select: PART_FIELDS, take });
   const [prefix, other] = await Promise.all([
     find({ OR: [{ partNumber: starts }, ...(showOem ? [{ oemPartNumber: starts }] : []), { name: starts }, { nameEn: starts }, { nameSl: starts }] }, limit),
-    find({ OR: [{ partNumber: contains }, ...(showOem ? [{ oemPartNumber: contains }] : []), { name: contains }, { nameEn: contains }, { nameSl: contains }] }, CONTAINS_TAKE),
+    find({ OR: [{ partNumber: contains }, ...(showOem ? [{ oemPartNumber: contains }] : []), { name: contains }, { nameEn: contains }, { nameSl: contains }, { compatibleWith: contains }] }, CONTAINS_TAKE),
   ]);
   const top = uniqueById(prefix, other)
     .map((part) => ({ ...part, oemPartNumber: showOem ? part.oemPartNumber : null }))
@@ -164,16 +164,21 @@ async function suggestParts(q: string, limit: number, role: Role, t: Translator)
     where: { id: { in: top.map((p) => p.id) } },
     select: {
       id: true,
+      compatibleWith: true,
       productParts: { where: publicUse, take: FITS_TAKE, orderBy: { productModel: { name: "asc" } }, select: machine },
-      compatibleProducts: { where: publicUse, take: FITS_TAKE, orderBy: { productModel: { name: "asc" } }, select: machine },
     },
   });
   const fitsById = new Map(fits.map((f) => [f.id, f]));
 
   return top.map((part) => {
     const uses = fitsById.get(part.id);
-    const names = uses ? [...uses.productParts, ...uses.compatibleProducts].map((u) => u.productModel.name) : [];
-    const more = Boolean(uses && (uses.productParts.length === FITS_TAKE || uses.compatibleProducts.length === FITS_TAKE));
+    // Uređaji iz lista delova; ako ih nema, tekst "Compatible with" (skraćen).
+    let names = uses ? uses.productParts.map((u) => u.productModel.name) : [];
+    if (names.length === 0 && uses?.compatibleWith) {
+      const text = uses.compatibleWith.replace(/\s+/g, " ").trim();
+      names = [text.length > 60 ? `${text.slice(0, 59)}…` : text];
+    }
+    const more = Boolean(uses && uses.productParts.length === FITS_TAKE);
     const fitsText = fitsLabel(names, more, t("Fits"), t("more"));
     const detail = [part.status === "DISCONTINUED" ? t("Discontinued") : null, fitsText].filter(Boolean).join(" · ");
     return {

@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { KINDS, WEBSHOP_KEY } from "./columns";
 
 /** Kolone sa šiframa su tekstualne, da Excel ne skine nule sa početka (0012 → 12). */
-const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber", "compatibleProducts"]);
+const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber"]);
 const isTextColumn = (key: string) => TEXT_COLUMNS.has(key) || key.startsWith(WEBSHOP_KEY);
 
 export async function buildTemplate(): Promise<Uint8Array> {
@@ -23,7 +23,8 @@ export async function buildTemplate(): Promise<Uint8Array> {
     "New products and new revisions are created as drafts: publish them in the admin panel.",
     'Categories: write the Serbian name, or the path for a subcategory, e.g. "Baštenski alati > Kultivatori". The English or Slovenian name also finds an existing category. Missing levels are created.',
     'Webshop codes: in the Parts and Product parts sheets, columns "Code RS", "Code BA" and "Code SI" link the part to the webshop of that country (set in Admin > Webshops). Add a column like "Code <webshop name>" for any other webshop. In the Webshop codes sheet, Webshop can be the webshop name or the country (RS, BA, SI).',
-    'Translations: columns ending in EN and SI (e.g. "Name EN", "Description SI") hold the English and Slovenian text. Where a translation is empty, the Serbian text is shown.',
+    'Translations: columns ending in RS hold the Serbian text, columns ending in EN and SI (e.g. "Name EN", "Part name SI", "Description SI") the English and Slovenian text. Where a translation is empty, the Serbian text is shown.',
+    'Compatible with: in the Parts and Product parts sheets, free text with the devices the part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.',
     "Sheets are imported in this order: Brands, Categories, Products, Parts, Product parts, Webshop codes. A later sheet can use what an earlier one creates.",
     "",
   ];
@@ -75,7 +76,9 @@ export async function buildProductPartsTemplate(): Promise<Uint8Array> {
   help.columns = [{ width: 22 }, { width: 100 }];
   help.addRow(["How to import"]).font = { bold: true, size: 14 };
   help.addRow(["Fill in the Product parts sheet and upload the file on the Spare parts tab of the device. All rows are added to that device."]);
-  help.addRow(["A part that already exists (same part number) is linked to the device as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in, and it appears in the list of all spare parts."]);
+  help.addRow(["A part that already exists (same part number) is linked to the device as it is; only OEM part number, OEM manufacturer, Part name EN, Part name SI and Compatible with are written to it when filled in. A new part is created when Part name RS is filled in, and it appears in the list of all spare parts."]);
+  help.addRow(['Part name RS, EN, SI: the name of the part in Serbian, English and Slovenian. Where a translation is empty, the Serbian name is shown.']);
+  help.addRow(['Compatible with: free text with the devices this part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.']);
   help.addRow(["Drawing: write the title of one of the device's drawings (Drawings tab) and the part is put on that drawing. A part on two drawings goes in two rows."]);
   help.addRow(['Webshop codes: columns "Code RS", "Code BA", "Code SI" link the part to the webshop of that country (set in Admin > Webshops). Add a column like "Code <webshop name>" for any other webshop.']);
   help.addRow([""]);

@@ -52,8 +52,8 @@ const snapshot = (): Snapshot => ({
     },
   ],
   parts: [
-    { id: "s1", partNumber: "A-1", name: "Screw", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleArticles: ["100"] },
-    { id: "s2", partNumber: "A-2", name: "Nut", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleArticles: [] },
+    { id: "s1", partNumber: "A-1", name: "Screw", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: null, supersessionNote: null, compatibleWith: "VTB 850" },
+    { id: "s2", partNumber: "A-2", name: "Nut", ...tr, description: null, oemPartNumber: null, oemManufacturer: null, status: "ACTIVE", replacedByNumber: "A-1", supersessionNote: null, compatibleWith: null },
   ],
   supersessions: [["A-2", "A-1"]],
   webshops: [{ id: "w1", name: "Webshop SI" }],
@@ -68,6 +68,22 @@ const plan = (sheets: Sheet[], replaceLists = false) => {
 };
 
 describe("columns", () => {
+  it("maps RS, EN and SI part name columns and Compatible with", () => {
+    expect(mapHeaders("parts", ["Name RS", "Name EN", "Naziv SI", "Compatible with", "Compatible products"])).toEqual([
+      "name",
+      "nameEn",
+      "nameSl",
+      "compatibleWith",
+      null,
+    ]);
+    expect(mapHeaders("productParts", ["Part name", "Part name EN", "Naziv dela SI", "Kompatibilno sa"])).toEqual([
+      "partName",
+      "partNameEn",
+      "partNameSl",
+      "compatibleWith",
+    ]);
+  });
+
   it("maps Serbian and English headers", () => {
     expect(mapHeaders("productParts", ["Šifra artikla", "Pozicija", "Šifra dela", "Količina", "Something"])).toEqual([
       "articleNumber",
@@ -189,37 +205,26 @@ describe("buildPlan", () => {
     expect(result.operations.setReplacements).toEqual([{ partNumber: "A-2", replacedByNumber: null }]);
   });
 
-  it("sets compatible products, keeps them for an empty cell and clears them with a dash", () => {
+  it("sets Compatible with as text, keeps it for an empty cell and clears it with a dash", () => {
     const result = plan([
-      sheet("Products", [
-        ["Article number", "Name", "Model designation", "Brand", "Category"],
-        ["200", "Tiller", "VT 200", "Villager", "Garden tools > Cultivators"],
-      ]),
       sheet("Parts", [
-        ["Part number", "Name", "Compatible products"],
-        ["A-1", "", "100"],
-        ["A-2", "", "100; 200"],
-        ["B-1", "Belt", "200"],
+        ["Part number", "Name RS", "Compatible with"],
+        ["A-1", "", "VTB 850"],
+        ["A-2", "", "VTB 850, old cultivator K-12"],
+        ["B-1", "Belt", "K-12"],
         ["B-2", "Bolt", ""],
       ]),
     ]);
     expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
-    expect(result.operations.setCompatibility).toEqual([
-      { partNumber: "A-2", articleNumbers: ["100", "200"] },
-      { partNumber: "B-1", articleNumbers: ["200"] },
+    expect(result.operations.updateParts).toEqual([{ id: "s2", data: { compatibleWith: "VTB 850, old cultivator K-12" } }]);
+    expect(result.operations.createParts).toMatchObject([
+      { partNumber: "B-1", compatibleWith: "K-12" },
+      { partNumber: "B-2", compatibleWith: null },
     ]);
-    expect(result.sheets[1]).toMatchObject({ unchanged: 1, update: 1, create: 2 });
+    expect(result.sheets[0]).toMatchObject({ unchanged: 1, update: 1, create: 2 });
 
     const cleared = plan([sheet("Parts", [["Part number", "Kompatibilni uređaji"], ["A-1", "-"]])]);
-    expect(cleared.operations.setCompatibility).toEqual([{ partNumber: "A-1", articleNumbers: [] }]);
-  });
-
-  it("rejects unknown compatible products", () => {
-    const result = plan([sheet("Parts", [["Part number", "Compatible products"], ["A-1", "100, 999"]])]);
-    expect(result.issues.map((i) => i.message)).toContain(
-      "Compatible products not found: 999. Add them to the Products sheet or the portal.",
-    );
-    expect(result.operations.setCompatibility).toEqual([]);
+    expect(cleared.operations.updateParts).toEqual([{ id: "s1", data: { compatibleWith: null } }]);
   });
 
   it("finds replacement loops with existing replacements", () => {
@@ -284,6 +289,31 @@ describe("buildPlan", () => {
     expect(result.operations.updateParts).toEqual([{ id: "s1", data: { oemPartNumber: "F-100", oemManufacturer: "Loncin" } }]);
     expect(result.operations.createParts).toMatchObject([{ partNumber: "B-9", oemPartNumber: "F-9", oemManufacturer: "Briggs" }]);
     expect(result.issues.filter((i) => i.level === "warning").map((i) => i.row)).toEqual([3]);
+  });
+
+  it("writes part name translations and Compatible with from the parts list", () => {
+    const result = plan([
+      sheet("Product parts", [
+        ["Article number", "Position", "Part number", "Part name RS", "Part name EN", "Naziv dela SI", "Compatible with"],
+        ["100", "1", "A-1", "", "Screw EN", "Vijak", "VTB 850, K-12"],
+        ["100", "9", "A-1", "", "Other", "", "K-12"],
+        ["100", "2", "A-2", "", "", "-", ""],
+        ["100", "7", "B-9", "Opruga", "Spring", "Vzmet", "Old tiller T-1"],
+        ["100", "8", "B-8", "Pin", "", "", ""],
+      ]),
+    ]);
+    expect(result.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(result.operations.updateParts).toEqual([{ id: "s1", data: { nameEn: "Screw EN", nameSl: "Vijak", compatibleWith: "VTB 850, K-12" } }]);
+    expect(result.operations.createParts).toMatchObject([
+      { partNumber: "B-9", name: "Opruga", nameEn: "Spring", nameSl: "Vzmet", compatibleWith: "Old tiller T-1" },
+      { partNumber: "B-8", name: "Pin", nameEn: null, nameSl: null, compatibleWith: null },
+    ]);
+    expect(result.issues.filter((i) => i.level === "warning").map((i) => i.row)).toEqual([3]);
+  });
+
+  it("rejects a Compatible with text that is too long", () => {
+    const result = plan([sheet("Product parts", [["Article number", "Part number", "Compatible with"], ["100", "A-1", "x".repeat(2001)]])]);
+    expect(canApply(result)).toBe(false);
   });
 
   it("rejects unknown parts, products, duplicates and bad quantities", () => {
@@ -395,6 +425,17 @@ describe("import on the product page", () => {
     ]);
     expect(result.issues.filter((i) => i.level === "warning").map((i) => i.sheet)).toEqual(["Notes"]);
     expect(result.operations.updateProductParts.length + result.operations.createProductParts.length).toBeGreaterThan(0);
+  });
+
+  it("saves translations and Compatible with of parts from the product page", () => {
+    const result = productPlan([
+      sheet("Product parts", [
+        ["Position", "Part number", "Part name RS", "Part name EN", "Part name SI", "Compatible with"],
+        ["1", "A-2", "", "Nut", "Matica", "VTB 850; stari motokultivator"],
+      ]),
+    ]);
+    expect(canApply(result)).toBe(true);
+    expect(result.operations.updateParts).toEqual([{ id: "s2", data: { nameEn: "Nut", nameSl: "Matica", compatibleWith: "VTB 850; stari motokultivator" } }]);
   });
 
   it("replaces only this product's list", () => {

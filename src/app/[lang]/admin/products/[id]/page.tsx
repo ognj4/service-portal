@@ -13,7 +13,6 @@ import { mappingReport } from "@/lib/drawings/positions";
 import { categoryPaths } from "../options";
 import { deleteProduct, setProductStatus } from "../actions";
 import { createDrawing, deleteDrawing, updateDrawing } from "../drawing-actions";
-import { addCompatibleParts, removeCompatiblePart } from "../compatibility-actions";
 import { checkProductPartsFile, runProductPartsFile } from "../parts-import-actions";
 import { saveProductSpecs } from "@/app/[lang]/admin/specifications/actions";
 import { productSpecContext } from "@/app/[lang]/admin/specifications/context";
@@ -23,7 +22,6 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { DrawingForm } from "@/components/admin/drawing-form";
 import { ProductImages } from "@/components/admin/product-images";
 import { ProductPartsTable } from "@/components/admin/product-parts-table";
-import { CompatibleParts } from "@/components/admin/compatible-parts";
 import { ImportForm } from "@/components/admin/import-form";
 import { ProductSpecsForm, type SpecField } from "@/components/admin/product-specs-form";
 import { SingleImageField } from "@/components/admin/single-image-field";
@@ -318,17 +316,12 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
           partNumber: true,
           name: true,
           status: true,
+          compatibleWith: true,
           replacedBy: { select: { id: true, partNumber: true } },
         },
       },
     },
   });
-  const compatible = await db.partCompatibility.findMany({
-    where: { productModelId: productId },
-    orderBy: { part: { partNumber: "asc" } },
-    select: { part: { select: { id: true, partNumber: true, name: true, status: true } } },
-  });
-  const inList = new Set(rows.map((r) => r.part.id));
   // Redosled kao na crtežu (po poziciji); redovi bez pozicije na kraju, redom unosa.
   const sorted = [...rows].sort((a, b) =>
     a.position && b.position ? comparePositions(a.position, b.position) : Number(!a.position) - Number(!b.position),
@@ -344,7 +337,7 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
         <summary className="cursor-pointer font-medium">{t("Import parts from Excel")}</summary>
         <div className="mt-3 grid gap-3">
           <p className="text-muted-foreground">
-            {t("All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number and OEM manufacturer are written to it when filled in. A new part is created when Part name is filled in and also appears in the list of all spare parts. Code RS, Code BA and Code SI link the part to the webshop of that country.")}{" "}
+            {t("All rows of the file are added to this device. A part that already exists is linked as it is; only OEM part number, OEM manufacturer, Part name EN, Part name SI and Compatible with are written to it when filled in. A new part is created when Part name RS is filled in and also appears in the list of all spare parts. Compatible with is free text with the devices the part fits, also old machines that are not in the portal. Code RS, Code BA and Code SI link the part to the webshop of that country.")}{" "}
             {t("In the Drawing column write the title of one of this device's drawings and the part is put on that drawing.")}
           </p>
           <p>
@@ -352,7 +345,7 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
             <a href="/admin/import/template?for=product-parts" className="font-medium text-primary underline-offset-4 hover:underline">
               {t("Download the Excel template")}
             </a>{" "}
-            <span className="text-muted-foreground">{t("(columns: Position, Part number, Part name, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Code RS, Code BA, Code SI).")}</span>
+            <span className="text-muted-foreground">{t("(columns: Position, Part number, Part name RS, Part name EN, Part name SI, Quantity, Notes, Revision, Drawing, OEM part number, OEM manufacturer, Compatible with, Code RS, Code BA, Code SI).")}</span>
           </p>
           <ImportForm
             check={checkProductPartsFile.bind(null, productId)}
@@ -362,17 +355,6 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
           />
         </div>
       </details>
-      <div className="mt-6 grid gap-2 border-t pt-6">
-        <h2 className="text-lg font-semibold">{t("Other compatible parts")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("Parts that also fit this device but are not in its parts list (no position on the drawing). Users see them on the device page and can find them with the device filter in the parts list.")}
-        </p>
-        <CompatibleParts
-          rows={compatible.map(({ part }) => ({ ...part, inPartsList: inList.has(part.id) }))}
-          addAction={addCompatibleParts.bind(null, productId)}
-          removeAction={removeCompatiblePart.bind(null, productId)}
-        />
-      </div>
     </section>
   );
 }

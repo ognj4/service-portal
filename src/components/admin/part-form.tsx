@@ -1,13 +1,12 @@
 "use client";
-// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji, naziv, status, opis i zamenski deo.
-import { useActionState, useState } from "react";
+// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji (tekst), naziv, status, opis i zamenski deo.
+import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
 import { inputClass } from "./document-form";
 import { FormActions } from "./form-actions";
 import { Panel } from "./form-layout";
-import { ProductPicker, type PickedProduct } from "./product-picker";
 import { PART_STATUS_LABELS } from "@/lib/parts/parts";
 import type { FormState } from "@/lib/auth/validation";
 import type { PartStatus } from "@/generated/prisma/enums";
@@ -26,7 +25,7 @@ type Initial = {
   status?: PartStatus;
   replacementPartNumber?: string | null;
   supersessionNote?: string | null;
-  compatibleProducts?: PickedProduct[];
+  compatibleWith?: string | null;
   [translation: string]: unknown;
 };
 
@@ -36,16 +35,12 @@ export function PartForm({
   action: serverAction,
   initial = {},
   cancelHref,
-  searchProducts,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   cancelHref: string;
-  searchProducts: (query: string) => Promise<PickedProduct[]>;
 }) {
   const t = useT();
-  // Izbor uređaja je van forme sa `key`, da ostane posle greške pri čuvanju.
-  const [compatible, setCompatible] = useState<PickedProduct[]>(initial.compatibleProducts ?? []);
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
       ...(await serverAction(prev, formData)),
@@ -61,6 +56,7 @@ export function PartForm({
     description: initial.description ?? "",
     oemPartNumber: initial.oemPartNumber ?? "",
     oemManufacturer: initial.oemManufacturer ?? "",
+    compatibleWith: initial.compatibleWith ?? "",
     status: initial.status ?? "ACTIVE",
     replacementPartNumber: initial.replacementPartNumber ?? "",
     supersessionNote: initial.supersessionNote ?? "",
@@ -99,19 +95,20 @@ export function PartForm({
         </div>
         {/* Kompatibilnost je među glavnim podacima, odmah uz šifru i OEM šifru: po njoj se deo najčešće traži. */}
         <div className="grid gap-2">
-          <span className="text-sm font-medium leading-none">{t("Compatible with")}</span>
-          <ProductPicker
-            name="compatibleProductIds"
-            label={t("Add compatible device")}
-            value={compatible}
-            onChange={setCompatible}
-            search={searchProducts}
+          <Label htmlFor="compatibleWith">{t("Compatible with (optional)")}</Label>
+          <textarea
+            id="compatibleWith"
+            name="compatibleWith"
+            rows={2}
+            maxLength={2000}
+            defaultValue={values.compatibleWith}
+            placeholder={t("e.g. VTB 850, VTB 950, older cultivator K-12")}
+            aria-invalid={errors.compatibleWith ? true : undefined}
+            className={`py-2 ${inputClass}`}
           />
-          {errors.compatibleProductIds && (
-            <p className="text-sm text-destructive">{errors.compatibleProductIds.map((e) => t.raw(e)).join(" ")}</p>
-          )}
+          {errors.compatibleWith && <p className="text-sm text-destructive">{errors.compatibleWith.map((e) => t.raw(e)).join(" ")}</p>}
           <p className="text-xs text-muted-foreground">
-            {t("Devices this part also fits. Devices that have this part in their spare parts list count automatically.")}
+            {t("Free text: the devices this part fits, also old machines that are not in the portal. Users see it on the part page.")}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">

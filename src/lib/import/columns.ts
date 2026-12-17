@@ -75,7 +75,30 @@ const oemManufacturerColumn: ColumnDef = {
   help: 'Manufacturer of the part. Empty = keep the current value; "-" clears it.',
 };
 
+/** Kompatibilni uređaji dela (listovi Parts i Product parts): slobodan tekst, upisuje se u deo. */
+const compatibleColumn: ColumnDef = {
+  key: "compatibleWith",
+  label: "Compatible with",
+  aliases: [
+    "compatible products",
+    "compatibleproducts",
+    "compatible devices",
+    "compatible machines",
+    "compatibility",
+    "fits",
+    "kompatibilno sa",
+    "kompatibilni uredjaji",
+    "kompatibilne masine",
+    "kompatibilnost",
+    "odgovara za",
+  ],
+  help: 'Free text: the devices this part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.',
+};
+
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
+
+/** Kolone lista Product parts koje se upisuju u sam deo. */
+const SAVED_ON_PART = "Saved on the part itself, so it applies to every product that uses the part.";
 
 export const KINDS: KindDef[] = [
   {
@@ -146,7 +169,12 @@ export const KINDS: KindDef[] = [
     title: "Spare parts",
     columns: [
       partNumber,
-      { key: "name", label: "Name", aliases: ["naziv", "part name", "naziv dela"], help: "Required for new parts." },
+      {
+        key: "name",
+        label: "Name RS",
+        aliases: ["name", "naziv", "part name", "naziv dela", "name sr", "naziv rs", "naziv sr", "part name rs", "naziv dela rs"],
+        help: "Serbian name of the part. Required for new parts.",
+      },
       ...nameTranslations,
       { key: "description", label: "Description", aliases: ["opis"], help: "" },
       ...descriptionTranslations,
@@ -155,12 +183,7 @@ export const KINDS: KindDef[] = [
       { key: "status", label: "Status", aliases: [], help: "Active, Discontinued or Archived." },
       { key: "replacedBy", label: "Replaced by", aliases: ["replacement", "replacement part number", "zamenjen sa", "zamena"], help: "Part number of the new part that replaces this one." },
       { key: "supersessionNote", label: "Replacement note", aliases: ["supersession note", "napomena zamene"], help: "" },
-      {
-        key: "compatibleProducts",
-        label: "Compatible products",
-        aliases: ["compatible devices", "compatible machines", "compatibility", "fits", "kompatibilni uredjaji", "kompatibilne masine", "kompatibilnost"],
-        help: 'Article numbers of other devices this part fits, separated by ";" (e.g. "1001; 1002"). This becomes the full list for the part; "-" clears it. Devices that have the part in their parts list count anyway.',
-      },
+      compatibleColumn,
       ...webshopCodeColumns,
     ],
   },
@@ -180,11 +203,18 @@ export const KINDS: KindDef[] = [
       },
       { key: "position", label: "Position", aliases: ["pos", "pozicija", "item"], help: 'Number from the drawing, e.g. "12" or "12a".' },
       { ...partNumber, help: "Part number. A new part is created if Part name is filled in." },
-      { key: "partName", label: "Part name", aliases: ["naziv dela", "name", "naziv"], help: "Needed only for parts that do not exist yet." },
+      {
+        key: "partName",
+        label: "Part name RS",
+        aliases: ["part name", "naziv dela", "name", "naziv", "name rs", "naziv rs", "part name sr", "naziv dela rs"],
+        help: "Serbian name. Needed only for parts that do not exist yet; the name of an existing part is not changed.",
+      },
+      ...translations("partName", "Part name", ["naziv dela", "name", "naziv"]).map((c) => ({ ...c, help: `${c.help} ${SAVED_ON_PART}` })),
       { key: "quantity", label: "Quantity", aliases: ["qty", "kolicina", "kom"], help: "Whole number, 1 if empty." },
       { key: "notes", label: "Notes", aliases: ["note", "napomena"], help: "" },
-      { ...oemPartNumberColumn, help: `${oemPartNumberColumn.help} Saved on the part itself, so it applies to every product that uses the part.` },
-      { ...oemManufacturerColumn, help: `${oemManufacturerColumn.help} Saved on the part itself, so it applies to every product that uses the part.` },
+      { ...oemPartNumberColumn, help: `${oemPartNumberColumn.help} ${SAVED_ON_PART}` },
+      { ...oemManufacturerColumn, help: `${oemManufacturerColumn.help} ${SAVED_ON_PART}` },
+      { ...compatibleColumn, help: `${compatibleColumn.help} ${SAVED_ON_PART}` },
       ...webshopCodeColumns,
     ],
   },

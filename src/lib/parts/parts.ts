@@ -32,6 +32,8 @@ export const PartSchema = z.object({
   description: optionalText("Description", 2000),
   oemPartNumber: optionalText("OEM part number", 50),
   oemManufacturer: optionalText("OEM manufacturer", 100),
+  // Uređaji kojima deo odgovara, slobodan tekst (i stare mašine koje nisu u portalu).
+  compatibleWith: optionalText("Compatible with", 2000),
   status: z.enum(["ACTIVE", "DISCONTINUED", "ARCHIVED"], { error: "Select a status." }),
   // Šifra zamenskog dela; server je pretvara u ID.
   replacementPartNumber: z.string().trim().toUpperCase().max(50, { error: "Part number is too long." }),
@@ -47,6 +49,7 @@ export const PART_FIELDS = [
   "description",
   "oemPartNumber",
   "oemManufacturer",
+  "compatibleWith",
   "status",
   "replacementPartNumber",
   "supersessionNote",
