@@ -1,6 +1,6 @@
-# Servisni portal
+# Service Portal
 
-Interni web portal sa kompletnom tehničkom dokumentacijom za sve uređaje firme: uputstva, servisne informacije, rezervni delovi, interaktivni rasklopni crteži i specifikacije, na jednom mestu i na tri jezika (RS / EN / SI).
+Internal web portal with complete technical documentation for all company devices: manuals, service information, spare parts, interactive exploded-view drawings and specifications, in one place and in three languages (RS / EN / SI).
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -9,210 +9,206 @@ Interni web portal sa kompletnom tehničkom dokumentacijom za sve uređaje firme
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/hosting-Render-46E3B7?logo=render&logoColor=black)
 
-> Repo ne sme da sadrži prave podatke firme ni tajne. Tajne idu samo u `.env` (lokalno) i u panel Rendera.
+## Contents
 
-## Sadržaj
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Running locally](#running-locally)
+- [Environment variables](#environment-variables)
+- [Scripts](#scripts)
+- [Data import (Excel/CSV)](#data-import-excelcsv)
+- [Project structure](#project-structure)
+- [Tests and CI](#tests-and-ci)
+- [Deployment (Render)](#deployment-render)
+- [Database backup](#database-backup)
+- [Documentation](#documentation)
 
-- [Funkcionalnosti](#funkcionalnosti)
-- [Tehnologije](#tehnologije)
-- [Pokretanje lokalno](#pokretanje-lokalno)
-- [Promenljive okruženja](#promenljive-okruženja)
-- [Komande](#komande)
-- [Uvoz podataka (Excel/CSV)](#uvoz-podataka-excelcsv)
-- [Struktura projekta](#struktura-projekta)
-- [Testovi i CI](#testovi-i-ci)
-- [Puštanje u produkciju (Render)](#puštanje-u-produkciju-render)
-- [Backup baze](#backup-baze)
-- [Dokumentacija](#dokumentacija)
+## Features
 
-## Funkcionalnosti
+### For users
 
-### Za korisnike
+- **Device catalog**: brands, category tree, devices (models) with revisions by year, images and technical specifications.
+- **Documents**: manuals, service manuals and other PDFs per device, with versions (the latest is shown, older ones stay available).
+- **Spare parts**: parts list per device, part categories, part page (part number, OEM number, "compatible with", replacement part) and buttons for the webshops where the part can be bought.
+- **Interactive exploded-view drawings (SVG)**: clicking a position number on the drawing highlights the part in the table, and the other way around.
+- **Service information**: service and technical bulletins, known issues, repair instructions and technical modifications, linked to devices.
+- **Search** across devices, parts, documents and service information, with suggestions while typing.
+- **Favorites and recently viewed** devices, **notifications** (in the portal and by email), **news** on the home page.
+- **Feedback**: report a device issue (with serial number, purchase date and photos) or send a suggestion.
+- **Three languages**: Serbian (main), English and Slovenian. The language comes from a cookie, the user account or the browser language, and the URL stays the same (`/products/...`). A URL with a language prefix (`/en/products/...`) switches to that language.
 
-- **Katalog uređaja**: brendovi, stablo kategorija, uređaji (modeli) sa revizijama po godinama, slikama i tehničkim specifikacijama.
-- **Dokumenti**: uputstva, servisni priručnici i ostali PDF dokumenti po uređaju, sa verzijama (uvek se vidi poslednja, starije ostaju dostupne).
-- **Rezervni delovi**: spisak delova po uređaju, kategorije delova, kartica dela (šifra, OEM šifra, "kompatibilno sa", zamenski deo) i dugmad za webshopove gde deo može da se kupi.
-- **Interaktivni rasklopni crteži (SVG)**: klik na broj pozicije na crtežu označava deo u tabeli i obrnuto.
-- **Servisne informacije**: servisni i tehnički bilteni, poznati problemi, uputstva za popravku i tehničke izmene, vezani za uređaje.
-- **Pretraga** po uređajima, delovima, dokumentima i servisnim informacijama, sa predlozima dok se kuca.
-- **Omiljeni i nedavno pregledani** uređaji, **obaveštenja** (u portalu i mejlom), **vesti** na početnoj strani.
-- **Utisci i predlozi**: prijava problema na uređaju (sa serijskim brojem, datumom kupovine i slikama) ili predlog za unapređenje.
-- **Tri jezika**: srpski (glavni), engleski i slovenački. Jezik se bira po kolačiću, nalogu ili jeziku browsera, a adresa ostaje ista (`/products/...`). Link sa jezikom (`/en/products/...`) postavlja taj jezik.
+### Accounts and roles
 
-### Nalozi i uloge
+New registrations wait for admin approval. Roles, from lowest to highest (each role has all the rights of the roles below it):
 
-Registracija čeka odobrenje admina. Uloge, od najniže do najviše (svaka ima sva prava uloga ispod sebe):
-
-| Uloga | Šta može |
+| Role | Can |
 | --- | --- |
-| `USER` | vidi javni sadržaj |
-| `EMPLOYEE` | vidi i interni sadržaj (OEM šifre, interni bilteni, dokumenti i obaveštenja) |
-| `TECHNICIAN` | objavljuje svoje servisne informacije, dokumente i obaveštenja, menja samo svoje |
-| `ADMIN` | upravlja celim portalom |
-| `SUPER_ADMIN` | kao admin, plus upravljanje adminima |
+| `USER` | see public content |
+| `EMPLOYEE` | also see internal content (OEM numbers, internal bulletins, documents and notifications) |
+| `TECHNICIAN` | publish their own service information, documents and notifications, and edit only their own |
+| `ADMIN` | manage the whole portal |
+| `SUPER_ADMIN` | same as admin, plus manage admins |
 
-Lozinke su hešovane, sesije u bazi, pokušaji prijave i registracije ograničeni, a važne akcije se upisuju u audit log.
+Passwords are hashed, sessions are stored in the database, login and registration attempts are rate limited, and important actions are written to an audit log.
 
 ### Admin panel (`/admin`)
 
-- Brendovi, kategorije (sa redosledom uređaja), uređaji, revizije, specifikacije (polja po kategoriji)
-- Rezervni delovi, kategorije delova, liste delova po uređaju, rasklopni crteži
-- Dokumenti i vrste dokumenata, **bulk upload** dokumenata i slika
-- Servisne informacije, obaveštenja, slajdovi i vesti na početnoj strani, webshopovi
-- Korisnici (odobravanje, uloge, deaktivacija), utisci i predlozi
-- **Uvoz iz Excela/CSV-a** sa pregledom izmena pre upisa
-- **Data quality**: mogući duplikati i nepotpuni podaci posle uvoza
-- Masovne akcije na listama (objavi, arhiviraj), filteri i pretraga
+- Brands, categories (with device ordering), devices, revisions, specifications (fields per category)
+- Spare parts, part categories, parts lists per device, exploded-view drawings
+- Documents and document types, **bulk upload** of documents and images
+- Service information, notifications, home page slides and news, webshops
+- Users (approval, roles, deactivation), feedback
+- **Excel/CSV import** with a preview of changes before saving
+- **Data quality**: possible duplicates and incomplete data after an import
+- Bulk actions on lists (publish, archive), filters and search
 
-## Tehnologije
+## Tech stack
 
-| Deo | Tehnologija |
+| Part | Technology |
 | --- | --- |
-| Aplikacija | Next.js 16 (App Router, Server Actions), React 19, TypeScript |
-| Izgled | Tailwind CSS 4, shadcn/ui, lucide ikonice |
-| Baza | PostgreSQL (Neon u produkciji), Prisma 7 sa `@prisma/adapter-pg` |
-| Fajlovi | Cloudflare R2 (S3 API); lokalno folder `.storage/` |
-| Mejlovi | Nodemailer preko bilo kog SMTP servisa |
-| Excel | ExcelJS (uvoz i šablon) |
-| Validacija | Zod; SVG crteži se čiste pri uploadu (htmlparser2) |
-| Testovi | Vitest |
-| Hosting | Render (Frankfurt), CI i backup na GitHub Actions |
+| App | Next.js 16 (App Router, Server Actions), React 19, TypeScript |
+| UI | Tailwind CSS 4, shadcn/ui, lucide icons |
+| Database | PostgreSQL (Neon in production), Prisma 7 with `@prisma/adapter-pg` |
+| Files | Cloudflare R2 (S3 API); locally the `.storage/` folder |
+| Email | Nodemailer over any SMTP service |
+| Excel | ExcelJS (import and template) |
+| Validation | Zod; SVG drawings are sanitized on upload (htmlparser2) |
+| Tests | Vitest |
+| Hosting | Render (Frankfurt), CI and backups on GitHub Actions |
 
-## Pokretanje lokalno
+## Running locally
 
-Potrebno: **Node 22** (vidi `.node-version`), **pnpm 10**, **PostgreSQL 16** (lokalno ili Neon razvojna grana).
+Requirements: **Node 22** (see `.node-version`), **pnpm 10**, **PostgreSQL 16** (local or a Neon dev branch).
 
 ```bash
-pnpm install          # instalira pakete i generiše Prisma klijent (postinstall)
-cp .env.example .env  # pa upiši svoj DATABASE_URL
-pnpm db:migrate       # napravi tabele u bazi
-pnpm db:seed          # početni podaci (zemlje)
-pnpm create-super-admin --username admin --email admin@example.com --first Ime --last Prezime
+pnpm install          # installs packages and generates the Prisma client (postinstall)
+cp .env.example .env  # then set your DATABASE_URL
+pnpm db:migrate       # creates the database tables
+pnpm db:seed          # initial data (countries)
+pnpm create-super-admin --username admin --email admin@example.com --first First --last Last
 pnpm dev              # http://localhost:3000
 ```
 
-`create-super-admin` ispiše privremenu lozinku. Prijavi se njom na `/login`, a portal odmah traži novu.
+`create-super-admin` prints a temporary password. Sign in with it at `/login`, and the portal asks for a new one right away.
 
-Provera veze sa bazom: http://localhost:3000/api/health treba da vrati `"database":"ok"`.
+Database check: http://localhost:3000/api/health should return `"database":"ok"`.
 
-Posle svakog Pull-a sa novim migracijama pokreni `pnpm db:migrate`.
+After every pull that brings new migrations, run `pnpm db:migrate`.
 
-## Promenljive okruženja
+## Environment variables
 
-Primer je u [`.env.example`](.env.example). Pravi `.env` se nikad ne commituje.
+See [`.env.example`](.env.example).
 
-| Promenljiva | Lokalno | Render (produkcija) |
+| Variable | Local | Render (production) |
 | --- | --- | --- |
-| `DATABASE_URL` | lokalni Postgres ili Neon dev grana | Neon URL sa `-pooler`, uz `?sslmode=verify-full` |
-| `DIRECT_URL` | nije potreban | Neon URL bez `-pooler` (za migracije) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | opciono (bez njih fajlovi idu u `.storage/`) | obavezno (disk na Renderu se briše pri svakom deployu) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | opciono | potrebno za mejlove |
-| `APP_URL` | opciono | javna adresa portala, za linkove u mejlovima |
-| `FEEDBACK_EMAIL` | opciono | adresa na koju stižu utisci i predlozi |
+| `DATABASE_URL` | local Postgres or Neon dev branch | Neon URL with `-pooler`, plus `?sslmode=verify-full` |
+| `DIRECT_URL` | not needed | Neon URL without `-pooler` (for migrations) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | optional (without them files go to `.storage/`) | required (the Render disk is wiped on every deploy) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | optional | needed for emails |
+| `APP_URL` | optional | public portal URL, used for links in emails |
+| `FEEDBACK_EMAIL` | optional | address that receives feedback |
 
-Bez SMTP podešavanja portal radi normalno, a mejlovi čekaju u bazi i šalju se kad se SMTP podesi.
+Without SMTP settings the portal works normally; emails wait in the database and are sent once SMTP is configured.
 
-## Komande
+## Scripts
 
-| Komanda | Šta radi |
+| Command | What it does |
 | --- | --- |
-| `pnpm dev` | razvojni server sa automatskim osvežavanjem |
-| `pnpm build` / `pnpm start` | produkcioni build i pokretanje (isto što radi Render) |
-| `pnpm typecheck` | TypeScript provera |
+| `pnpm dev` | development server with hot reload |
+| `pnpm build` / `pnpm start` | production build and start (same as on Render) |
+| `pnpm typecheck` | TypeScript check |
 | `pnpm lint` | ESLint |
-| `pnpm test` / `pnpm test:watch` | Vitest testovi (`*.test.ts` pored koda koji testiraju) |
-| `pnpm db:migrate` | primenjuje nove migracije i osvežava Prisma klijent |
-| `pnpm db:deploy` | primenjuje postojeće migracije (CI i Render) |
-| `pnpm db:seed` | početni podaci, bezbedno više puta |
-| `pnpm db:studio` | pregled baze u browseru |
-| `pnpm create-super-admin` | pravi Super Admina (ili mu daje novu privremenu lozinku) |
+| `pnpm test` / `pnpm test:watch` | Vitest tests (`*.test.ts` next to the code they test) |
+| `pnpm db:migrate` | applies new migrations and regenerates the Prisma client |
+| `pnpm db:deploy` | applies existing migrations (CI and Render) |
+| `pnpm db:seed` | initial data, safe to run multiple times |
+| `pnpm db:studio` | browse the database in the browser |
+| `pnpm create-super-admin` | creates a Super Admin (or gives them a new temporary password) |
 
-## Uvoz podataka (Excel/CSV)
+## Data import (Excel/CSV)
 
-**Admin > Import**: preuzmi šablon (Excel sa listom `Instructions`), popuni listove koji ti trebaju i učitaj fajl.
+**Admin > Import**: download the template (Excel with an `Instructions` sheet), fill in the sheets you need and upload the file.
 
-- Listovi: **Brands**, **Categories**, **Products**, **Spare parts**, **Product parts lists**, **Webshop codes**.
-- Kolone se prepoznaju po nazivu (prihvataju se i srpski nazivi), redosled nije bitan. Prevodi idu u kolone kao `Name EN` i `Name SI`.
-- Prazna ćelija = zadrži postojeću vrednost; crtica (`-`) briše opcionu vrednost.
-- Prvo se prikaže pregled svih izmena i grešaka, a uvoz ide u jednoj transakciji (sve ili ništa).
+- Sheets: **Brands**, **Categories**, **Products**, **Spare parts**, **Product parts lists**, **Webshop codes**.
+- Columns are matched by name (Serbian names are accepted too), in any order. Translations go into columns like `Name EN` and `Name SI`.
+- Empty cell = keep the current value; a dash (`-`) clears an optional value.
+- You first see a preview of all changes and errors, and the import runs in a single transaction (all or nothing).
 
-Dokumenti i slike se masovno dodaju kroz **Admin > Documents > Bulk upload** i **Admin > Images > Bulk**. Posle uvoza proveri **Admin > Data quality**.
+Documents and images can be added in bulk through **Admin > Documents > Bulk upload** and **Admin > Images > Bulk**. After an import, check **Admin > Data quality**.
 
-## Struktura projekta
+## Project structure
 
 ```
 prisma/
-  schema.prisma           modeli (tabele), jedini izvor istine za bazu
-  migrations/             SQL migracije, idu u git
-  seed.ts                 početni podaci
-  create-super-admin.ts   prvi Super Admin
+  schema.prisma           models (tables), the single source of truth for the database
+  migrations/             SQL migrations, committed to git
+  seed.ts                 initial data
+  create-super-admin.ts   first Super Admin
 src/
-  proxy.ts                jezik (prepisuje adresu na /sr|en|sl/...) i preusmeravanje na /login
+  proxy.ts                language (rewrites the URL to /sr|en|sl/...) and redirect to /login
   app/
-    [lang]/               sve stranice, po jeziku
+    [lang]/               all pages, per language
       (auth)/             /login, /register, /change-password
       products/ parts/ brands/ service-info/ search/ news/ favorites/ notifications/ feedback/ profile/
       admin/              admin panel
     api/
       health/             GET /api/health
-      files/[id]/         fajlovi, samo za prijavljene
-      drawings/[id]/      SVG crteži za interaktivni prikaz
-      suggest/            predlozi za pretragu
+      files/[id]/         files, signed-in users only
+      drawings/[id]/      SVG drawings for the interactive view
+      suggest/            search suggestions
   components/             ui/ (shadcn), admin/, catalog/, home/, news/, feedback/, auth/
   lib/
-    auth/                 lozinke, sesije, uloge, ograničenje pokušaja; dal.ts kaže ko je prijavljen
-    catalog/              uređaji, kategorije, pretraga, data quality
+    auth/                 passwords, sessions, roles, rate limiting; dal.ts tells who is signed in
+    catalog/              devices, categories, search, data quality
     parts/ documents/ drawings/ service-info/ notifications/ feedback/ webshops/ slides/
-    import/               Excel/CSV uvoz: čitanje, plan izmena, upis
-    i18n/                 jezici; catalog/ sadrži prevode tekstova sajta
-    storage/              R2 ili lokalni folder, provera vrste fajla
-    db.ts                 jedan Prisma klijent za celu aplikaciju
-    audit.ts              upis u audit log
-  generated/prisma/       generisan Prisma klijent (nije u gitu)
-docs/                     specifikacija i uputstvo za produkciju
-render.yaml               opis Render servisa
-.github/workflows/        CI i dnevni backup
+    import/               Excel/CSV import: reading, change plan, writing
+    i18n/                 languages; catalog/ holds the site text translations
+    storage/              R2 or local folder, file type checks
+    db.ts                 single Prisma client for the whole app
+    audit.ts              audit log
+  generated/prisma/       generated Prisma client (not in git)
+docs/                     specification and production guide
+render.yaml               Render service definition
+.github/workflows/        CI and daily backup
 ```
 
-### Prevodi
+### Translations
 
-Srpski (latinica) je glavni jezik. Tekstovi sajta su u `src/lib/i18n/catalog/`, a sadržaj iz baze ima prevode u poljima `*En` i `*Sl` (unose se u admin formama ili kroz uvoz).
+Serbian (Latin) is the main language. Site texts are in `src/lib/i18n/catalog/`, and database content has translations in `*En` and `*Sl` fields (entered in admin forms or through the import).
 
-## Testovi i CI
+## Tests and CI
 
-Testovi su pored koda (`src/**/*.test.ts`) i pokreću se sa `pnpm test`.
+Tests live next to the code (`src/**/*.test.ts`) and run with `pnpm test`.
 
-GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) se pokreće na svaki pull request i push u `main`, sa pravom PostgreSQL bazom:
+GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) runs on every pull request and push to `main`, with a real PostgreSQL database:
 
-1. instalacija paketa
-2. sve migracije na praznu bazu
+1. install packages
+2. apply all migrations to an empty database
 3. typecheck
 4. lint
-5. testovi
+5. tests
 6. build
 
-## Puštanje u produkciju (Render)
+## Deployment (Render)
 
-Servis je opisan u [`render.yaml`](render.yaml) (Render Blueprint):
+The service is defined in [`render.yaml`](render.yaml) (Render Blueprint):
 
-- svaki push u `main` pravi novu verziju, ali tek kad CI prođe (`autoDeployTrigger: checksPass`)
-- build pokreće `pnpm install`, migracije (`db:deploy`), seed i `pnpm build`
+- every push to `main` creates a new deploy, but only after CI passes (`autoDeployTrigger: checksPass`)
+- the build runs `pnpm install`, migrations (`db:deploy`), seed and `pnpm build`
 - health check: `/api/health`
-- tajne se unose u Render panelu (Environment), nikad u repo
+- environment variables are set in the Render dashboard (Environment)
 
-Besplatan plan uspava servis posle 15 minuta bez posete; za rad sa pravim korisnicima preporuka je plaćeni plan.
+Full procedure (Neon, R2, SMTP, domain, first admin, data import): [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md) (in Serbian).
 
-Ceo postupak (Neon, R2, SMTP, domen, prvi admin, uvoz podataka): [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md).
+## Database backup
 
-## Backup baze
+- Neon keeps database history (point-in-time restore).
+- The [`backup.yml`](.github/workflows/backup.yml) workflow runs `pg_dump` every day at 02:30 UTC and keeps it for 30 days as a GitHub artifact. It needs the `BACKUP_DATABASE_URL` secret (Neon URL without `-pooler`). It can also be run manually: **Actions > Backup > Run workflow**.
 
-- Neon čuva istoriju baze (povratak na trenutak u prošlosti).
-- Workflow [`backup.yml`](.github/workflows/backup.yml) svaki dan u 02:30 UTC pravi `pg_dump` i čuva ga 30 dana kao GitHub artefakt. Potrebna je tajna `BACKUP_DATABASE_URL` (Neon URL bez `-pooler`). Može i ručno: **Actions > Backup > Run workflow**.
+Restoring from a backup: [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md).
 
-Povratak baze iz backupa: [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md).
+## Documentation
 
-## Dokumentacija
-
-- [docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md](docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md): tehnička specifikacija
-- [docs/specifikacija/](docs/specifikacija/): spisak funkcionalnosti, model podataka i plan projekta (PDF)
-- [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md): produkcija, backup i povratak baze
+- [docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md](docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md): technical specification
+- [docs/specifikacija/](docs/specifikacija/): feature list, data model and project plan (PDF, in Serbian)
+- [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md): production, backup and restore (in Serbian)
