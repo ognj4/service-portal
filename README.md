@@ -5,7 +5,6 @@ Internal web portal with complete technical documentation for all company device
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/hosting-Render-46E3B7?logo=render&logoColor=black)
 
@@ -21,7 +20,6 @@ Internal web portal with complete technical documentation for all company device
 - [Tests and CI](#tests-and-ci)
 - [Deployment (Render)](#deployment-render)
 - [Database backup](#database-backup)
-- [Documentation](#documentation)
 
 ## Features
 
@@ -41,13 +39,13 @@ Internal web portal with complete technical documentation for all company device
 
 New registrations wait for admin approval. Roles, from lowest to highest (each role has all the rights of the roles below it):
 
-| Role | Can |
-| --- | --- |
-| `USER` | see public content |
-| `EMPLOYEE` | also see internal content (OEM numbers, internal bulletins, documents and notifications) |
-| `TECHNICIAN` | publish their own service information, documents and notifications, and edit only their own |
-| `ADMIN` | manage the whole portal |
-| `SUPER_ADMIN` | same as admin, plus manage admins |
+| Role          | Can                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `USER`        | see public content                                                                          |
+| `EMPLOYEE`    | also see internal content (OEM numbers, internal bulletins, documents and notifications)    |
+| `TECHNICIAN`  | publish their own service information, documents and notifications, and edit only their own |
+| `ADMIN`       | manage the whole portal                                                                     |
+| `SUPER_ADMIN` | same as admin, plus manage admins                                                           |
 
 Passwords are hashed, sessions are stored in the database, login and registration attempts are rate limited, and important actions are written to an audit log.
 
@@ -64,17 +62,17 @@ Passwords are hashed, sessions are stored in the database, login and registratio
 
 ## Tech stack
 
-| Part | Technology |
-| --- | --- |
-| App | Next.js 16 (App Router, Server Actions), React 19, TypeScript |
-| UI | Tailwind CSS 4, shadcn/ui, lucide icons |
-| Database | PostgreSQL (Neon in production), Prisma 7 with `@prisma/adapter-pg` |
-| Files | Cloudflare R2 (S3 API); locally the `.storage/` folder |
-| Email | Nodemailer over any SMTP service |
-| Excel | ExcelJS (import and template) |
-| Validation | Zod; SVG drawings are sanitized on upload (htmlparser2) |
-| Tests | Vitest |
-| Hosting | Render (Frankfurt), CI and backups on GitHub Actions |
+| Part       | Technology                                                          |
+| ---------- | ------------------------------------------------------------------- |
+| App        | Next.js 16 (App Router, Server Actions), React 19, TypeScript       |
+| UI         | Tailwind CSS 4, shadcn/ui, lucide icons                             |
+| Database   | PostgreSQL (Neon in production), Prisma 7 with `@prisma/adapter-pg` |
+| Files      | Cloudflare R2 (S3 API); locally the `.storage/` folder              |
+| Email      | Nodemailer over any SMTP service                                    |
+| Excel      | ExcelJS (import and template)                                       |
+| Validation | Zod; SVG drawings are sanitized on upload (htmlparser2)             |
+| Tests      | Vitest                                                              |
+| Hosting    | Render (Frankfurt), CI and backups on GitHub Actions                |
 
 ## Running locally
 
@@ -99,31 +97,31 @@ After every pull that brings new migrations, run `pnpm db:migrate`.
 
 See [`.env.example`](.env.example).
 
-| Variable | Local | Render (production) |
-| --- | --- | --- |
-| `DATABASE_URL` | local Postgres or Neon dev branch | Neon URL with `-pooler`, plus `?sslmode=verify-full` |
-| `DIRECT_URL` | not needed | Neon URL without `-pooler` (for migrations) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | optional (without them files go to `.storage/`) | required (the Render disk is wiped on every deploy) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | optional | needed for emails |
-| `APP_URL` | optional | public portal URL, used for links in emails |
-| `FEEDBACK_EMAIL` | optional | address that receives feedback |
+| Variable                                                                 | Local                                           | Render (production)                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`                                                           | local Postgres or Neon dev branch               | Neon URL with `-pooler`, plus `?sslmode=verify-full` |
+| `DIRECT_URL`                                                             | not needed                                      | Neon URL without `-pooler` (for migrations)          |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | optional (without them files go to `.storage/`) | required (the Render disk is wiped on every deploy)  |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`     | optional                                        | needed for emails                                    |
+| `APP_URL`                                                                | optional                                        | public portal URL, used for links in emails          |
+| `FEEDBACK_EMAIL`                                                         | optional                                        | address that receives feedback                       |
 
 Without SMTP settings the portal works normally; emails wait in the database and are sent once SMTP is configured.
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | development server with hot reload |
-| `pnpm build` / `pnpm start` | production build and start (same as on Render) |
-| `pnpm typecheck` | TypeScript check |
-| `pnpm lint` | ESLint |
-| `pnpm test` / `pnpm test:watch` | Vitest tests (`*.test.ts` next to the code they test) |
-| `pnpm db:migrate` | applies new migrations and regenerates the Prisma client |
-| `pnpm db:deploy` | applies existing migrations (CI and Render) |
-| `pnpm db:seed` | initial data, safe to run multiple times |
-| `pnpm db:studio` | browse the database in the browser |
-| `pnpm create-super-admin` | creates a Super Admin (or gives them a new temporary password) |
+| Command                         | What it does                                                   |
+| ------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                      | development server with hot reload                             |
+| `pnpm build` / `pnpm start`     | production build and start (same as on Render)                 |
+| `pnpm typecheck`                | TypeScript check                                               |
+| `pnpm lint`                     | ESLint                                                         |
+| `pnpm test` / `pnpm test:watch` | Vitest tests (`*.test.ts` next to the code they test)          |
+| `pnpm db:migrate`               | applies new migrations and regenerates the Prisma client       |
+| `pnpm db:deploy`                | applies existing migrations (CI and Render)                    |
+| `pnpm db:seed`                  | initial data, safe to run multiple times                       |
+| `pnpm db:studio`                | browse the database in the browser                             |
+| `pnpm create-super-admin`       | creates a Super Admin (or gives them a new temporary password) |
 
 ## Data import (Excel/CSV)
 
@@ -206,9 +204,3 @@ Full procedure (Neon, R2, SMTP, domain, first admin, data import): [docs/PRODUKC
 - The [`backup.yml`](.github/workflows/backup.yml) workflow runs `pg_dump` every day at 02:30 UTC and keeps it for 30 days as a GitHub artifact. It needs the `BACKUP_DATABASE_URL` secret (Neon URL without `-pooler`). It can also be run manually: **Actions > Backup > Run workflow**.
 
 Restoring from a backup: [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md).
-
-## Documentation
-
-- [docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md](docs/TECHNICAL_SERVICE_PORTAL_SPECIFICATION.md): technical specification
-- [docs/specifikacija/](docs/specifikacija/): feature list, data model and project plan (PDF, in Serbian)
-- [docs/PRODUKCIJA.md](docs/PRODUKCIJA.md): production, backup and restore (in Serbian)
