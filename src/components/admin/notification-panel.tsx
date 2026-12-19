@@ -6,6 +6,7 @@ import { resendEmails } from "@/app/[lang]/admin/notifications/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { getT } from "@/lib/i18n/server";
+import { RotateCcw, Send } from "lucide-react";
 
 const DATE_TIME = { dateStyle: "medium", timeStyle: "short" } as const;
 
@@ -94,6 +95,7 @@ export async function NotificationPanel({
           {stats.failed > 0 && (
             <form action={resendEmails.bind(null, notificationId, true, path)}>
               <Button type="submit" size="sm" variant="outline">
+                <RotateCcw aria-hidden />
                 {t("Retry failed emails")}
               </Button>
             </form>
@@ -101,6 +103,7 @@ export async function NotificationPanel({
           {stats.pending > 0 && (
             <form action={resendEmails.bind(null, notificationId, false, path)}>
               <Button type="submit" size="sm" variant="outline">
+                <Send aria-hidden />
                 {t("Send waiting emails")}
               </Button>
             </form>

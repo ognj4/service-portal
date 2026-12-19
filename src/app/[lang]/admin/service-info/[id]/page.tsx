@@ -30,6 +30,7 @@ import { notifyServiceInfo } from "@/app/[lang]/admin/notifications/actions";
 import type { PublishStatus } from "@/generated/prisma/enums";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { Trash2 } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Service info", "Admin");
 
@@ -143,6 +144,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
                     </a>
                     <form action={removeServiceInfoFile.bind(null, info.id)}>
                       <ConfirmButton variant="ghost" size="sm" confirmText={t("Remove the file?")}>
+                        <Trash2 aria-hidden />
                         {t("Remove")}
                       </ConfirmButton>
                     </form>
@@ -208,6 +210,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
                   </span>
                   <form action={removeServiceInfoLink.bind(null, link.id)} className="ml-auto">
                     <ConfirmButton variant="ghost" size="sm" confirmText={t("Remove the link to {name}?", { name: link.productModel.name })}>
+                      <Trash2 aria-hidden />
                       {t("Remove")}
                     </ConfirmButton>
                   </form>

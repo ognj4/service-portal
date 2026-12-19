@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { getT } from "@/lib/i18n/server";
+import { Search } from "lucide-react";
 
 export async function SearchForm({ defaultValue, autoFocus }: { defaultValue?: string; autoFocus?: boolean }) {
   const t = await getT();
@@ -22,6 +23,7 @@ export async function SearchForm({ defaultValue, autoFocus }: { defaultValue?: s
         className="h-10 bg-card text-foreground"
       />
       <Button type="submit" className="h-10">
+        <Search aria-hidden />
         {t("Search")}
       </Button>
     </form>

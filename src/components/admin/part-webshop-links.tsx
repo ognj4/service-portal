@@ -8,6 +8,7 @@ import { ConfirmButton } from "./confirm-button";
 import { webshopUrl } from "@/lib/webshops/webshops";
 import type { FormState } from "@/lib/auth/validation";
 import { useT } from "@/lib/i18n/client";
+import { Trash2 } from "lucide-react";
 
 type State = FormState & { attempt?: number };
 
@@ -73,6 +74,7 @@ function Row({ partId, partNumber, row }: { partId: string; partNumber: string; 
           {row.link && (
             <form action={removePartWebshopLink.bind(null, partId, row.webshop.id)}>
               <ConfirmButton variant="ghost" size="sm" confirmText={t("Remove the link to {name}?", { name: row.webshop.name })}>
+                <Trash2 aria-hidden />
                 {t("Remove")}
               </ConfirmButton>
             </form>

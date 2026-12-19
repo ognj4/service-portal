@@ -2,7 +2,7 @@
 // screens and always opens collapsed, so the content has more room. The home page has its own "Recently viewed" strip.
 import { Suspense } from "react";
 import Link from "next/link";
-import { Package } from "lucide-react";
+import { Package, Trash2 } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
 import { CollapsibleSidePanel } from "@/components/catalog/collapsible-side-panel";
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,7 @@ async function Panel({ currentId, className }: { currentId?: string; className?:
           </ul>
           <form action={clearRecentlyViewed} className="border-t p-1.5">
             <Button type="submit" variant="ghost" size="sm" className="w-full text-muted-foreground">
+              <Trash2 aria-hidden />
               {t("Clear history")}
             </Button>
           </form>

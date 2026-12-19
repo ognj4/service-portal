@@ -12,6 +12,7 @@ import {
   resetPassword,
   type AdminActionState,
 } from "@/app/[lang]/admin/users/actions";
+import { Check, KeyRound, RotateCcw, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/auth/form-field";
@@ -61,31 +62,37 @@ export function UserActions({ userId, role, allowed }: { userId: string; role: R
       <div className="flex flex-wrap gap-2">
         {allowed.approve && (
           <Button disabled={pending} onClick={() => run(() => approveUser(userId))}>
+            <Check aria-hidden />
             {t("Approve")}
           </Button>
         )}
         {allowed.reactivate && (
           <Button disabled={pending} onClick={() => run(() => reactivateUser(userId))}>
+            <RotateCcw aria-hidden />
             {t("Reactivate")}
           </Button>
         )}
         {allowed.resetPassword &&
           (confirming === "reset" ? (
             <Button variant="secondary" disabled={pending} onClick={() => run(() => resetPassword(userId))}>
+              <KeyRound aria-hidden />
               {t("Confirm password reset")}
             </Button>
           ) : (
             <Button variant="outline" disabled={pending} onClick={() => setConfirming("reset")}>
+              <KeyRound aria-hidden />
               {t("Reset password")}
             </Button>
           ))}
         {allowed.deactivate &&
           (confirming === "deactivate" ? (
             <Button variant="destructive" disabled={pending} onClick={() => run(() => deactivateUser(userId))}>
+              <UserX aria-hidden />
               {t("Confirm deactivation")}
             </Button>
           ) : (
             <Button variant="outline" disabled={pending} onClick={() => setConfirming("deactivate")}>
+              <UserX aria-hidden />
               {allowed.approve ? t("Reject") : t("Deactivate")}
             </Button>
           ))}

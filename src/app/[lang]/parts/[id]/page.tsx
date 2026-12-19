@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { FramedImage } from "@/components/framed-image";
+import { LightboxButton } from "@/components/lightbox";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { getViewer } from "@/lib/auth/dal";
 import { canSeeInternal } from "@/lib/auth/roles";
@@ -108,7 +109,9 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {part.imageFileId ? (
-          <FramedImage fileId={part.imageFileId} alt={part.name} className="rounded-xl border" sizes="480px" />
+          <LightboxButton images={[{ src: `/api/files/${part.imageFileId}`, alt: part.name }]} className="self-start rounded-xl">
+            <FramedImage fileId={part.imageFileId} alt={part.name} className="rounded-xl border" sizes="480px" />
+          </LightboxButton>
         ) : (
           <div className="flex aspect-[4/3] items-center justify-center rounded-xl border bg-muted/30 text-sm text-muted-foreground">
             {t("No image")}

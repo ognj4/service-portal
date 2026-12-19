@@ -1,5 +1,5 @@
 "use client";
-// Interactive SVG drawing: zoom (wheel, buttons), drag to move, and numbers that exist
+// Interactive SVG drawing: zoom (wheel, buttons, two-finger pinch, double tap), drag to move, and numbers that exist
 // in the parts table are clickable. The chosen position is marked on the drawing and in the table, and the position
 // of the row under the mouse in the table is lightly marked (preview). The drawing can also go full screen.
 // The SVG is cleaned on upload (see lib/drawings/svg.ts), so we insert it directly. It loads
@@ -138,19 +138,59 @@ export function DrawingViewer({
     }
 
     // Dragging moves the drawing; a click without moving picks a position.
+    // On touch screens two fingers zoom (pinch) and move at the same time, and a double tap zooms in.
+    const pointers = new Map<number, { x: number; y: number }>();
     let drag: { x: number; y: number; box: Box; moved: boolean } | null = null;
+    let pinch: { dist: number; mid: { x: number; y: number }; box: Box } | null = null;
+    let lastTap = { time: 0, x: 0, y: 0 };
     const scale = () => {
       const view = viewRef.current!;
       return Math.max(view.box.w / host.clientWidth, view.box.h / host.clientHeight);
     };
     const keyAt = (target: EventTarget | null) =>
       target instanceof Element ? target.closest("[data-sp-key]")?.getAttribute("data-sp-key") ?? null : null;
+    const twoPointers = () => {
+      const [a, b] = Array.from(pointers.values());
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    };
+    /** Screen point → drawing coordinates for a given view box (the drawing is centered and "meet"-scaled). */
+    const toDrawing = (box: Box, clientX: number, clientY: number) => {
+      const r = host.getBoundingClientRect();
+      const s = Math.max(box.w / r.width, box.h / r.height);
+      return {
+        x: box.x + box.w / 2 + (clientX - (r.left + r.width / 2)) * s,
+        y: box.y + box.h / 2 + (clientY - (r.top + r.height / 2)) * s,
+      };
+    };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, box: viewRef.current!.box, moved: false };
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        drag = { x: e.clientX, y: e.clientY, box: viewRef.current!.box, moved: false };
+      } else if (pointers.size === 2) {
+        drag = null;
+        for (const id of pointers.keys()) if (!host.hasPointerCapture(id)) host.setPointerCapture(id);
+        const { dist, mid } = twoPointers();
+        pinch = { dist, mid, box: viewRef.current!.box };
+        setTooltip(null);
+      }
     };
     const onMove = (e: PointerEvent) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size >= 2) {
+        // The point of the drawing that was under the middle of the fingers stays under it.
+        const view = viewRef.current!;
+        const { dist, mid } = twoPointers();
+        const start = pinch.box;
+        const w = Math.min(Math.max((start.w * pinch.dist) / dist, view.base.w / 40), view.base.w * 4);
+        const f = w / start.w;
+        const box = { x: 0, y: 0, w, h: start.h * f };
+        const anchor = toDrawing(start, pinch.mid.x, pinch.mid.y);
+        const now = toDrawing({ ...box, x: 0, y: 0 }, mid.x, mid.y);
+        applyBox(view, { ...box, x: anchor.x - now.x, y: anchor.y - now.y });
+        return;
+      }
       if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)) {
         if (!drag.moved) host.setPointerCapture(e.pointerId);
         drag.moved = true;
@@ -166,9 +206,28 @@ export function DrawingViewer({
       } else setTooltip(null);
     };
     const onUp = (e: PointerEvent) => {
-      if (drag && !drag.moved) {
+      if (!pointers.delete(e.pointerId)) return;
+      if (pinch) {
+        if (pointers.size < 2) {
+          pinch = null;
+          // The finger that stays on the screen continues moving the drawing.
+          const rest = Array.from(pointers.values())[0];
+          drag = rest ? { x: rest.x, y: rest.y, box: viewRef.current!.box, moved: true } : null;
+        }
+        return;
+      }
+      if (drag && !drag.moved && e.type === "pointerup") {
         const key = keyAt(e.target);
         if (key) onSelectRef.current(key);
+        else if (e.pointerType === "touch") {
+          // Double tap on an empty spot zooms in around it.
+          const double = e.timeStamp - lastTap.time < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+          lastTap = double ? { time: 0, x: 0, y: 0 } : { time: e.timeStamp, x: e.clientX, y: e.clientY };
+          if (double) {
+            const p = toDrawing(viewRef.current!.box, e.clientX, e.clientY);
+            zoomView(viewRef.current, 1 / 2, p.x, p.y);
+          }
+        }
       }
       drag = null;
     };
@@ -184,12 +243,14 @@ export function DrawingViewer({
     host.addEventListener("pointerdown", onDown);
     host.addEventListener("pointermove", onMove);
     host.addEventListener("pointerup", onUp);
+    host.addEventListener("pointercancel", onUp);
     host.addEventListener("pointerleave", onLeave);
     host.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       host.removeEventListener("pointerdown", onDown);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerup", onUp);
+      host.removeEventListener("pointercancel", onUp);
       host.removeEventListener("pointerleave", onLeave);
       host.removeEventListener("wheel", onWheel);
       host.innerHTML = "";
@@ -243,8 +304,11 @@ export function DrawingViewer({
           <span className="font-semibold">{t("Pos.")} {tooltip.key}</span> · {labels.get(tooltip.key)}
         </div>
       )}
-      <p className="pointer-events-none absolute bottom-2 left-3 hidden text-xs text-muted-foreground sm:block">
+      <p className="pointer-events-none absolute bottom-2 left-3 hidden text-xs text-muted-foreground pointer-fine:sm:block">
         {t("Scroll to zoom · drag to move · click a number to find the part")}
+      </p>
+      <p className="pointer-events-none absolute right-3 bottom-2 left-3 hidden text-xs text-muted-foreground pointer-coarse:block">
+        {t("Pinch to zoom · drag to move · tap a number to find the part")}
       </p>
       <div className="absolute top-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="outline" aria-label={t("Zoom in")} onClick={() => zoom(1 / 1.4)}>

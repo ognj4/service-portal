@@ -12,6 +12,7 @@ import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/ad
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import { textContains, cleanSearchText } from "@/lib/search-text";
+import { Search } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Users", "Admin");
 
@@ -104,6 +105,7 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
           <HiddenFields values={current} omit={["q"]} />
           <Input name="q" defaultValue={q} placeholder={t("Search name, company, email")} className="w-64" />
           <Button type="submit" variant="outline">
+            <Search aria-hidden />
             {t("Search")}
           </Button>
         </form>

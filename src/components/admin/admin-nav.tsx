@@ -97,11 +97,14 @@ export function AdminNav({ limited = false }: { limited?: boolean }) {
             href={link.href}
             aria-current={link.href === active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground",
-              link.href === active && "bg-accent font-medium text-accent-foreground",
+              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
+              link.href === active
+                ? "bg-accent font-medium text-accent-foreground [&>svg]:text-primary"
+                : "[&>svg]:text-muted-foreground",
             )}
           >
-            {t(link.label)}
+            {link.icon}
+            <span className="min-w-0 truncate">{t(link.label)}</span>
           </Link>
         ))}
       </nav>

@@ -99,6 +99,12 @@ export default {
   "Show image {number}": ["Prikaži sliku {number}", "Prikaži sliko {number}"],
   "Previous image": ["Prethodna slika", "Prejšnja slika"],
   "Next image": ["Sledeća slika", "Naslednja slika"],
+  "Open original": ["Otvori original", "Odpri izvirnik"],
+  Close: ["Zatvori", "Zapri"],
+  "Pinch to zoom · drag to move · tap a number to find the part": [
+    "Dva prsta za uvećanje · prevlačenje za pomeranje · dodir broja pronalazi deo",
+    "Dva prsta za povečavo · vlečenje za premik · dotik številke poišče del",
+  ],
   "Page sections": ["Delovi stranice", "Razdelki strani"],
   "Previous versions ({count})": ["Prethodne verzije ({count})", "Prejšnje različice ({count})"],
   Outdated: ["Zastarelo", "Zastarelo"],

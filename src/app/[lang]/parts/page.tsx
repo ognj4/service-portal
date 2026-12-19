@@ -31,6 +31,7 @@ import { ShopButtons } from "@/components/catalog/shop-buttons";
 import { shopLinksForParts } from "@/lib/webshops/queries";
 import { marketCountry } from "@/lib/i18n/config";
 import { textContains } from "@/lib/search-text";
+import { SlidersHorizontal } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Spare parts");
 
@@ -300,6 +301,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
           </label>
           <div className="flex items-end gap-2">
             <Button type="submit" className="h-10">
+              <SlidersHorizontal aria-hidden />
               {t("Filter")}
             </Button>
             {hasFilters && (

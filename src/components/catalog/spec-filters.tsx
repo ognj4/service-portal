@@ -6,6 +6,7 @@ import { FilterDrawer } from "@/components/catalog/filter-drawer";
 import { FilterForm } from "@/components/catalog/filter-form";
 import { paramNames, type Facet } from "@/lib/catalog/spec-filter";
 import { getT } from "@/lib/i18n/server";
+import { SlidersHorizontal, X } from "lucide-react";
 
 const formatNumber = (n: number) => String(Math.round(n * 100) / 100);
 
@@ -87,11 +88,13 @@ export async function SpecFilters({ action, facets, active, stateKey }: { action
         )}
         <div className="flex gap-2">
           <Button type="submit" size="sm">
+            <SlidersHorizontal aria-hidden />
             {t("Filter")}
           </Button>
           {active > 0 && (
             <Button variant="ghost" size="sm" asChild>
               <Link href={action} scroll={false}>
+                <X aria-hidden />
                 {t("Clear")}
               </Link>
             </Button>

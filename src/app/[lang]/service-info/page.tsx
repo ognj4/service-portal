@@ -12,6 +12,7 @@ import { serviceInfoVisibleTo, SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isS
 import type { Prisma } from "@/generated/prisma/client";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import { textContains, cleanSearchText } from "@/lib/search-text";
+import { Search } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Service info");
 
@@ -128,6 +129,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
             </label>
             <Input id="q" name="q" type="search" defaultValue={q} placeholder={t("Number, title or text")} className="sm:w-64" />
             <Button type="submit" variant="outline">
+              <Search aria-hidden />
               {t("Search")}
             </Button>
           </form>

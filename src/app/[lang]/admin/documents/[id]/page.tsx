@@ -31,6 +31,7 @@ import { notifyDocumentVersion } from "@/app/[lang]/admin/notifications/actions"
 import type { PublishStatus } from "@/generated/prisma/enums";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { Trash2 } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Document", "Admin");
 
@@ -183,6 +184,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
                       size="sm"
                       confirmText={t("Remove the link to {name}?", { name: link.productModel.name })}
                     >
+                      <Trash2 aria-hidden />
                       {t("Remove")}
                     </ConfirmButton>
                   </form>

@@ -10,6 +10,7 @@ import { TranslationFields } from "./translation-fields";
 import { translationValues } from "@/lib/i18n/translation-fields";
 import type { FormState } from "@/lib/auth/validation";
 import { useT } from "@/lib/i18n/client";
+import { Plus } from "lucide-react";
 
 type Initial = {
   id?: string;
@@ -92,6 +93,7 @@ export function PartCategoryForm({
       <FormActions pending={pending} cancelHref={cancelHref}>
         {!initial.id && (
           <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
+            <Plus aria-hidden />
             {t("Save & add next")}
           </Button>
         )}

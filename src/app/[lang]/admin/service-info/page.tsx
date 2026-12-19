@@ -19,6 +19,7 @@ import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/ad
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 import { textContains, cleanSearchText } from "@/lib/search-text";
+import { Search } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Service info", "Admin");
 
@@ -138,6 +139,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
             </label>
             <Input id="q" name="q" type="search" defaultValue={q} placeholder={t("Number or title")} className="sm:w-64" />
             <Button type="submit" variant="outline">
+              <Search aria-hidden />
               {t("Search")}
             </Button>
           </form>

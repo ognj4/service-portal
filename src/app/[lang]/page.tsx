@@ -1,14 +1,14 @@
 // Home page, open to visitors too. From top to bottom:
 //   1. intro: site-wide search and "Popular" on the left, a news card on the right;
 //      the background is a fixed image (set by the admin), clicking a news item opens its post on /news
-//   2. quick links (Service info, Favorites, Notifications, Feedback); visitors get a sign-in box instead
+//   2. quick links (Service info, Favorites, Feedback, Notifications); visitors get a sign-in box instead
 //   3. brand tiles
 //   4. dark spare parts block with brands and a link to the full parts list (/parts)
 //   4b. service locations: map with pins and a table below (work in progress, sample data)
 //   5. a thin "Recently viewed" strip as the last section (signed-in users only)
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Info, LogIn, MessageSquare, Package, Star, UserPlus, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Info, LogIn, MessageSquare, Package, Star, Trash2, UserPlus, Wrench, type LucideIcon } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SearchForm } from "@/components/catalog/search-form";
 import { Tile } from "@/components/catalog/tile";
@@ -120,8 +120,8 @@ async function QuickLinks() {
   const links: { href: string; title: string; note: string; icon: LucideIcon }[] = [
     { href: "/service-info", title: t("Service info"), note: t("Bulletins and service notes"), icon: Info },
     { href: "/favorites", title: t("Favorites"), note: t.n(favorites, "{n} devices"), icon: Star },
-    { href: "/notifications", title: t("Notifications"), note: unread > 0 ? t("{count} new", { count: unread }) : t("Nothing new"), icon: Bell },
     { href: "/feedback", title: t("Feedback"), note: t("Report a device problem or an idea"), icon: MessageSquare },
+    { href: "/notifications", title: t("Notifications"), note: unread > 0 ? t("{count} new", { count: unread }) : t("Nothing new"), icon: Bell },
   ];
   return (
     <nav aria-label={t("Quick links")} className="relative z-20 -mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -185,6 +185,7 @@ async function RecentlyViewed() {
         </h2>
         <form action={clearRecentlyViewed}>
           <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
+            <Trash2 aria-hidden />
             {t("Clear history")}
           </Button>
         </form>

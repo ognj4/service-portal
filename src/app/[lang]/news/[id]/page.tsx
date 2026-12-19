@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
+import { LightboxButton } from "@/components/lightbox";
 import { NewsCard, NewsTag } from "@/components/news/news-cards";
 import { Button } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth/dal";
@@ -39,6 +40,12 @@ async function Details({ params }: { params: Props["params"] }) {
   const { id } = await params;
   const item = await newsItem(id);
   if (!item) notFound();
+  // The lightbox goes through the cover and all gallery images.
+  const lightboxImages = [
+    ...(item.imageFileId ? [{ src: `/api/files/${item.imageFileId}`, alt: item.title }] : []),
+    ...item.images.map((image, i) => ({ src: `/api/files/${image.fileId}`, alt: t("Image {number}", { number: i + 1 }) })),
+  ];
+  const galleryStart = item.imageFileId ? 1 : 0;
   const paragraphs = item.body ? item.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : [];
 
   return (
@@ -56,9 +63,11 @@ async function Details({ params }: { params: Props["params"] }) {
         </header>
 
         {item.imageFileId && (
-          <div className="relative aspect-video overflow-hidden rounded-2xl border bg-stone-900 shadow-sm">
-            <Image src={`/api/files/${item.imageFileId}`} alt="" fill sizes="(min-width: 896px) 896px, 100vw" unoptimized priority className="object-cover" />
-          </div>
+          <LightboxButton images={lightboxImages} className="rounded-2xl">
+            <div className="relative aspect-video overflow-hidden rounded-2xl border bg-stone-900 shadow-sm">
+              <Image src={`/api/files/${item.imageFileId}`} alt="" fill sizes="(min-width: 896px) 896px, 100vw" unoptimized priority className="object-cover" />
+            </div>
+          </LightboxButton>
         )}
 
         {paragraphs.length > 0 && (
@@ -76,11 +85,9 @@ async function Details({ params }: { params: Props["params"] }) {
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {item.images.map((image, i) => (
                 <li key={image.id}>
-                  <a
-                    href={`/api/files/${image.fileId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={t("Open full size")}
+                  <LightboxButton
+                    images={lightboxImages}
+                    index={galleryStart + i}
                     className="group relative block aspect-[4/3] overflow-hidden rounded-xl border bg-stone-900"
                   >
                     <Image
@@ -91,7 +98,7 @@ async function Details({ params }: { params: Props["params"] }) {
                       unoptimized
                       className="object-cover transition duration-500 group-hover:scale-105"
                     />
-                  </a>
+                  </LightboxButton>
                 </li>
               ))}
             </ul>

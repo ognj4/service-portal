@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { ROLE_LABELS, canAccessAdmin, canContribute } from "@/lib/auth/roles";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
-import { Bell } from "lucide-react";
+import { Bell, LogIn, Newspaper, Shield, Star, Wrench } from "lucide-react";
 import { FeedbackLink } from "@/components/feedback/feedback-link";
 import { HeaderSearch, HeaderSearchToggle } from "@/components/header-search";
 import { AccountMenu, MobileMenu, type HeaderUser } from "@/components/header-menu";
@@ -65,17 +65,29 @@ async function UserMenu() {
       <nav aria-label={t("Menu")} className="hidden items-center gap-1 xl:flex">
         {panel && (
           <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-            <Link href={panel.href}>{panel.label}</Link>
+            <Link href={panel.href}>
+              <Shield aria-hidden />
+              {panel.label}
+            </Link>
           </Button>
         )}
         <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-          <Link href="/news">{t("News")}</Link>
+          <Link href="/news">
+            <Newspaper aria-hidden />
+            {t("News")}
+          </Link>
         </Button>
         <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-          <Link href="/service-info">{t("Service info")}</Link>
+          <Link href="/service-info">
+            <Wrench aria-hidden />
+            {t("Service info")}
+          </Link>
         </Button>
         <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-          <Link href="/favorites">{t("Favorites")}</Link>
+          <Link href="/favorites">
+            <Star aria-hidden />
+            {t("Favorites")}
+          </Link>
         </Button>
         <Suspense>
           <FeedbackLink />
@@ -110,14 +122,20 @@ async function VisitorMenu() {
   return (
     <>
       <Button variant="ghost" size="sm" className={cn(NAV_BUTTON, "hidden sm:inline-flex")} asChild>
-        <Link href="/news">{t("News")}</Link>
+        <Link href="/news">
+          <Newspaper aria-hidden />
+          {t("News")}
+        </Link>
       </Button>
       <Suspense>
         <SupportPhoneButton />
       </Suspense>
       <LanguageButton />
       <Button size="sm" asChild>
-        <Link href="/login">{t("Sign in")}</Link>
+        <Link href="/login">
+          <LogIn className="max-[27rem]:hidden" aria-hidden />
+          {t("Sign in")}
+        </Link>
       </Button>
     </>
   );

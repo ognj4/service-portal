@@ -3,6 +3,7 @@
 // Images of the same device go in order (so the order stays as in the plan), several devices in parallel.
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { byPosition, summarize, type ImageFile, type PlanRow } from "@/lib/images/bulk";
 import { formatBytes, IMAGE_ACCEPT } from "@/lib/storage/file-type";
@@ -204,6 +205,7 @@ export function BulkImages({
         </label>
         <div>
           <Button type="button" onClick={() => makePlan(replace)} disabled={files.length === 0 || !!busy || started}>
+            <Sparkles aria-hidden />
             {t("Match images")}
           </Button>
         </div>

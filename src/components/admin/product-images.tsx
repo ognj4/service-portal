@@ -1,11 +1,13 @@
 // Device images: a grid of thumbnails with buttons and a form for new images.
 import { FramedImage } from "@/components/framed-image";
+import { LightboxButton } from "@/components/lightbox";
 import { arrangeImage, deleteImage, setImageAlt, uploadProductImages } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "./confirm-button";
 import { ImageUpload } from "./image-upload";
 import { getT } from "@/lib/i18n/server";
+import { Save, Star } from "lucide-react";
 
 type ProductImage = { id: string; fileId: string; alt: string | null; isPrimary: boolean };
 
@@ -26,9 +28,15 @@ export async function ProductImages({ productId, images }: { productId: string; 
           {images.map((image, index) => (
             <li key={image.id} className="grid gap-2 rounded-xl border p-3">
               <div className="relative">
-                <FramedImage fileId={image.fileId} alt={image.alt ?? ""} className="rounded-md border" />
+                <LightboxButton
+                  images={images.map((img) => ({ src: `/api/files/${img.fileId}`, alt: img.alt ?? "" }))}
+                  index={index}
+                  className="rounded-md"
+                >
+                  <FramedImage fileId={image.fileId} alt={image.alt ?? ""} className="rounded-md border" />
+                </LightboxButton>
                 {image.isPrimary && (
-                  <span className="absolute top-2 left-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                  <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
                     {t("Main")}
                   </span>
                 )}
@@ -46,6 +54,7 @@ export async function ProductImages({ productId, images }: { productId: string; 
                   className="h-8"
                 />
                 <Button type="submit" size="sm" variant="outline">
+                  <Save aria-hidden />
                   {t("Save")}
                 </Button>
               </form>
@@ -53,6 +62,7 @@ export async function ProductImages({ productId, images }: { productId: string; 
                 {!image.isPrimary && (
                   <form action={arrangeImage.bind(null, image.id, "primary")}>
                     <Button type="submit" size="sm" variant="outline">
+                      <Star aria-hidden />
                       {t("Make main")}
                     </Button>
                   </form>

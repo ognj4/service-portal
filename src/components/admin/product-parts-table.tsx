@@ -7,7 +7,7 @@
 // "Compatible with" belongs to the part itself: it is saved as soon as the field loses focus, separately from the Save button.
 import { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Copy } from "lucide-react";
+import { Copy, Save, Trash2, X } from "lucide-react";
 import {
   addProductPart,
   duplicateProductPart,
@@ -184,6 +184,7 @@ function Row({
         <div className="flex gap-1">
           <form id={formId} action={action}>
             <Button type="submit" size="sm" variant="outline" disabled={pending}>
+              <Save aria-hidden />
               {t("Save")}
             </Button>
           </form>
@@ -200,6 +201,7 @@ function Row({
           </form>
           <form action={removeProductPart.bind(null, row.id)}>
             <ConfirmButton variant="ghost" size="sm" confirmText={t("Remove {name} from this product?", { name: row.part.partNumber })}>
+              <Trash2 aria-hidden />
               {t("Remove")}
             </ConfirmButton>
           </form>
@@ -411,6 +413,7 @@ export function ProductPartsTable({
                 setDrawingFilter("");
               }}
             >
+              <X aria-hidden />
               {t("Clear")}
             </Button>
           </>
@@ -422,12 +425,15 @@ export function ProductPartsTable({
             <>
               <span className="font-medium">{t("{count} selected", { count: selectedVisible.length })}</span>
               <Button type="button" size="sm" onClick={saveSelected} disabled={bulkPending}>
+                <Save aria-hidden />
                 {t("Save selected")}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={removeSelected} disabled={bulkPending}>
+                <Trash2 aria-hidden />
                 {t("Remove selected")}
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkPending}>
+                <X aria-hidden />
                 {t("Clear selection")}
               </Button>
             </>

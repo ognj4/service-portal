@@ -14,6 +14,7 @@ import { useT } from "@/lib/i18n/client";
 import { TranslationFields } from "./translation-fields";
 import { translationValues } from "@/lib/i18n/translation-fields";
 import { PART_TRANSLATED } from "@/lib/parts/parts";
+import { Plus } from "lucide-react";
 
 type Initial = {
   id?: string;
@@ -202,6 +203,7 @@ export function PartForm({
       <FormActions pending={pending} cancelHref={cancelHref}>
         {!initial.id && (
           <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
+            <Plus aria-hidden />
             {t("Save & add next")}
           </Button>
         )}

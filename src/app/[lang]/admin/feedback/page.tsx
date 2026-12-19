@@ -2,6 +2,7 @@
 // Filter by kind (?kind=DEVICE_ISSUE|SUGGESTION) and by status (?show=all).
 import { Suspense } from "react";
 import Link from "next/link";
+import { LightboxButton } from "@/components/lightbox";
 import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
@@ -158,7 +159,11 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
                   <ul className="flex flex-wrap gap-2">
                     {item.images.map((image, index) => (
                       <li key={image.id}>
-                        <a href={`/api/files/${image.fileId}`} target="_blank" rel="noreferrer">
+                        <LightboxButton
+                          images={item.images.map((img, i) => ({ src: `/api/files/${img.fileId}`, alt: t("Photo {number}", { number: i + 1 }) }))}
+                          index={index}
+                          className="rounded-md"
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element -- the image goes through /api/files (access check) */}
                           <img
                             src={`/api/files/${image.fileId}`}
@@ -166,7 +171,7 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
                             loading="lazy"
                             className="size-20 rounded-md border object-cover hover:opacity-80"
                           />
-                        </a>
+                        </LightboxButton>
                       </li>
                     ))}
                   </ul>

@@ -4,6 +4,7 @@ import { removeSingleImage, uploadSingleImage } from "@/app/[lang]/admin/images/
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "./image-upload";
 import { getT } from "@/lib/i18n/server";
+import { Trash2 } from "lucide-react";
 
 export async function SingleImageField({
   owner,
@@ -32,6 +33,7 @@ export async function SingleImageField({
           </div>
           <form action={removeSingleImage.bind(null, owner)}>
             <Button type="submit" variant="outline" size="sm">
+              <Trash2 aria-hidden />
               {t("Remove")}
             </Button>
           </form>

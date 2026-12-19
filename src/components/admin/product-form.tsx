@@ -14,6 +14,7 @@ import { translationValues } from "@/lib/i18n/translation-fields";
 import { LIFECYCLE_LABELS, PRODUCT_TRANSLATED } from "@/lib/catalog/product";
 import type { FormState } from "@/lib/auth/validation";
 import { useT } from "@/lib/i18n/client";
+import { Plus } from "lucide-react";
 
 export type CategoryOption = { id: string; brandId: string; label: string; depth: number };
 
@@ -269,6 +270,7 @@ function ProductFields({
       <FormActions pending={pending} cancelHref={initial.id ? `/admin/products/${initial.id}` : "/admin/products"}>
         {!initial.id && (
           <Button type="submit" name="next" value="new" variant="outline" disabled={pending}>
+            <Plus aria-hidden />
             {t("Save & add next")}
           </Button>
         )}

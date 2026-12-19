@@ -16,6 +16,7 @@ import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/ad
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { Search } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Products", "Admin");
 
@@ -123,6 +124,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/[lang]/
             </label>
             <Input id="q" name="q" type="search" defaultValue={q} placeholder={t("Name, model, article no.")} className="sm:w-64" />
             <Button type="submit" variant="outline">
+              <Search aria-hidden />
               {t("Search")}
             </Button>
           </form>

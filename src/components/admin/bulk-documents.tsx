@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { DOCUMENT_ACCEPT, formatBytes } from "@/lib/storage/file-type";
 import type { BulkRow, RowCheck } from "@/lib/documents/bulk";
 import { useT } from "@/lib/i18n/client";
+import { Sparkles } from "lucide-react";
 
 type Upload = { state: "uploading" | "done" | "error"; documentId?: string; error?: string };
 
@@ -156,6 +157,7 @@ export function BulkDocuments({
         </div>
         <div>
           <Button type="button" onClick={onPrepare} disabled={files.length === 0 || !!busy}>
+            <Sparkles aria-hidden />
             {t("Suggest data")}
           </Button>
         </div>

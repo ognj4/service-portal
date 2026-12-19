@@ -1,10 +1,11 @@
 "use client";
 // Image gallery: a big image and thumbnails below. A click on a thumbnail changes the big image,
-// a click on the big one opens the original in a new tab. With several images you can also switch with the arrows
+// a click on the big one opens it over the whole screen (lightbox, with zoom). With several images you can also switch with the arrows
 // on the image, the keyboard arrows (while focus is in the gallery) and swiping on phones.
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
+import { Lightbox } from "@/components/lightbox";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ const SWIPE_MIN = 40;
 export function ImageGallery({ images, name }: { images: GalleryImage[]; name: string }) {
   const t = useT();
   const [selectedId, setSelectedId] = useState(images[0]?.id);
+  const [lightbox, setLightbox] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const index = Math.max(0, images.findIndex((i) => i.id === selectedId));
@@ -35,7 +37,8 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (!many) return;
+    // The lightbox has its own keys (its events also come here through the React tree).
+    if (!many || lightbox) return;
     if (e.key === "ArrowLeft") {
       e.preventDefault();
       go(-1);
@@ -66,22 +69,22 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
   return (
     <div className="grid gap-3" onKeyDown={onKeyDown}>
       <div className="group relative" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <a
-          href={`/api/files/${selected.fileId}`}
-          target="_blank"
-          rel="noreferrer"
-          className="block overflow-hidden rounded-xl border"
+        <button
+          type="button"
+          className="block w-full cursor-zoom-in overflow-hidden rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          aria-label={t("Open full size")}
           title={t("Open full size")}
-          onClick={(e) => {
-            // After a swipe we don't open the image in a new tab.
+          onClick={() => {
+            // After a swipe we don't open the lightbox.
             if (swiped.current) {
-              e.preventDefault();
               swiped.current = false;
+              return;
             }
+            setLightbox(true);
           }}
         >
           <FramedImage fileId={selected.fileId} alt={selected.alt ?? name} sizes="(min-width: 768px) 480px, 100vw" />
-        </a>
+        </button>
         {many && (
           <>
             <ArrowButton side="left" onClick={() => go(-1)} />
@@ -111,6 +114,14 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
             </li>
           ))}
         </ul>
+      )}
+      {lightbox && (
+        <Lightbox
+          images={images.map((image) => ({ src: `/api/files/${image.fileId}`, alt: image.alt ?? name }))}
+          index={index}
+          onIndexChange={(i) => setSelectedId(images[i].id)}
+          onClose={() => setLightbox(false)}
+        />
       )}
     </div>
   );

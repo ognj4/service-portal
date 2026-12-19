@@ -25,6 +25,7 @@ import { NO_CATEGORY } from "@/lib/parts/admin-filter";
 import { descendantIds } from "@/lib/catalog/category-tree";
 import { partCategoryOptions, partCategoryPath } from "@/lib/parts/part-categories";
 import { allPartCategories } from "../part-categories/options";
+import { Search, SlidersHorizontal } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Parts", "Admin");
 
@@ -146,6 +147,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
           </label>
           <Input id="q" name="q" type="search" defaultValue={q} placeholder={t("Part number, name, OEM no., compatible with")} className="sm:w-80" />
           <Button type="submit" variant="outline">
+            <Search aria-hidden />
             {t("Search")}
           </Button>
         </form>
@@ -167,6 +169,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
           </AutoSubmitSelect>
           <noscript>
             <Button type="submit" variant="outline" size="sm">
+              <SlidersHorizontal aria-hidden />
               {t("Filter")}
             </Button>
           </noscript>
