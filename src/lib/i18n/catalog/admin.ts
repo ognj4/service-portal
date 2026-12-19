@@ -2,6 +2,23 @@
 export default {
   // Shared admin components
   Save: ["Sačuvaj", "Shrani"],
+  "Saved.": ["Sačuvano.", "Shranjeno."],
+  // Support phones
+  "Support phones": ["Telefoni podrške", "Telefoni podpore"],
+  "Numbers behind the phone button in the header. Visitors first see the number for the country they picked, then their account's country, the country they are in, or the site language. Countries without a number aren't listed; everyone else gets the international number.": [
+    "Brojevi iza dugmeta sa telefonom u zaglavlju. Posetilac prvo vidi broj za zemlju koju je izabrao, zatim za zemlju naloga, zemlju u kojoj se nalazi ili jezik sajta. Zemlje bez broja se ne prikazuju; svi ostali dobijaju međunarodni broj.",
+    "Številke za gumbom s telefonom v glavi strani. Obiskovalec najprej vidi številko za državo, ki jo je izbral, nato za državo računa, državo, v kateri je, ali jezik strani. Države brez številke niso prikazane; vsi ostali dobijo mednarodno številko.",
+  ],
+  "everyone else": ["svi ostali", "vsi ostali"],
+  "e.g. +381 11 123 4567": ["npr. +381 11 123 4567", "npr. +386 1 123 4567"],
+  "Leave a field empty to hide that country from the list.": [
+    "Ostavite polje prazno da zemlja ne bude na listi.",
+    "Pustite polje prazno, da države ni na seznamu.",
+  ],
+  "Enter a phone number: digits, spaces and + - / ( ).": [
+    "Unesite broj telefona: cifre, razmaci i + - / ( ).",
+    "Vnesite telefonsko številko: števke, presledki in + - / ( ).",
+  ],
   Cancel: ["Otkaži", "Prekliči"],
   "Ctrl+S to save": ["Ctrl+S za čuvanje", "Ctrl+S za shranjevanje"],
   "Sort by": ["Sortiraj po", "Razvrsti po"],

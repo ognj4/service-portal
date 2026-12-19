@@ -14,12 +14,12 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export async function Logo({ className }: { className?: string }) {
+export async function Logo({ className, textClassName }: { className?: string; textClassName?: string }) {
   const t = await getT();
   return (
     <span className={cn("flex items-center gap-2", className)}>
       <LogoMark />
-      <span className="font-semibold whitespace-nowrap">{t("Service Portal")}</span>
+      <span className={cn("font-semibold whitespace-nowrap", textClassName)}>{t("Service Portal")}</span>
     </span>
   );
 }

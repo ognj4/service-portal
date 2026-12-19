@@ -4,6 +4,7 @@
 //   2. quick links (Service info, Favorites, Notifications, Feedback); visitors get a sign-in box instead
 //   3. brand tiles
 //   4. dark spare parts block with brands and a link to the full parts list (/parts)
+//   4b. service locations: map with pins and a table below (work in progress, sample data)
 //   5. a thin "Recently viewed" strip as the last section (signed-in users only)
 import { Suspense } from "react";
 import Link from "next/link";
@@ -14,6 +15,8 @@ import { Tile } from "@/components/catalog/tile";
 import { FramedImage } from "@/components/framed-image";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { HeroBackground } from "@/components/home/hero-background";
+import { ServiceMap } from "@/components/home/service-map";
+import { SAMPLE_SERVICE_LOCATIONS } from "@/lib/service-locations";
 import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
 import { getViewer } from "@/lib/auth/dal";
@@ -64,6 +67,7 @@ export default async function Home() {
         <Suspense fallback={<div className="h-44 rounded-2xl bg-stone-900" />}>
           <SpareParts />
         </Suspense>
+        <ServiceMap locations={SAMPLE_SERVICE_LOCATIONS} />
         <Suspense>
           <RecentlyViewed />
         </Suspense>

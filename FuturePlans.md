@@ -16,3 +16,17 @@
 14. Audit log of admin changes.
 15. Notify users when a new document version is published for their device.
 16. Offline mode (PWA) for field technicians.
+
+## New features
+
+1. Interactive service map: admin adds and removes service locations, they show up right away as points on the map (Leaflet + OpenStreetMap, free). Start with a simple first version.
+2. Excel export: device parts list and specs; in admin, export of every list.
+3. Reusable content blocks per product: a few ready-made blocks (highlight strip, banner, icon section) that admin turns on per product, instead of a custom design for each product.
+4. Video in the gallery: YouTube links preferred (no load on our server), or video stored in R2.
+5. Reviews: signed-in users only, admin approval before publishing (spam, photos). Text and photos, no video.
+6. Featured section under products: large high-quality images with short text. Fits together with item 3.
+7. Product comparison: pick 2 to 4 devices from the same category and get a spec table (specs per category already exist).
+8. "Call service" / WhatsApp button on the device page.
+9. "Recently viewed" for a quick way back.
+10. Print / PDF of the device page with its parts.
+11. Search by photo or by the serial number from the nameplate.

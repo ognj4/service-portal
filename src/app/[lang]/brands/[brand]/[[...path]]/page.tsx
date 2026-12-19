@@ -1,13 +1,13 @@
 // Brand and category browsing: /brands/villager, /brands/villager/garden-tools/cultivators.
 // Only categories that have published devices are shown. Open to visitors too.
 // The device list in a category has spec filters (fields marked "Filterable").
+// Search is the one in the header (the whole portal); a second box here would do the same search.
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ProductList } from "@/components/catalog/product-list";
 import { SpecFilters } from "@/components/catalog/spec-filters";
-import { SearchForm } from "@/components/catalog/search-form";
 import { cn } from "@/lib/utils";
 import { tileGradient } from "@/lib/tile-color";
 import { CategoryTile } from "@/components/catalog/category-tile";
@@ -28,7 +28,6 @@ export default async function BrowsePage(props: Props) {
     <div className="flex flex-1 flex-col">
       <SiteHeader />
       <main className="mx-auto grid w-full max-w-7xl content-start gap-6 px-4 py-8">
-        <SearchForm />
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t("Loading…")}</p>}>
           <Browse params={props.params} searchParams={props.searchParams} />
         </Suspense>

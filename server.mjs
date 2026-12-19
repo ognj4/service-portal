@@ -23,7 +23,9 @@ import {
 
 process.env.NODE_ENV ??= "production";
 const port = Number(process.env.PORT) || 3000;
-const hostname = process.env.HOSTNAME || "0.0.0.0";
+// Always all interfaces: on Render (and in Docker) HOSTNAME is the container's own name, and
+// listening only there makes the Render proxy unable to reach the app (502).
+const hostname = "0.0.0.0";
 
 const app = next({ dev: false, hostname, port });
 const handle = app.getRequestHandler();
@@ -125,8 +127,12 @@ const server = createServer((req, res) => {
     refuse(req, res, 500, "Server error.");
   });
 });
-// Slow clients can't hold connections open forever (slowloris).
-server.headersTimeout = 20_000;
+// Render's proxy reuses idle connections longer than Node's default 5 s keep-alive. If Node closes
+// one just as the proxy sends a request on it, the visitor gets 502. So idle connections stay
+// open for 120 s (headersTimeout must be longer than keepAliveTimeout).
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 125_000;
+// Slow clients can't hold one request open forever (slowloris).
 server.requestTimeout = 300_000;
 server.listen(port, hostname, () => {
   console.log(`> Ready on http://${hostname}:${port}`);

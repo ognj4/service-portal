@@ -13,12 +13,13 @@ datasource db {
 // User's country. Older accounts picked it at registration; new ones don't.
 // The country decides which webshop comes first in part links.
 model Country {
-  id        String   @id @default(cuid())
-  code      String   @unique // ISO code: RS, BA, ME...
-  name      String
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  code         String   @unique // ISO code: RS, BA, ME...
+  name         String
+  sortOrder    Int      @default(0)
+  supportPhone String? // support line shown in the header for this country (Admin → Support phones); empty = not listed
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   users    User[]
   webshops Webshop[]
@@ -924,5 +925,6 @@ model HomeSettings {
   updatedAt DateTime @updatedAt
 
   heroImageFileId String? // fixed background image of the intro; empty = dark gradient
+  supportPhone    String? // international support line, for countries without their own number
   heroImage       StoredFile? @relation("HomeHeroImage", fields: [heroImageFileId], references: [id])
 }

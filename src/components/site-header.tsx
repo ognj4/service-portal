@@ -3,6 +3,7 @@
 // profile and sign-out. Below xl (phones, narrow windows) only search, the bell and a ☰ button stay;
 // ☰ opens a side panel with all links, language, profile and sign-out, so the header never scrolls sideways.
 // Visitors (not signed in) get News, the language button and a Sign in button.
+// Next to the language is the support phone button (flag of the viewer's country, menu with the numbers).
 // The home page and /search have a big search box, so there the header has none (search={false}).
 // The user part reads the session, so it is in Suspense (the rest of the header shows right away).
 import { Suspense } from "react";
@@ -17,6 +18,7 @@ import { FeedbackLink } from "@/components/feedback/feedback-link";
 import { HeaderSearch, HeaderSearchToggle } from "@/components/header-search";
 import { AccountMenu, MobileMenu, type HeaderUser } from "@/components/header-menu";
 import { LanguageButton } from "@/components/language-button";
+import { SupportPhoneButton } from "@/components/support/support-phone-button";
 import { initials } from "@/lib/auth/initials";
 import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
@@ -28,7 +30,8 @@ export function SiteHeader({ search = true }: { search?: boolean }) {
     <header className="surface-dark relative z-30 border-b border-black/40">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-4">
         <Link href="/" className="min-w-0 shrink-0">
-          <Logo />
+          {/* On the narrowest phones only the mark, so the phone, language and sign-in buttons fit. */}
+          <Logo textClassName="max-[27rem]:sr-only" />
         </Link>
         {search && <HeaderSearch />}
         {search && <HeaderSearchToggle />}
@@ -88,6 +91,9 @@ async function UserMenu() {
           )}
         </Link>
       </Button>
+      <Suspense>
+        <SupportPhoneButton />
+      </Suspense>
       <div className="hidden xl:block">
         <LanguageButton />
       </div>
@@ -106,6 +112,9 @@ async function VisitorMenu() {
       <Button variant="ghost" size="sm" className={cn(NAV_BUTTON, "hidden sm:inline-flex")} asChild>
         <Link href="/news">{t("News")}</Link>
       </Button>
+      <Suspense>
+        <SupportPhoneButton />
+      </Suspense>
       <LanguageButton />
       <Button size="sm" asChild>
         <Link href="/login">{t("Sign in")}</Link>
