@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, productCountByCategory, searchRank, visibleCategoryIds } from "./browse";
 import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
 import { canSeeInternal, canSeeServiceInfo, visibleVisibilities, type ViewerRole } from "@/lib/auth/roles";
+import { textContains } from "@/lib/search-text";
 
 /** Condition for "device is visible". */
 export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
@@ -98,7 +99,7 @@ export async function productsInCategory(categoryId: string) {
 export async function searchProducts(query: string, limit = 50) {
   const q = query.trim();
   if (!q) return [];
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const contains = textContains(q);
   const products = await db.productModel.findMany({
     where: {
       ...PUBLIC_PRODUCT,
@@ -122,7 +123,7 @@ export async function searchParts(query: string, role: ViewerRole, limit = 50) {
   const q = query.trim();
   if (!q) return [];
   const showOem = canSeeInternal(role);
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const contains = textContains(q);
   const parts = await db.sparePart.findMany({
     where: {
       status: { not: "ARCHIVED" },
@@ -153,7 +154,7 @@ export async function searchDocuments(query: string, role: ViewerRole, limit = 5
   const q = query.trim();
   if (!q) return [];
   const documents = await db.document.findMany({
-    where: { ...documentVisibleTo(role), OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
+    where: { ...documentVisibleTo(role), OR: [{ title: textContains(q) }, { titleEn: textContains(q) }, { titleSl: textContains(q) }] },
     select: {
       id: true,
       title: true,
@@ -180,7 +181,7 @@ export async function searchDocuments(query: string, role: ViewerRole, limit = 5
 export function searchServiceInfo(query: string, role: ViewerRole, limit = 50) {
   const q = query.trim();
   if (!q || !canSeeServiceInfo(role)) return Promise.resolve([]);
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const contains = textContains(q);
   return db.serviceInfo.findMany({
     where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],

@@ -30,6 +30,7 @@ import { PartCategoryNav } from "@/components/catalog/part-category-nav";
 import { ShopButtons } from "@/components/catalog/shop-buttons";
 import { shopLinksForParts } from "@/lib/webshops/queries";
 import { marketCountry } from "@/lib/i18n/config";
+import { textContains } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Spare parts");
 
@@ -128,13 +129,13 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
       filters.q
         ? {
             OR: [
-              { partNumber: { contains: filters.q, mode: "insensitive" } },
-              ...(showOem ? [{ oemPartNumber: { contains: filters.q, mode: "insensitive" as const } }] : []),
-              { name: { contains: filters.q, mode: "insensitive" } },
-              { nameEn: { contains: filters.q, mode: "insensitive" } },
-              { nameSl: { contains: filters.q, mode: "insensitive" } },
+              { partNumber: textContains(filters.q) },
+              ...(showOem ? [{ oemPartNumber: textContains(filters.q) }] : []),
+              { name: textContains(filters.q) },
+              { nameEn: textContains(filters.q) },
+              { nameSl: textContains(filters.q) },
               // Compatibility is free text: this also finds old machines that are not in the portal.
-              { compatibleWith: { contains: filters.q, mode: "insensitive" } },
+              { compatibleWith: textContains(filters.q) },
             ],
           }
         : {},

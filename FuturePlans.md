@@ -1,6 +1,5 @@
 # Future plans
 
-0. **Urgent:** rotate Neon database passwords (they leaked into a local log during testing); update `.env`, Render and the GitHub backup secret.
 1. Typo-tolerant search: try PostgreSQL `pg_trgm` first, Meilisearch only if not good enough.
 2. Direct browser upload to R2 with presigned URLs (S3-compatible, configured via `.env`).
 3. Serve drawings directly from R2 instead of through the server.

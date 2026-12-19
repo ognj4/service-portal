@@ -17,6 +17,7 @@ import {
   checkBody,
   clientIpFromHeaders,
   hashSessionToken,
+  isSearchRequest,
   sessionTokenFromCookie,
 } from "./server/request-gate.mjs";
 
@@ -59,6 +60,7 @@ async function hasValidSession(req) {
 
 const requests = new WindowCounter();
 const anonymousPosts = new WindowCounter();
+const searches = new WindowCounter();
 const uploads = new UploadBudget();
 
 /** Answers without reading the body, then closes the connection so the rest isn't received. */
@@ -95,6 +97,14 @@ async function gate(req, res) {
     const tooMany = anonymousPosts.count(ip) > GATE_LIMITS.memberPostsPerMinute;
     if (tooMany || !(await session())) {
       return refuse(req, res, 429, "Too many requests. Try again in a minute.", anonymousPosts.retryAfterSeconds());
+    }
+  }
+
+  if (isSearchRequest(method, req.url) && searches.hit(ip) > GATE_LIMITS.anonymousSearchesPerMinute) {
+    // Over the visitor limit: only signed-in users may continue, up to their own limit.
+    const tooMany = searches.count(ip) > GATE_LIMITS.memberSearchesPerMinute;
+    if (tooMany || !(await session())) {
+      return refuse(req, res, 429, "Too many searches. Try again in a minute.", searches.retryAfterSeconds());
     }
   }
 

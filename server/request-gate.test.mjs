@@ -7,6 +7,7 @@ import {
   checkBody,
   clientIpFromHeaders,
   hashSessionToken,
+  isSearchRequest,
   sessionTokenFromCookie,
 } from "./request-gate.mjs";
 
@@ -38,6 +39,23 @@ describe("checkBody", () => {
     expect(checkBody("GET", { "content-length": "100" })).toMatchObject({ status: 400 });
     expect(checkBody("GET", { "transfer-encoding": "chunked" })).toMatchObject({ status: 400 });
     expect(checkBody("GET", { "content-length": "0" })).toEqual({ action: "pass", bytes: 0 });
+  });
+});
+
+describe("isSearchRequest", () => {
+  it("counts suggestions and searches with a query", () => {
+    expect(isSearchRequest("GET", "/api/suggest?q=vk")).toBe(true);
+    expect(isSearchRequest("GET", "/api/suggest")).toBe(true);
+    expect(isSearchRequest("GET", "/search?q=vk")).toBe(true);
+    expect(isSearchRequest("GET", "/parts?q=belt&page=2")).toBe(true);
+    expect(isSearchRequest("GET", "/service-info?q=sb")).toBe(true);
+  });
+
+  it("doesn't count browsing without a search or other methods", () => {
+    expect(isSearchRequest("GET", "/parts")).toBe(false);
+    expect(isSearchRequest("GET", "/parts?brand=acme")).toBe(false);
+    expect(isSearchRequest("GET", "/products/x?q=1")).toBe(false);
+    expect(isSearchRequest("POST", "/search?q=vk")).toBe(false);
   });
 });
 

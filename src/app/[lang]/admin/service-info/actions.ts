@@ -16,6 +16,7 @@ import { checkDocument } from "@/lib/storage/file-type";
 import { releaseFile, storeDocument } from "@/lib/storage/files";
 import type { LinkState } from "@/app/[lang]/admin/documents/actions";
 import type { PublishStatus } from "@/generated/prisma/enums";
+import { textEquals } from "@/lib/search-text";
 
 const listPath = "/admin/service-info";
 const itemPath = (id: string) => `/admin/service-info/${id}`;
@@ -45,7 +46,7 @@ async function parseForm(formData: FormData, id: string | null) {
   const parsed = ServiceInfoSchema.safeParse(values);
   if (!parsed.success) return { values, state: { errors: fieldErrors(parsed.error), values } as FormState };
   const taken = await db.serviceInfo.findFirst({
-    where: { number: { equals: parsed.data.number, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+    where: { number: textEquals(parsed.data.number), ...(id ? { NOT: { id } } : {}) },
     select: { id: true },
   });
   if (taken) return { values, state: { errors: { number: ["This number is already used."] }, values } as FormState };

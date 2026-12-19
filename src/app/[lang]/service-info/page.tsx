@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { serviceInfoVisibleTo, SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from "@/lib/service-info/service-info";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Service info");
 
@@ -43,7 +44,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
   const params = await searchParams;
   const typeParam = first(params.type);
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;
-  const q = first(params.q).trim().slice(0, 100);
+  const q = cleanSearchText(params.q);
   const page = Math.max(1, Number.parseInt(first(params.page), 10) || 1);
 
   const brands = await db.brand.findMany({
@@ -62,9 +63,9 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       q
         ? {
             OR: [
-              { number: { contains: q, mode: "insensitive" } },
-              { OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
-              { summary: { contains: q, mode: "insensitive" } },
+              { number: textContains(q) },
+              { OR: [{ title: textContains(q) }, { titleEn: textContains(q) }, { titleSl: textContains(q) }] },
+              { summary: textContains(q) },
             ],
           }
         : {},

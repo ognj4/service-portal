@@ -14,6 +14,7 @@ import { canSeeInternal, canSeeServiceInfo, type ViewerRole } from "@/lib/auth/r
 import { fitsLabel, uniqueById, type SuggestScope, type Suggestion } from "./suggest";
 import { getT } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
+import { textContains, textStartsWith } from "@/lib/search-text";
 
 // How many "contains" rows get ranked. Exact and prefix matches come from a separate query,
 // so they aren't lost even when a two-letter query hits thousands of parts.
@@ -37,8 +38,8 @@ export async function suggest(query: string, scope: SuggestScope, role: ViewerRo
 }
 
 async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> {
-  const starts = { startsWith: q, mode: "insensitive" } as const;
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const starts = textStartsWith(q);
+  const contains = textContains(q);
   const find = (where: Prisma.ProductModelWhereInput, take: number) =>
     db.productModel.findMany({ where: { ...PUBLIC_PRODUCT, ...where }, select: PRODUCT_CARD, take });
   const [prefix, other] = await Promise.all([
@@ -64,7 +65,7 @@ const DOCUMENT_PRODUCTS_TAKE = 3;
 
 async function suggestDocuments(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
   const documents = await db.document.findMany({
-    where: { ...documentVisibleTo(role), OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
+    where: { ...documentVisibleTo(role), OR: [{ title: textContains(q) }, { titleEn: textContains(q) }, { titleSl: textContains(q) }] },
     select: {
       id: true,
       title: true,
@@ -100,7 +101,7 @@ async function suggestDocuments(q: string, limit: number, role: ViewerRole, t: T
 }
 
 async function suggestServiceInfo(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const contains = textContains(q);
   const items = await db.serviceInfo.findMany({
     where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
     orderBy: [{ issueDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
@@ -138,8 +139,8 @@ const PART_FIELDS = {
 const FITS_TAKE = 3;
 
 async function suggestParts(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
-  const starts = { startsWith: q, mode: "insensitive" } as const;
-  const contains = { contains: q, mode: "insensitive" } as const;
+  const starts = textStartsWith(q);
+  const contains = textContains(q);
   // Regular users and visitors don't see OEM numbers: we don't search by them or show them.
   const showOem = canSeeInternal(role);
   const find = (where: Prisma.SparePartWhereInput, take: number) =>

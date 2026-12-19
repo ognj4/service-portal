@@ -17,6 +17,7 @@ import {
   feedbackSchema,
   safePagePath,
 } from "@/lib/feedback/validation";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 export type FeedbackState = {
   ok?: boolean;
@@ -34,9 +35,9 @@ export type FeedbackState = {
 /** Published devices for the form picker (name, model designation, article number or brand). */
 export async function searchFeedbackProducts(query: string): Promise<PickedProduct[]> {
   await requireUser();
-  const q = String(query ?? "").trim().slice(0, 100);
+  const q = cleanSearchText(query);
   if (q.length < 2) return [];
-  const contains = { contains: q, mode: "insensitive" as const };
+  const contains = textContains(q);
   const products = await db.productModel.findMany({
     where: {
       ...PUBLIC_PRODUCT,

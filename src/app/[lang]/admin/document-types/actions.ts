@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { DocumentTypeSchema } from "@/lib/documents/documents";
+import { textEquals } from "@/lib/search-text";
 
 /** New type (no id) or edit of an existing one (id as a bound argument). */
 export async function saveDocumentType(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -16,7 +17,7 @@ export async function saveDocumentType(id: string | null, _prev: FormState, form
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
 
   const taken = await db.documentType.findFirst({
-    where: { name: { equals: parsed.data.name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+    where: { name: textEquals(parsed.data.name), ...(id ? { NOT: { id } } : {}) },
     select: { id: true },
   });
   if (taken) return { errors: { name: ["This type already exists."] }, values };

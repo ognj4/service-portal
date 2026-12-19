@@ -21,6 +21,12 @@ export const GATE_LIMITS = {
   anonymousPostsPerMinute: 60,
   // The same for signed-in users (bulk uploads send many requests).
   memberPostsPerMinute: 600,
+  // Searches (suggestions while typing, search results, parts search) per IP address and minute
+  // without a valid session. Each one scans several tables, so a script could keep the database busy.
+  // Typing sends at most a few per second (200 ms pause), so people never get near this.
+  anonymousSearchesPerMinute: 120,
+  // The same for signed-in users.
+  memberSearchesPerMinute: 600,
 };
 
 const SESSION_COOKIE = "sp_session"; // same as src/lib/auth/token.ts
@@ -50,6 +56,17 @@ export function checkBody(method, headers, limits = GATE_LIMITS) {
   if (bytes > limits.maxBodyBytes) return { action: "reject", status: 413, reason: "Request is too large." };
   if (bytes > limits.anonymousBodyBytes) return { action: "needsSession", bytes };
   return { action: "pass", bytes };
+}
+
+/** Paths whose `q` parameter runs a text search in the database. */
+const SEARCH_PATHS = new Set(["/search", "/parts", "/service-info"]);
+
+/** Whether the request is a text search (counted against the search limit). */
+export function isSearchRequest(method, url) {
+  if (method !== "GET" && method !== "HEAD") return false;
+  const [path, query = ""] = String(url ?? "/").split("?");
+  if (path === "/api/suggest") return true;
+  return SEARCH_PATHS.has(path) && new URLSearchParams(query).has("q");
 }
 
 /** The session token from the Cookie header, or null. */

@@ -18,6 +18,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Service info", "Admin");
 
@@ -60,7 +61,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
   const typeParam = first(params.type);
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;
   const status = Object.values(PublishStatus).find((s) => s === first(params.status));
-  const q = first(params.q).trim().slice(0, 100);
+  const q = cleanSearchText(params.q);
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.ServiceInfoWhereInput = {
@@ -71,8 +72,8 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
     ...(q
       ? {
           OR: [
-            { number: { contains: q, mode: "insensitive" } },
-            { title: { contains: q, mode: "insensitive" } },
+            { number: textContains(q) },
+            { title: textContains(q) },
           ],
         }
       : {}),

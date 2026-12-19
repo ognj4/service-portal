@@ -1,5 +1,6 @@
 // List of all spare parts for users (/parts): filters from the URL and building links.
 // Pure functions (no database), so they are easy to test.
+import { cleanSearchText } from "@/lib/search-text";
 
 /**
  * Search mode, always just one: by part category (tree drive > group > subgroup)
@@ -35,7 +36,7 @@ export function parsePartListFilters(params: Params): PartListFilters {
   const machine = mode === "machine";
   return {
     mode,
-    q: first(params.q).trim().slice(0, 100),
+    q: cleanSearchText(params.q),
     brand: machine ? text("brand") : undefined,
     category: machine ? text("category") : undefined,
     device: machine ? text("device") : undefined,

@@ -11,6 +11,7 @@ import type { UserStatus } from "@/generated/prisma/enums";
 import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Users", "Admin");
 
@@ -44,7 +45,7 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
   await requireAdmin();
   const params = await searchParams;
   const status = STATUSES.find((value) => value === first(params.status));
-  const q = first(params.q).trim().slice(0, 100);
+  const q = cleanSearchText(params.q);
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.UserWhereInput = {
@@ -52,11 +53,11 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
     ...(q
       ? {
           OR: [
-            { username: { contains: q, mode: "insensitive" } },
-            { email: { contains: q, mode: "insensitive" } },
-            { firstName: { contains: q, mode: "insensitive" } },
-            { lastName: { contains: q, mode: "insensitive" } },
-            { companyName: { contains: q, mode: "insensitive" } },
+            { username: textContains(q) },
+            { email: textContains(q) },
+            { firstName: textContains(q) },
+            { lastName: textContains(q) },
+            { companyName: textContains(q) },
           ],
         }
       : {}),

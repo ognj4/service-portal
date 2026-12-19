@@ -2,6 +2,7 @@
 // bulk actions use the same filter, so "all matching the filter" is exactly what the admin sees in the list.
 import type { Prisma } from "@/generated/prisma/client";
 import type { PartStatus } from "@/generated/prisma/enums";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 /** category: part category ID (with subcategories) or "none" for parts without a category. */
 export type PartAdminFilter = { status?: PartStatus; q?: string; links?: "missing"; compat?: "missing"; category?: string };
@@ -17,7 +18,7 @@ export function isPartStatus(value: unknown): value is PartStatus {
 
 /** Clean up a filter from the URL or the client: unknown values are ignored, search up to 100 characters. */
 export function normalizePartFilter(input: { status?: unknown; q?: unknown; links?: unknown; compat?: unknown; category?: unknown }): PartAdminFilter {
-  const q = typeof input.q === "string" ? input.q.trim().slice(0, 100) : "";
+  const q = cleanSearchText(input.q);
   const category = typeof input.category === "string" ? input.category.trim().slice(0, 100) : "";
   return {
     ...(isPartStatus(input.status) ? { status: input.status } : {}),
@@ -33,7 +34,7 @@ export function normalizePartFilter(input: { status?: unknown; q?: unknown; link
  * `categoryIds`: the selected category and all its subcategories (without it, only the selected category).
  */
 export function partListWhere(filter: PartAdminFilter, activeShopIds: string[], categoryIds?: string[]): Prisma.SparePartWhereInput {
-  const contains = { contains: filter.q ?? "", mode: "insensitive" } as const;
+  const contains = textContains(filter.q ?? "");
   const and: Prisma.SparePartWhereInput[] = [];
   if (filter.links === "missing" && activeShopIds.length > 0) {
     and.push({ OR: activeShopIds.map((webshopId) => ({ webshopLinks: { none: { webshopId } } })) });

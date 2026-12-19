@@ -17,6 +17,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/admin/list";
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { textContains, cleanSearchText } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Documents", "Admin");
 
@@ -75,7 +76,7 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
   const params = await searchParams;
   const typeId = first(params.type);
   const status = Object.values(PublishStatus).find((s) => s === first(params.status));
-  const q = first(params.q).trim().slice(0, 100);
+  const q = cleanSearchText(params.q);
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.DocumentWhereInput = {
@@ -86,8 +87,8 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
     ...(q
       ? {
           OR: [
-            { title: { contains: q, mode: "insensitive" } },
-            { versions: { some: { file: { originalName: { contains: q, mode: "insensitive" } } } } },
+            { title: textContains(q) },
+            { versions: { some: { file: { originalName: textContains(q) } } } },
           ],
         }
       : {}),

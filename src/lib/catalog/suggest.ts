@@ -1,6 +1,7 @@
 // Suggestions while the user types in the search box (dropdown under the box).
 // Only types and rules without the database live here, so both the server and the browser use them.
 import type { MessageKey } from "@/lib/i18n/translate";
+import { cleanSearchText } from "@/lib/search-text";
 
 /** Minimum number of characters before suggestions start. */
 export const SUGGEST_MIN_LENGTH = 2;
@@ -37,7 +38,7 @@ export function parseSuggestScope(value: string | null): SuggestScope {
 
 /** Suggestion query: trimmed, at most 100 characters; a query that is too short is empty. */
 export function suggestQuery(value: string | null): string {
-  const q = (value ?? "").trim().slice(0, 100);
+  const q = cleanSearchText(value);
   return q.length >= SUGGEST_MIN_LENGTH ? q : "";
 }
 

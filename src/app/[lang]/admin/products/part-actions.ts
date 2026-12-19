@@ -14,6 +14,7 @@ import {
   PRODUCT_PART_ROW_FIELDS,
   ProductPartRowSchema,
 } from "@/lib/parts/parts";
+import { textEquals } from "@/lib/search-text";
 
 /** The revision must belong to the same device (or be empty = all revisions). */
 async function checkRevision(productId: string, revisionId: string | null): Promise<boolean> {
@@ -44,7 +45,7 @@ export async function addProductPart(productId: string, _prev: FormState, formDa
 
   // Existing part by number; if there is none, we create it right away (a name is needed).
   let part = await db.sparePart.findFirst({
-    where: { partNumber: { equals: partNumber, mode: "insensitive" } },
+    where: { partNumber: textEquals(partNumber) },
     select: { id: true, partNumber: true, name: true },
   });
   let created = false;

@@ -2,6 +2,7 @@
 // the same filter, so "all matching the filter" is exactly what the admin sees in the list.
 import type { Prisma } from "@/generated/prisma/client";
 import type { PublishStatus } from "@/generated/prisma/enums";
+import { textContains, escapeLike, cleanSearchText } from "@/lib/search-text";
 
 export type ProductListFilter = { brandId?: string; status?: PublishStatus; q?: string };
 
@@ -14,7 +15,7 @@ export function isPublishStatus(value: unknown): value is PublishStatus {
 /** Clean up a filter from the URL or the client: unknown status is ignored, search up to 100 characters. */
 export function normalizeProductFilter(input: { brandId?: unknown; status?: unknown; q?: unknown }): ProductListFilter {
   const brandId = typeof input.brandId === "string" ? input.brandId.trim() : "";
-  const q = typeof input.q === "string" ? input.q.trim().slice(0, 100) : "";
+  const q = cleanSearchText(input.q);
   return {
     ...(brandId ? { brandId } : {}),
     ...(isPublishStatus(input.status) ? { status: input.status } : {}),
@@ -29,10 +30,10 @@ export function productListWhere(filter: ProductListFilter): Prisma.ProductModel
     ...(filter.q
       ? {
           OR: [
-            { name: { contains: filter.q, mode: "insensitive" } },
-            { modelDesignation: { contains: filter.q, mode: "insensitive" } },
-            { articleNumber: { contains: filter.q, mode: "insensitive" } },
-            { ean: { contains: filter.q } },
+            { name: textContains(filter.q) },
+            { modelDesignation: textContains(filter.q) },
+            { articleNumber: textContains(filter.q) },
+            { ean: { contains: escapeLike(filter.q) } },
           ],
         }
       : {}),

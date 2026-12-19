@@ -11,6 +11,7 @@ import { ServiceInfoList } from "@/components/catalog/service-info-list";
 import { searchDocuments, searchParts, searchProducts, searchServiceInfo } from "@/lib/catalog/queries";
 import { partPath, productPath } from "@/lib/catalog/links";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { cleanSearchText } from "@/lib/search-text";
 
 export const generateMetadata = () => pageMetadata("Search");
 
@@ -33,7 +34,7 @@ export default async function SearchPage(props: Props) {
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
   const [{ role }, t] = await Promise.all([getViewer(), getT()]);
   const { q } = await searchParams;
-  const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
+  const query = cleanSearchText(q);
   const [products, documents, serviceInfo, parts] = await Promise.all([
     searchProducts(query),
     searchDocuments(query, role),

@@ -15,6 +15,7 @@ import type { PartStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { isPartStatus, normalizePartFilter, partListWhere, type PartAdminFilter } from "@/lib/parts/admin-filter";
 import { partCategoryBranch } from "../part-categories/options";
+import { textEquals } from "@/lib/search-text";
 
 /** Chain of replacements from a part down (the part, its replacement, the replacement's replacement...), at most 100 steps. */
 async function supersessionChain(startId: string) {
@@ -51,7 +52,7 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   }
 
   const taken = await db.sparePart.findFirst({
-    where: { partNumber: { equals: data.partNumber, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+    where: { partNumber: textEquals(data.partNumber), ...(id ? { NOT: { id } } : {}) },
     select: { id: true },
   });
   if (taken) return { errors: { partNumber: ["Another part already uses this part number."] }, values };
@@ -59,7 +60,7 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   let replacedById: string | null = null;
   if (replacementPartNumber) {
     const replacement = await db.sparePart.findFirst({
-      where: { partNumber: { equals: replacementPartNumber, mode: "insensitive" } },
+      where: { partNumber: textEquals(replacementPartNumber) },
       select: { id: true },
     });
     if (!replacement) {
