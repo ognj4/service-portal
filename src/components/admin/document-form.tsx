@@ -1,5 +1,5 @@
 "use client";
-// Forma dokumenta: naziv, vrsta, jezici, tržište i opis. Za novi dokument i prva verzija fajla.
+// Document form: title, type, languages, market and description. For a new document also the first file version.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,18 +43,18 @@ export function DocumentForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   types: { id: string; name: string }[];
-  /** Novi dokument: i polja prve verzije sa fajlom. */
+  /** New document: also the fields of the first version with the file. */
   withFile?: boolean;
-  /** Novi dokument otvoren sa stranice uređaja: odmah ga vežemo za taj uređaj. */
+  /** New document opened from a device page: we link it to that device right away. */
   productId?: string;
-  /** Izbor vidljivosti (samo admin; dokument servisera je uvek interni dok ga admin ne promeni). */
+  /** Visibility picker (admins only; a technician's document is always internal until an admin changes it). */
   showVisibility?: boolean;
   cancelHref?: string;
   submitLabel: string;
 }) {
   const t = useT();
-  // React posle slanja vraća polja na početne vrednosti; zato ih posle odgovora pravimo iznova
-  // (key={attempt}) sa onim što je admin poslao.
+  // After a submit React resets the fields to their starting values, so after the response we rebuild them
+  // (key={attempt}) with what the admin sent.
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
       ...(await serverAction(prev, formData)),
@@ -182,7 +182,7 @@ export function DocumentForm({
   );
 }
 
-/** Polja verzije: oznaka, datum izdanja, napomena i fajl. */
+/** Version fields: label, issue date, note and file. */
 function VersionFields({
   values,
   errors,
@@ -224,7 +224,7 @@ function VersionFields({
   );
 }
 
-/** Forma za novu verziju fajla postojećeg dokumenta. */
+/** Form for a new file version of an existing document. */
 export function VersionUploadForm({
   action: serverAction,
 }: {
@@ -238,7 +238,7 @@ export function VersionUploadForm({
     }),
     {},
   );
-  // Posle uspeha prazna forma; posle greške ono što je admin uneo.
+  // After success an empty form; after an error what the admin entered.
   const values = (!state.success && state.values) || { versionLabel: "", issueDate: "", notes: "" };
   return (
     <form action={action} className="grid max-w-2xl gap-4" key={state.attempt ?? 0}>

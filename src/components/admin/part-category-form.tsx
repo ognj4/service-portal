@@ -1,5 +1,5 @@
 "use client";
-// Forma kategorije rezervnih delova: naziv, nadređena kategorija, redosled i prevodi naziva (EN, SI).
+// Spare part category form: name, parent category, order and name translations (EN, SI).
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,7 +31,7 @@ export function PartCategoryForm({
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
-  /** Moguće nadređene kategorije (bez nje same i njenih potomaka), sa celom putanjom. */
+  /** Possible parent categories (not itself or its children), with the full path. */
   parentOptions: { id: string; label: string }[];
   cancelHref: string;
 }) {

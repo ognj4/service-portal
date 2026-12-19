@@ -65,7 +65,7 @@ describe("applySpecFilters", () => {
     const selections = parseSpecFilters(definitions, { "snaga.min": "1000", motor: "4-taktni" });
     const { matching, facets } = applySpecFilters(definitions, values, products, selections);
     expect([...matching]).toEqual(["p2", "p3"]);
-    // Snaga >= 1000 ostavlja p2 i p3: 2-taktnih nema, 4-taktnih 2.
+    // Power >= 1000 leaves p2 and p3: no 2-stroke, two 4-stroke.
     expect(facets[1]).toMatchObject({ options: [{ value: "2-taktni", count: 0 }, { value: "4-taktni", count: 2, checked: true }] });
     expect(facets[2]).toMatchObject({ count: 1 });
   });

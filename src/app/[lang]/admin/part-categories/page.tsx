@@ -1,5 +1,5 @@
-// Kategorije rezervnih delova: jedno stablo (pogon > grupa > podgrupa), nezavisno od brendova.
-// Korisnici ih vide samo na stranici "Svi delovi"; na uređaju su delovi i dalje po crtežu.
+// Spare part categories: one tree (drive type > group > subgroup), not tied to brands.
+// Users see them only on the "All parts" page; on a device page parts are still grouped by drawing.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -44,7 +44,7 @@ async function Tree() {
     }),
     db.sparePart.groupBy({ by: ["partCategoryId"], where: { partCategoryId: { not: null } }, _count: { _all: true } }),
   ]);
-  // Broj delova u kategoriji, zajedno sa podkategorijama.
+  // Number of parts in the category, including subcategories.
   const totals = rollupCounts(categories, new Map(counts.map((c) => [c.partCategoryId!, c._count._all])));
   const rows = flattenTree(categories);
 

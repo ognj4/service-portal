@@ -1,10 +1,10 @@
-// Čitanje polja specifikacije za uređaj. Nije Server Action (nema "use server"),
-// pa ga browser ne može pozvati direktno; koriste ga stranice i actions.ts.
+// Reads the spec fields for a device. Not a Server Action (no "use server"),
+// so the browser can't call it directly; pages and actions.ts use it.
 import "server-only";
 import { db } from "@/lib/db";
 import { applicableDefinitions } from "@/lib/catalog/attributes";
 
-/** Polja specifikacije koja važe za uređaj (po njegovim kategorijama). */
+/** Spec fields that apply to the device (by its categories). */
 export async function productSpecContext(productId: string) {
   const [product, categories] = await Promise.all([
     db.productModel.findUnique({
@@ -14,12 +14,12 @@ export async function productSpecContext(productId: string) {
     db.category.findMany({ select: { id: true, parentId: true } }),
   ]);
   if (!product) return null;
-  // Glavna kategorija prva, da njena polja budu na vrhu.
+  // Main category first, so its fields are on top.
   const categoryIds = [...product.categoryLinks]
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
     .map((l) => l.categoryId);
   const allIds = new Set(categoryIds);
-  // Za upit su potrebni i roditelji.
+  // The query also needs the parents.
   const byId = new Map(categories.map((c) => [c.id, c]));
   for (const id of categoryIds) {
     let current = byId.get(id);

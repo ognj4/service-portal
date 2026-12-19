@@ -1,5 +1,5 @@
-// Polje za pretragu. Obična GET forma: rezultat je na /search?q=..., pa se link može poslati.
-// Dok se kuca, ispod polja se vide predlozi iz celog portala, vidi SearchSuggest.
+// Search box. A plain GET form: the result is at /search?q=..., so the link can be shared.
+// While typing, suggestions from the whole portal show below the box, see SearchSuggest.
 import { Button } from "@/components/ui/button";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
 import { getT } from "@/lib/i18n/server";

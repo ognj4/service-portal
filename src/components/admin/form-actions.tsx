@@ -1,6 +1,6 @@
 "use client";
-// Traka sa dugmadima forme koja ostaje zalepljena za dno ekrana dok se forma vidi,
-// pa ne moraš da skroluješ do kraja da bi sačuvao. Ctrl+S (Cmd+S na Macu) takođe čuva formu.
+// Bar with the form buttons that sticks to the bottom of the screen while the form is visible,
+// so you don't have to scroll to the end to save. Ctrl+S (Cmd+S on Mac) also saves the form.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export function FormActions({
   submitLabel?: string;
   pendingLabel?: string;
   cancelHref?: string;
-  /** Dodatna dugmad, npr. "Save & add next". */
+  /** Extra buttons, e.g. "Save & add next". */
   children?: React.ReactNode;
 }) {
   const t = useT();
@@ -29,7 +29,7 @@ export function FormActions({
       const bar = ref.current;
       const form = bar?.closest("form");
       if (!bar || !form) return;
-      // Na stranici sa više formi čuva se ona u kojoj je kursor; ako kursor nije ni u jednoj, prva.
+      // On a page with several forms, the one with the cursor is saved; if the cursor is in none, the first.
       const active = document.activeElement;
       const focusedForm = active instanceof HTMLElement ? active.closest("form") : null;
       if (focusedForm ? focusedForm !== form : document.querySelector("[data-form-actions]") !== bar) return;

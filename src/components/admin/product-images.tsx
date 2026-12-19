@@ -1,4 +1,4 @@
-// Slike uređaja: mreža sličica sa dugmićima i forma za nove slike.
+// Device images: a grid of thumbnails with buttons and a form for new images.
 import { FramedImage } from "@/components/framed-image";
 import { arrangeImage, deleteImage, setImageAlt, uploadProductImages } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";

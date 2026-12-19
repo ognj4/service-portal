@@ -44,7 +44,7 @@ async function EditPartCategory({ params }: { params: Props["params"] }) {
   const all = await allPartCategories();
   const path = partCategoryPath(all, category.id) ?? category.name;
   const parentPath = partCategoryPath(all, category.parentId);
-  // Delovi u kategoriji i svim podkategorijama (link ka listi delova sa tim filterom).
+  // Parts in the category and all its subcategories (link to the parts list with that filter).
   const partsInBranch = await db.sparePart.count({ where: { partCategoryId: { in: [...descendantIds(all, category.id)] } } });
   const archived = category.status === "ARCHIVED";
   const used = category._count.children + category._count.parts;

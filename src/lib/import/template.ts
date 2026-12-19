@@ -1,9 +1,9 @@
-// Šablon za uvoz: Excel sa po jednim listom za svaku vrstu podataka i listom "Instructions".
+// Import template: Excel with one sheet per data type and an "Instructions" sheet.
 import "server-only";
 import ExcelJS from "exceljs";
 import { KINDS, WEBSHOP_KEY } from "./columns";
 
-/** Kolone sa šiframa su tekstualne, da Excel ne skine nule sa početka (0012 → 12). */
+/** Code columns are text, so Excel doesn't strip leading zeros (0012 → 12). */
 const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber"]);
 const isTextColumn = (key: string) => TEXT_COLUMNS.has(key) || key.startsWith(WEBSHOP_KEY);
 
@@ -57,7 +57,7 @@ export async function buildTemplate(): Promise<Uint8Array> {
   return new Uint8Array(buffer as ArrayBuffer);
 }
 
-/** Šablon za uvoz sa stranice uređaja: jedan list sa listom delova, bez šifre artikla. */
+/** Template for importing from a device page: one sheet with the parts list, no item code. */
 export async function buildProductPartsTemplate(): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Service Portal";

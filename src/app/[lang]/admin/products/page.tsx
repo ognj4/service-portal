@@ -1,4 +1,4 @@
-// Lista uređaja: filter po brendu i statusu, pretraga po nazivu, oznaci i šifri artikla, sortiranje i paginacija.
+// Device list: filter by brand and status, search by name, designation and article number, sorting and pages.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";

@@ -65,7 +65,7 @@ async function NewProduct({ searchParams }: { searchParams: Props["searchParams"
           . {t("Brand and categories are kept for the next product.")}
         </SavedNotice>
       )}
-      {/* key: posle svakog čuvanja forma kreće ispočetka; brend i kategorije ostaju od prethodnog uređaja. */}
+      {/* key: after each save the form starts over; brand and categories stay from the previous device. */}
       <ProductForm
         key={savedProduct?.id ?? "new"}
         brands={brands}

@@ -1,5 +1,5 @@
-// Profil prijavljenog korisnika: podaci o nalogu, mejlovi sa obaveštenjima i promena lozinke.
-// Do profila se stiže preko kruga sa inicijalima u zaglavlju.
+// Profile of the signed-in user: account details, notification emails and password change.
+// The profile is reached through the circle with initials in the header.
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
@@ -49,8 +49,9 @@ async function Profile() {
   const details: [string, string][] = [
     [t("Username"), user.username],
     [t("Email"), user.email],
-    [t("Company"), user.companyName],
-    [t("Country"), countryName(user.country.code, user.country.name, t.locale)],
+    // Company and country only when the account has them (both are optional now).
+    ...(user.companyName ? [[t("Company"), user.companyName] as [string, string]] : []),
+    ...(user.country ? [[t("Country"), countryName(user.country.code, user.country.name, t.locale)] as [string, string]] : []),
     [t("Role"), t(ROLE_LABELS[user.role])],
     [t("Member since"), t.date(user.createdAt, { day: "numeric", month: "long", year: "numeric" })],
   ];

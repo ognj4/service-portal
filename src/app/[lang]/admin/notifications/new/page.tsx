@@ -1,5 +1,5 @@
-// Novo ručno obaveštenje: serviser javlja ostalim serviserima (ili zaposlenima i serviserima)
-// nešto što treba da znaju, npr. "Motor se kvari na traktoru". Ide odmah, u portalu i mejlom.
+// New hand-written notification: a technician tells other technicians (or employees and technicians)
+// something they should know, e.g. "The engine keeps failing on the tractor". Goes out right away, in the portal and by email.
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireContributor } from "@/lib/auth/dal";

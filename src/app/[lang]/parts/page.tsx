@@ -1,8 +1,8 @@
-// Svi rezervni delovi za korisnike: pretraga po šifri, nazivu i OEM šifri (OEM samo za zaposlene,
-// servisere i admine) i filter po statusu, a uz to jedan od dva načina (tabovi, nikad oba odjednom):
-//   - po kategoriji dela: levo stablo pogon > grupa > podgrupa sa brojem delova,
-//   - po mašini: brend, kategorija uređaja i uređaj na koji deo odgovara.
-// Arhivirani delovi se ne vide. Uz svaki deo su dugmad ka webshopovima svih zemalja.
+// All spare parts: search by part number, name and OEM number (OEM only for employees,
+// technicians and admins) and a status filter, plus one of two modes (tabs, never both at once):
+//   - by part category: tree on the left (drive > group > subgroup) with part counts,
+//   - by machine: brand, device category and the device the part fits.
+// Archived parts are hidden. Each part has buttons to the webshops of all countries.
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
@@ -14,7 +14,7 @@ import { PartStatusBadge } from "@/components/admin/part-status-badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { canSeeInternal } from "@/lib/auth/roles";
 import { contentDb as db } from "@/lib/db";
 import { brandCatalog, publicBrands, PUBLIC_PRODUCT } from "@/lib/catalog/queries";
@@ -29,12 +29,13 @@ import { rollupCounts, visiblePartCategories } from "@/lib/parts/part-categories
 import { PartCategoryNav } from "@/components/catalog/part-category-nav";
 import { ShopButtons } from "@/components/catalog/shop-buttons";
 import { shopLinksForParts } from "@/lib/webshops/queries";
+import { marketCountry } from "@/lib/i18n/config";
 
 export const generateMetadata = () => pageMetadata("Spare parts");
 
 const PAGE_SIZE = 50;
 
-// Sadržaj stranice ostaje uobičajene širine; stablo kategorija je bočna traka levo, van sadržaja.
+// The page content keeps its usual width; the category tree is a sidebar on the left, outside the content.
 const MAIN_CLASS = "mx-auto grid w-full min-w-0 max-w-7xl content-start gap-6 px-4 py-8";
 
 type Props = PageProps<"/[lang]/parts">;
@@ -67,18 +68,18 @@ export default async function PartsPage(props: Props) {
   );
 }
 
-/** Deo odgovara uređajima iz uslova: nalazi se u njihovoj listi delova. */
+/** The part fits the devices in the filter: it is in their parts list. */
 function fitsProducts(productModel: Prisma.ProductModelWhereInput): Prisma.SparePartWhereInput {
   return { productParts: { some: { productModel } } };
 }
 
 async function Results({ searchParams, heading }: { searchParams: Props["searchParams"]; heading: React.ReactNode }) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
-  // Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne prikazuju se.
-  const showOem = canSeeInternal(user.role);
+  const [{ user, role }, t] = await Promise.all([getViewer(), getT()]);
+  // Users and visitors don't see OEM numbers: they are not searched and not loaded.
+  const showOem = canSeeInternal(role);
   const filters: PartListFilters = parsePartListFilters(await searchParams);
 
-  // Uređaj iz adrese bez brenda (npr. link sa stranice uređaja): brend se uzima od uređaja.
+  // A device in the URL without a brand (e.g. a link from a device page): the brand comes from the device.
   const linkedDevice = filters.device
     ? await db.productModel.findFirst({
         where: { id: filters.device, ...PUBLIC_PRODUCT },
@@ -98,7 +99,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
     ...(brand ? { brandId: brand.id } : {}),
     ...(categoryIds ? { categoryLinks: { some: { categoryId: { in: categoryIds } } } } : {}),
   };
-  // Uređaji za meni: samo oni koji imaju bar jedan deo.
+  // Devices for the menu: only those with at least one part.
   const devices = brand
     ? await db.productModel.findMany({
         where: {
@@ -112,7 +113,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
     : [];
   const device = devices.find((d) => d.id === filters.device);
 
-  // Kategorije delova koje korisnici vide (bez arhiviranih), sa prevodom naziva.
+  // Part categories users see (no archived ones), with translated names.
   const byCategory = filters.mode === "category";
   const partCategories = byCategory
     ? visiblePartCategories(await db.partCategory.findMany({ select: { id: true, parentId: true, name: true, sortOrder: true, status: true } }))
@@ -120,7 +121,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
   const group = partCategories.find((c) => c.id === filters.group);
   const active = { ...filters, brand: brand?.slug, category: category?.id, device: device?.id, group: group?.id };
 
-  // Uslov bez kategorije dela: po njemu se broje delovi u stablu.
+  // Filter without the part category: used to count parts in the tree.
   const baseWhere: Prisma.SparePartWhereInput = {
     AND: [
       { status: filters.status ?? { not: "ARCHIVED" } },
@@ -132,7 +133,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
               { name: { contains: filters.q, mode: "insensitive" } },
               { nameEn: { contains: filters.q, mode: "insensitive" } },
               { nameSl: { contains: filters.q, mode: "insensitive" } },
-              // Kompatibilnost je slobodan tekst: nalazi i stare mašine koje nisu u portalu.
+              // Compatibility is free text: this also finds old machines that are not in the portal.
               { compatibleWith: { contains: filters.q, mode: "insensitive" } },
             ],
           }
@@ -170,11 +171,11 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
       : [],
     group ? db.sparePart.count({ where: baseWhere }) : null,
   ]);
-  // Linkovi ka svim aktivnim webshopovima (sve zemlje); webshop zemlje korisnika je prvi.
-  const shopLinks = await shopLinksForParts(user.countryId, parts.map((p) => p.id));
-  // Broj delova po kategoriji (sa podkategorijama); prazne kategorije se ne prikazuju.
+  // Links to all active webshops (all countries); the viewer's country webshop comes first.
+  const shopLinks = await shopLinksForParts(marketCountry(user?.countryCode, t.locale), parts.map((p) => p.id));
+  // Number of parts per category (with subcategories); empty categories are hidden.
   const totals = rollupCounts(partCategories, new Map(groupCounts.map((c) => [c.partCategoryId!, c._count._all])));
-  // Put do izabrane kategorije ostaje vidljiv i kad u njoj nema delova za ostale filtere.
+  // The path to the chosen category stays visible even when it has no parts for the other filters.
   const groupPath: string[] = [];
   for (let id: string | null | undefined = group?.id; id; id = partCategories.find((c) => c.id === id)?.parentId) groupPath.unshift(id);
   const navNodes = flattenTree(partCategories)
@@ -204,8 +205,8 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
   );
 
   return (
-    // Na širem ekranu kategorije su bočna traka uz levu ivicu, u visini liste delova i lepljiva pri skrolu;
-    // sadržaj ostaje uobičajene širine, centriran u ostatku ekrana. Na užem ekranu kategorije su iznad liste.
+    // On wider screens the categories are a sidebar along the left edge, as tall as the parts list and sticky on scroll;
+    // the content keeps its usual width, centered in the rest of the screen. On narrow screens the categories are above the list.
     <main
       className={cn(
         "grid flex-1 content-start gap-x-6",
@@ -214,7 +215,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
     >
       <div className={cn("grid min-w-0 content-start gap-6 px-4 pt-8 pb-6", categoryNav ? "lg:col-start-3" : "lg:col-start-2")}>
         {heading}
-        {/* Dva načina pretrage, samo jedan je aktivan. Pretraga i status ostaju pri promeni. */}
+        {/* Two search modes, only one is active. Search and status stay when switching. */}
         <div className="grid gap-2">
           <nav aria-label={t("Find parts")} className="flex flex-wrap border-b">
             <Link href={partListHref(active, { mode: "category" })} aria-current={byCategory ? "page" : undefined} className={tabClass(byCategory)}>
@@ -337,7 +338,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
                 </thead>
                 <tbody className="divide-y">
                   {parts.map((part) => {
-                    // Uređaji iz liste delova, bez ponavljanja; ispod njih tekst "Compatible with".
+                    // Devices from parts lists, without repeats; the "Compatible with" text below them.
                     const fits = part.productParts
                       .map((use) => use.productModel)
                       .filter((p, index, all) => all.findIndex((x) => x.id === p.id) === index);
@@ -383,7 +384,7 @@ async function Results({ searchParams, heading }: { searchParams: Props["searchP
                               ))}
                           {fits.length > 3 && (
                             <Link href={partPath(part)} className="ml-1 whitespace-nowrap hover:underline">
-                              {/* Najviše deset veza; preko toga broj nije tačan. */}
+                              {/* At most ten links; above that the count is not exact. */}
                               +{fits.length - 3}
                               {part.productParts.length === 10 ? "+" : ""} {t("more")}
                             </Link>

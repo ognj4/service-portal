@@ -1,6 +1,6 @@
-// Prepoznavanje vrste fajla po prvim bajtovima ("magični brojevi"), a ne po nazivu.
-// Naziv i tip koji šalje browser mogu da se lažiraju; sadržaj fajla ne može tako lako.
-// Čiste funkcije, bez Node-a i baze, pa se lako testiraju.
+// Detecting the file type by its first bytes ("magic numbers"), not by its name.
+// The name and type the browser sends can be faked; the file content can't so easily.
+// Pure functions, no Node or database, so they are easy to test.
 
 export type ImageType = { mimeType: string; extension: string };
 
@@ -19,16 +19,16 @@ const IMAGE_TYPES: { mimeType: string; extension: string; matches: (b: Uint8Arra
   },
 ];
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB po slici
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB per image
 export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 
-/** Vrsta slike ili null ako fajl nije JPG, PNG ni WebP. */
+/** Image type, or null if the file is not a JPG, PNG or WebP. */
 export function detectImageType(bytes: Uint8Array): ImageType | null {
   const found = IMAGE_TYPES.find((t) => t.matches(bytes));
   return found ? { mimeType: found.mimeType, extension: found.extension } : null;
 }
 
-/** Proverava sliku pre čuvanja. Vraća poruku o grešci ili null. */
+/** Checks an image before saving. Returns an error message or null. */
 export function checkImage(name: string, size: number, bytes: Uint8Array): string | null {
   if (size === 0) return `${name} is empty.`;
   if (size > MAX_IMAGE_BYTES) return `${name} is larger than 10 MB.`;
@@ -37,20 +37,20 @@ export function checkImage(name: string, size: number, bytes: Uint8Array): strin
 }
 
 // ---------------------------------------------------------------------------
-// Dokumenti: PDF i Word (DOCX)
+// Documents: PDF and Word (DOCX)
 // ---------------------------------------------------------------------------
 
 export type DocumentFileType = { mimeType: string; extension: "pdf" | "docx" };
 
-export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024; // 50 MB po fajlu
+export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
 export const DOCUMENT_ACCEPT =
   ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
- * PDF prepoznajemo po "%PDF-" na početku. DOCX je ZIP arhiva ("PK"), pa za njega
- * tražimo i nastavak .docx u nazivu (drugi ZIP fajlovi, npr. .zip ili .xlsx, ne prolaze).
+ * A PDF is recognized by "%PDF-" at the start. A DOCX is a ZIP archive ("PK"), so for it
+ * we also require the .docx extension in the name (other ZIP files, like .zip or .xlsx, don't pass).
  */
 export function detectDocumentType(bytes: Uint8Array, name: string): DocumentFileType | null {
   const head = String.fromCharCode(...bytes.slice(0, 5));
@@ -60,7 +60,7 @@ export function detectDocumentType(bytes: Uint8Array, name: string): DocumentFil
   return null;
 }
 
-/** Proverava dokument pre čuvanja. Vraća poruku o grešci ili null. */
+/** Checks a document before saving. Returns an error message or null. */
 export function checkDocument(name: string, size: number, bytes: Uint8Array): string | null {
   if (size === 0) return `${name} is empty.`;
   if (size > MAX_DOCUMENT_BYTES) return `${name} is larger than 50 MB.`;
@@ -68,7 +68,7 @@ export function checkDocument(name: string, size: number, bytes: Uint8Array): st
   return null;
 }
 
-/** Veličina fajla za prikaz: "850 KB", "12.4 MB". */
+/** File size for display: "850 KB", "12.4 MB". */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

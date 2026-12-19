@@ -1,6 +1,6 @@
 "use client";
-// Forma "Utisci i predlozi": podrazumevano prijava problema za uređaj (uređaj, opis, slike),
-// a druga vrsta je predlog za unapređenje (sajt, podaci, opšte).
+// "Feedback" form: by default a device problem report (device, description, photos),
+// and the other kind is a suggestion (site, data, general).
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { searchFeedbackProducts, sendFeedback } from "@/app/[lang]/feedback/actions";

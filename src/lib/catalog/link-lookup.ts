@@ -1,4 +1,4 @@
-// Pronalaženje uređaja i dela po čitljivom linku (vidi links.ts) i slugovi za nove zapise.
+// Finding devices and parts by their readable link (see links.ts) and slugs for new records.
 import "server-only";
 import { cache } from "react";
 import { permanentRedirect } from "next/navigation";
@@ -9,21 +9,21 @@ import { assignSlugs, linkKeyCandidates, linkName, pickLinkMatch, queryString, s
 export const PRODUCT_LINK = { id: true, slug: true, name: true, brand: { select: { slug: true } } } as const;
 export const PART_LINK = { id: true, slug: true, name: true } as const;
 
-/** Uređaj po linku; stari linkovi sa ID-jem iz baze i dalje rade. */
+/** Device by link; old links with the database ID still work. */
 export const findProductByLink = cache(async (param: string) => {
   const keys = linkKeyCandidates(param);
   const items = keys.length ? await db.productModel.findMany({ where: { slug: { in: keys } }, select: PRODUCT_LINK }) : [];
   return pickLinkMatch(param, items) ?? (await db.productModel.findUnique({ where: { id: param }, select: PRODUCT_LINK }));
 });
 
-/** Deo po linku; stari linkovi sa ID-jem iz baze i dalje rade. */
+/** Part by link; old links with the database ID still work. */
 export const findPartByLink = cache(async (param: string) => {
   const keys = linkKeyCandidates(param);
   const items = keys.length ? await db.sparePart.findMany({ where: { slug: { in: keys } }, select: PART_LINK }) : [];
   return pickLinkMatch(param, items) ?? (await db.sparePart.findUnique({ where: { id: param }, select: PART_LINK }));
 });
 
-/** Stari ili zastareli link (ID, promenjen naziv ili brend) trajno preusmerava na trenutni. */
+/** An old or outdated link (ID, changed name or brand) permanently redirects to the current one. */
 export function redirectToCurrentLink(
   base: "/products" | "/parts",
   param: string,
@@ -48,7 +48,7 @@ async function freeSlugs(codes: string[], existing: (bases: string[]) => Promise
 
 const startsWithAny = (bases: string[]) => bases.map((base) => ({ slug: { startsWith: base } }));
 
-/** Slugovi za šifre artikala (novi uređaj ili promenjena šifra; exceptId je uređaj koji se menja). */
+/** Slugs for article numbers (new device or changed number; exceptId is the device being edited). */
 export function productSlugs(client: Client, articleNumbers: string[], exceptId?: string) {
   return freeSlugs(articleNumbers, (bases) =>
     client.productModel.findMany({
@@ -58,7 +58,7 @@ export function productSlugs(client: Client, articleNumbers: string[], exceptId?
   );
 }
 
-/** Slugovi za šifre delova (novi deo ili promenjena šifra; exceptId je deo koji se menja). */
+/** Slugs for part numbers (new part or changed number; exceptId is the part being edited). */
 export function partSlugs(client: Client, partNumbers: string[], exceptId?: string) {
   return freeSlugs(partNumbers, (bases) =>
     client.sparePart.findMany({

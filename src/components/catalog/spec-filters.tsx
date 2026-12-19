@@ -1,4 +1,4 @@
-// Filteri po specifikaciji za listu uređaja u kategoriji (polja označena "Za filtriranje").
+// Spec filters for the device list in a category (fields marked "Filterable").
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AutoSubmitCheckbox } from "@/components/catalog/auto-submit-checkbox";
@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n/server";
 
 const formatNumber = (n: number) => String(Math.round(n * 100) / 100);
 
-/** `stateKey` (npr. upit iz adrese) ponovo crta formu posle promene filtera, da polja prikažu novo stanje. */
+/** `stateKey` (e.g. the query from the URL) redraws the form after a filter change, so the fields show the new state. */
 export async function SpecFilters({ action, facets, active, stateKey }: { action: string; facets: Facet[]; active: number; stateKey: string }) {
   const t = await getT();
   const features = facets.filter((f) => f.type === "yes");

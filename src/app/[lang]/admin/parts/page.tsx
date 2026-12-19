@@ -1,6 +1,6 @@
-// Lista rezervnih delova: filter po statusu, po delovima bez linka ka webshopu i bez "Compatible with",
-// filter po kategoriji dela (i "bez kategorije"), pretraga po šifri, nazivu, OEM šifri i "Compatible with", sortiranje,
-// paginacija, masovne akcije (status, kategorija, brisanje) i izmena "Compatible with" na licu mesta.
+// Spare parts list: filter by status, by parts without a webshop link and without "Compatible with",
+// by part category (and "no category"), search by part number, name, OEM number and "Compatible with", sorting,
+// pages, bulk actions (status, category, delete) and editing "Compatible with" in place.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -77,7 +77,7 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
   const noCompat = filter.compat === "missing";
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
   const [shops, categories] = await Promise.all([db.webshop.findMany({ where: { status: "ACTIVE" }, select: { id: true } }), allPartCategories()]);
-  // Nepoznata kategorija iz adrese se ignoriše.
+  // An unknown category in the URL is ignored.
   if (filter.category && filter.category !== NO_CATEGORY && !categories.some((c) => c.id === filter.category)) delete filter.category;
   const categoryIds = filter.category && filter.category !== NO_CATEGORY ? [...descendantIds(categories, filter.category)] : undefined;
   const categoryOptions = partCategoryOptions(categories).map((o) => ({ ...o, label: o.label + (o.archived ? ` (${t("archived")})` : "") }));

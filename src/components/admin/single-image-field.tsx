@@ -1,4 +1,4 @@
-// Jedna slika (logo brenda, slika kategorije, cover uređaja, slika dela, slajda ili pozadina početne): pregled, slanje nove i uklanjanje.
+// One image (brand logo, category image, device cover, part image, slide or home page background): preview, upload a new one and remove.
 import { FramedImage } from "@/components/framed-image";
 import { removeSingleImage, uploadSingleImage } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";

@@ -1,9 +1,9 @@
-// Jedan PrismaClient za celu aplikaciju.
-// U razvoju Next.js ponovo učitava module pri svakoj izmeni; bez ovog "globalThis" trika
-// svako učitavanje bi otvorilo nove konekcije ka bazi dok ih ne potrošimo.
+// One PrismaClient for the whole app.
+// In development Next.js reloads modules on every change; without this "globalThis" trick
+// each reload would open new database connections until we run out.
 //
-// Napomena: pravljenje klijenta ne otvara vezu. Veza se otvara tek na prvi upit,
-// zato build (npr. u CI-ju) prolazi i bez DATABASE_URL.
+// Note: creating the client doesn't open a connection. It opens on the first query,
+// so the build (e.g. in CI) works without DATABASE_URL.
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
@@ -23,9 +23,9 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = db;
 }
 
-// Isti klijent, ali čitanje vraća sadržaj na jeziku korisnika (nameEn/nameSl umesto name,
-// kad prevod postoji). Koriste ga stranice za korisnike; admin koristi `db` i vidi srpski original.
-// Upis kroz contentDb radi isto kao kroz db (prevodi se samo čitanje).
+// Same client, but reads return content in the user's language (nameEn/nameSl instead of name,
+// when a translation exists). Public pages use it; admin uses `db` and sees the Serbian original.
+// Writing through contentDb works the same as through db (only reads are translated).
 const READ_OPERATIONS = new Set(["findMany", "findFirst", "findFirstOrThrow", "findUnique", "findUniqueOrThrow"]);
 
 export const contentDb = db.$extends({

@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za brendove: čuvanje (novi ili izmena) i arhiviranje.
-// Svaka akcija sama zove requireAdmin: Server Action može da pozove bilo ko ko zna njegov ID.
+// Server Actions for brands: save (new or edit) and archive.
+// Each action calls requireAdmin itself: anyone who knows a Server Action's ID can call it.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -50,7 +50,7 @@ export async function saveBrand(_prev: FormState, formData: FormData): Promise<F
   redirect("/admin/brands");
 }
 
-/** Arhiviranje i vraćanje. Brend se nikad ne briše, jer će na njega pokazivati modeli. */
+/** Archive and restore. A brand is never deleted, because models point to it. */
 export async function setBrandStatus(id: string, status: RecordStatus): Promise<void> {
   const actor = await requireAdmin();
   const before = await db.brand.findUnique({ where: { id }, select: { status: true } });
@@ -73,8 +73,8 @@ export async function setBrandStatus(id: string, status: RecordStatus): Promise<
 export type DeleteState = { error?: string };
 
 /**
- * Pravo brisanje, samo za brend bez ijedne kategorije i bez uređaja.
- * Za brend koji se koristi, umesto brisanja služi arhiviranje.
+ * Real delete, only for a brand with no categories and no devices.
+ * A brand that is in use is archived instead.
  */
 export async function deleteBrand(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
@@ -115,7 +115,7 @@ export async function deleteBrand(id: string): Promise<DeleteState> {
   redirect("/admin/brands");
 }
 
-/** Pomera brend za jedno mesto gore ili dole (među brendovima istog statusa). */
+/** Moves a brand one place up or down (among brands with the same status). */
 export async function moveBrand(id: string, direction: MoveDirection): Promise<void> {
   const actor = await requireAdmin();
   const brand = await db.brand.findUnique({ where: { id }, select: { status: true } });

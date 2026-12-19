@@ -1,13 +1,13 @@
-// Gde stoje fajlovi. Ako su u .env upisani R2_* podaci, fajlovi idu na Cloudflare R2.
-// Ako nisu (lokalni razvoj bez R2), fajlovi idu u folder .storage/ u projektu.
-// Ostatak aplikacije ne zna razliku: koristi samo putObject, readObject, getObjectBytes i deleteObject.
+// Where files are stored. If R2_* values are set in .env, files go to Cloudflare R2.
+// If not (local development without R2), files go to the .storage/ folder in the project.
+// The rest of the app doesn't know the difference: it only uses putObject, readObject, getObjectBytes and deleteObject.
 import "server-only";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-const READ_URL_SECONDS = 5 * 60; // link za čitanje važi 5 minuta
+const READ_URL_SECONDS = 5 * 60; // read link is valid for 5 minutes
 
 type R2Config = { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
 
@@ -24,7 +24,7 @@ function r2Config(): R2Config | null {
 
 let client: S3Client | null = null;
 function r2(config: R2Config): S3Client {
-  // R2 govori isti jezik kao Amazon S3, pa koristimo AWS biblioteku sa R2 adresom.
+  // R2 speaks the same API as Amazon S3, so we use the AWS library with the R2 URL.
   client ??= new S3Client({
     region: "auto",
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
@@ -33,7 +33,7 @@ function r2(config: R2Config): S3Client {
   return client;
 }
 
-/** Lokalni folder: samo za razvoj. Na Renderu disk se briše pri svakom deployu, zato tamo mora R2. */
+/** Local folder: development only. On Render the disk is wiped on every deploy, so R2 is required there. */
 const LOCAL_DIR = path.join(process.cwd(), ".storage");
 
 function localPath(key: string): string {
@@ -63,8 +63,8 @@ export async function putObject(key: string, body: Buffer, contentType: string):
 }
 
 /**
- * Kako browser dobija fajl: za R2 kratkotrajni potpisan link (važi 5 minuta),
- * a lokalno sam sadržaj fajla.
+ * How the browser gets a file: for R2 a short-lived signed link (valid for 5 minutes),
+ * and locally the file content itself.
  */
 export async function readObject(
   key: string,
@@ -88,7 +88,7 @@ export async function readObject(
   return { body: await readFile(localPath(key)) };
 }
 
-/** Sadržaj fajla na serveru (npr. SVG crtež koji ubacujemo direktno u stranicu). */
+/** File content on the server (e.g. an SVG drawing we put straight into the page). */
 export async function getObjectBytes(key: string): Promise<Buffer> {
   const config = r2Config();
   if (config) {

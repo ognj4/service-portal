@@ -1,12 +1,12 @@
-// "Slug" je deo adrese napravljen od naziva: "Akumulatorska bušilica" → "akumulatorska-busilica".
-// Samo mala slova bez kvačica, brojevi i crtice, da adresa radi svuda i lako se prepiše.
+// A "slug" is a URL part made from a name: "Akumulatorska bušilica" → "akumulatorska-busilica".
+// Only lower case letters without accents, digits and dashes, so the URL works everywhere and is easy to type.
 
 const SERBIAN: Record<string, string> = { đ: "dj", Đ: "dj" };
 
 export function slugify(text: string): string {
   return text
     .replace(/[đĐ]/g, (ch) => SERBIAN[ch] ?? ch)
-    .normalize("NFD") // "š" postaje "s" + kvačica, pa kvačicu brišemo ispod
+    .normalize("NFD") // "š" becomes "s" + an accent mark, which we remove below
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")

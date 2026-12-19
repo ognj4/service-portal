@@ -1,8 +1,8 @@
-// Filteri po specifikaciji na stranici kategorije: polja označena "Za filtriranje".
-// Broj se filtrira opsegom (od–do), izbor sa liste kvačicama, da/ne jednom kvačicom.
-// Tekst se ne filtrira (vrednosti su slobodne i neujednačene).
-// Adresa: ?snaga.min=1000&snaga.max=2000&motor=2-taktni&motor=4-taktni&elektricni_start=yes
-// Čiste funkcije (bez baze), da bi se lako testirale.
+// Spec filters on the category page: fields marked "Use for filtering".
+// Numbers filter by range (from–to), list options by checkboxes, yes/no by a single checkbox.
+// Text fields are not filtered (values are free-form and inconsistent).
+// URL: ?snaga.min=1000&snaga.max=2000&motor=2-taktni&motor=4-taktni&elektricni_start=yes
+// Pure functions (no database), so they are easy to test.
 import type { AttributeDataType } from "@/generated/prisma/enums";
 
 export type FilterDefinition = {
@@ -38,10 +38,10 @@ function parseNumber(raw: string | string[] | undefined): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-/** Imena polja u adresi za jedno polje specifikacije. */
+/** URL parameter names for one spec field. */
 export const paramNames = (key: string) => ({ value: key, min: `${key}.min`, max: `${key}.max` });
 
-/** Polja koja se mogu filtrirati: bez teksta i bez ponovljenog ključa (prvo pojavljivanje važi). */
+/** Fields that can be filtered: no text fields and no repeated keys (first one wins). */
 export function filterableDefinitions<D extends FilterDefinition>(definitions: D[]): D[] {
   const seen = new Set<string>();
   return definitions.filter((d) => {
@@ -51,7 +51,7 @@ export function filterableDefinitions<D extends FilterDefinition>(definitions: D
   });
 }
 
-/** Izabrani filteri iz adrese, po ID-ju polja. Nepoznate i neispravne vrednosti se ignorišu. */
+/** Selected filters from the URL, by field ID. Unknown or invalid values are ignored. */
 export function parseSpecFilters(definitions: FilterDefinition[], params: Params): Map<string, Selection> {
   const selections = new Map<string, Selection>();
   for (const d of definitions) {
@@ -98,10 +98,10 @@ export type Facet =
   | { definition: FilterDefinition; type: "yes"; count: number; checked: boolean };
 
 /**
- * Uređaji koji odgovaraju izabranim filterima i ponuda filtera za prikaz.
- * Broj pored opcije: koliko uređaja bi ostalo kad bi se ta opcija štiklirala,
- * uz sve ostale izabrane filtere (bez ostalih opcija istog polja).
- * Polje koje nijedan uređaj nema popunjeno se ne prikazuje.
+ * Devices that match the selected filters, and the filter options to show.
+ * Number next to an option: how many devices would be left if that option were checked,
+ * together with the other selected filters (without other options of the same field).
+ * A field that no device has filled in is not shown.
  */
 export function applySpecFilters(
   definitions: FilterDefinition[],
@@ -117,7 +117,7 @@ export function applySpecFilters(
   }
   const valueOf = (productId: string, definitionId: string) => byProduct.get(productId)?.get(definitionId);
 
-  // Uređaji koji prolaze sve filtere osim zadatog polja.
+  // Devices that pass all filters except the given field.
   const passing = (except?: string) =>
     productIds.filter((pid) =>
       [...selections].every(([did, selection]) => did === except || matches(selection, valueOf(pid, did))),

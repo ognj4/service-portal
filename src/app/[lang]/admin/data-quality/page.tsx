@@ -1,5 +1,5 @@
-// Provera podataka posle migracije: mogući duplikati, nepotpuni podaci i ukupan broj zapisa.
-// Stranica ništa ne menja; svaka stavka vodi na stranicu gde se ispravlja.
+// Data check after migration: possible duplicates, incomplete data and total record counts.
+// The page changes nothing; each item links to the page where it is fixed.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -24,7 +24,7 @@ type Check = {
 };
 type Group = { title: string; checks: Check[] };
 
-/** Jezici prevoda: "EN, SI" ako bar jednom popunjenom polju nedostaje prevod. */
+/** Translation languages: "EN, SI" if at least one filled field is missing a translation. */
 const TRANSLATIONS = [
   ["En", "EN"],
   ["Sl", "SI"],
@@ -57,7 +57,7 @@ export default async function DataQualityPage(props: PageProps<"/[lang]/admin/da
 async function Report({ searchParams }: { searchParams: PageProps<"/[lang]/admin/data-quality">["searchParams"] }) {
   const t = await getT();
   await requireAdmin();
-  // Provera otvorena klikom u pregledu (?open=<id>).
+  // Check opened by a click in the overview (?open=<id>).
   const open = (await searchParams).open;
   const [products, parts, documents, categories, brands, activeShops, totals] =
     await Promise.all([
@@ -156,7 +156,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/[lang]/admin
     href: `/admin/documents/${d.id}`,
     label: d.title,
   });
-  // Prevodi: samo ono što korisnici vide (objavljeno, aktivno).
+  // Translations: only what users see (published, active).
   const untranslated = <T extends Record<string, unknown>>(items: T[], fields: string[], link: (item: T) => ItemLink): Row[] =>
     items.flatMap((item) => {
       const languages = missingTranslations(item, fields);
@@ -164,7 +164,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/[lang]/admin
     });
   const draft = (status: string) => (status === "DRAFT" ? t("draft") : undefined);
 
-  // Dokumenti koji dele isti fajl (isti sadržaj se čuva samo jednom, pa imaju isti fileId).
+  // Documents that share the same file (the same content is stored once, so they have the same fileId).
   const byFile = new Map<string, Set<(typeof documents)[number]>>();
   for (const d of documents)
     for (const v of d.versions)
@@ -545,7 +545,7 @@ function CountBadge({ check }: { check: Check }) {
   );
 }
 
-/** Ukupan broj zapisa: za poređenje sa starim sistemom posle migracije. */
+/** Total record counts: to compare with the old system after migration. */
 async function loadTotals(t: Translator) {
   const [
     brands,

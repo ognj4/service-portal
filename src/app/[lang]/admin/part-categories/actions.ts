@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za kategorije rezervnih delova: čuvanje (nova ili izmena), arhiviranje, brisanje i redosled.
-// Svaka akcija sama zove requireAdmin.
+// Server Actions for spare part categories: save (new or edit), archive, delete and reorder.
+// Each action calls requireAdmin itself.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -14,7 +14,7 @@ import { byOrderThenName, moveInList, orderUpdates, type MoveDirection } from "@
 import { PART_CATEGORY_FIELDS, PartCategorySchema } from "@/lib/parts/part-categories";
 import type { RecordStatus } from "@/generated/prisma/enums";
 
-/** Posle svake izmene: admin stablo, liste delova i stranica "Svi delovi". */
+/** After every change: the admin tree, the parts lists and the "All parts" page. */
 function revalidateAll() {
   revalidatePath("/admin/part-categories", "layout");
   revalidatePath("/admin/parts", "layout");
@@ -52,12 +52,12 @@ export async function savePartCategory(_prev: FormState, formData: FormData): Pr
   });
 
   revalidateAll();
-  // "Save & add next": odmah prazna forma za sledeću kategoriju pod istim roditeljem.
+  // "Save & add next": an empty form right away for the next category under the same parent.
   if (formData.get("next") === "new") redirect(saved.parentId ? `/admin/part-categories/${saved.parentId}/new?saved=${saved.id}` : `/admin/part-categories/new?saved=${saved.id}`);
   redirect("/admin/part-categories");
 }
 
-/** Arhiviranje i vraćanje. Arhivirana kategorija se ne vidi na stranici "Svi delovi", ni njene podkategorije. */
+/** Archive and restore. An archived category and its subcategories don't show on the "All parts" page. */
 export async function setPartCategoryStatus(id: string, status: RecordStatus): Promise<void> {
   const actor = await requireAdmin();
   const before = await db.partCategory.findUnique({ where: { id }, select: { status: true } });
@@ -75,7 +75,7 @@ export async function setPartCategoryStatus(id: string, status: RecordStatus): P
   revalidateAll();
 }
 
-/** Brisanje, samo za kategoriju bez podkategorija i bez delova. Kategorija koja se koristi se arhivira. */
+/** Delete, only for a category with no subcategories and no parts. A category that is in use is archived. */
 export async function deletePartCategory(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
   const category = await db.partCategory.findUnique({
@@ -113,7 +113,7 @@ export async function deletePartCategory(id: string): Promise<{ error?: string }
   redirect("/admin/part-categories");
 }
 
-/** Pomera kategoriju za jedno mesto gore ili dole među kategorijama sa istim roditeljem. */
+/** Moves a category one place up or down among categories with the same parent. */
 export async function movePartCategory(id: string, direction: MoveDirection): Promise<void> {
   const actor = await requireAdmin();
   const category = await db.partCategory.findUnique({ where: { id }, select: { parentId: true } });

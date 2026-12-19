@@ -1,6 +1,6 @@
-// Stablo kategorija delova na stranici "Svi delovi": pogon > grupa > podgrupa, sa brojem delova.
-// Prikazuju se samo kategorije koje imaju delove za trenutne filtere (brend, uređaj, pretraga, status).
-// Grane se otvaraju bez JavaScripta (<details>); grana sa izabranom kategorijom je otvorena.
+// Part category tree on the "All parts" page: drive type > group > subgroup, with part counts.
+// Only categories that have parts for the current filters (brand, device, search, status) are shown.
+// Branches open without JavaScript (<details>); the branch with the chosen category is open.
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,15 +16,15 @@ export function PartCategoryNav({
   title,
   emptyText,
 }: {
-  /** Redom kao u stablu (roditelj pa deca), samo kategorije sa delovima. */
+  /** In tree order (parent, then children), only categories with parts. */
   nodes: PartCategoryNavNode[];
-  /** ID-jevi od vrha do izabrane kategorije. */
+  /** IDs from the top down to the chosen category. */
   selectedPath: string[];
   href: (id: string | undefined) => string;
   allLabel: string;
   allCount: string;
   title: string;
-  /** Kad nijedan deo (za trenutne filtere) nema kategoriju. */
+  /** When no part (for the current filters) has a category. */
   emptyText: string;
 }) {
   const selected = selectedPath.at(-1);

@@ -1,4 +1,4 @@
-// Jedna servisna informacija u admin panelu: objava, fajl, veze sa uređajima, izmena i brisanje.
+// One service info in the admin panel: publishing, file, device links, editing and deleting.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,7 +72,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
     }),
     db.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.productModel.findMany({
-      // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+      // Technicians link only to devices everyone can see (not drafts).
       where: isAdmin ? {} : PUBLIC_PRODUCT,
       orderBy: [{ brand: { name: "asc" } }, { name: "asc" }],
       select: {
@@ -84,7 +84,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
       },
     }),
   ]);
-  // Serviser otvara samo svoje objave; tuđe za njega ne postoje ovde.
+  // Technicians open only their own posts; for them, others don't exist here.
   if (!info || !canEditContent(user, info.createdById)) notFound();
 
   const statusButtons: { status: PublishStatus; label: MessageKey; variant: "default" | "outline" }[] =

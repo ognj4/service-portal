@@ -1,9 +1,9 @@
-// Utisci i predlozi: vrste, provera unosa i tekst mejla adminu.
+// Feedback: types, form checks and the email text for admins.
 import { z } from "zod";
 import type { FeedbackKind } from "@/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-/** Prva vrsta je podrazumevana na formi. */
+/** The first type is the form default. */
 export const FEEDBACK_KINDS = ["DEVICE_ISSUE", "SUGGESTION"] as const satisfies readonly FeedbackKind[];
 
 export const FEEDBACK_KIND_LABELS = {
@@ -21,12 +21,12 @@ export function parseFeedbackKind(value: unknown): FeedbackKind | null {
 }
 
 export const FEEDBACK_MAX_LENGTH = 4000;
-/** Najviše slika uz jednu prijavu problema. */
+/** Max images per problem report. */
 export const FEEDBACK_MAX_IMAGES = 5;
-/** Najviše poruka po korisniku na sat, da forma ne može da se zloupotrebi. */
+/** Max messages per user per hour, so the form can't be abused. */
 export const FEEDBACK_PER_HOUR = 20;
 
-/** Samo putanja u portalu (počinje jednim "/"), da link u adminu ne vodi na drugi sajt. */
+/** Only a path inside the portal (starts with a single "/"), so the link in admin can't lead to another site. */
 export function safePagePath(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const path = value.trim();
@@ -34,7 +34,7 @@ export function safePagePath(value: unknown): string | null {
   return path;
 }
 
-/** Deo adrese posle /products/ (link uređaja), ako je stranica stranica uređaja. */
+/** The URL part after /products/ (device link), if the page is a device page. */
 export function productLinkFromPath(path: string | null): string | null {
   const match = path?.match(/^\/products\/([^/?#]+)/);
   return match ? decodeURIComponent(match[1]) : null;
@@ -46,7 +46,7 @@ const message = z
   .min(5, "Please write a few words.")
   .max(FEEDBACK_MAX_LENGTH, `At most ${FEEDBACK_MAX_LENGTH} characters.`);
 
-/** Kratko slobodno polje (datum kupovine, serijski broj); prazno = null. */
+/** Short free-text field (purchase date, serial number); empty = null. */
 const shortText = z
   .string()
   .trim()
@@ -75,7 +75,7 @@ export function feedbackEmail(input: {
   kind: FeedbackKind;
   message: string;
   author: string;
-  company: string;
+  company: string | null;
   email: string;
   product: string | null;
   purchaseDate?: string | null;
@@ -86,7 +86,7 @@ export function feedbackEmail(input: {
 }): { subject: string; text: string } {
   const label = FEEDBACK_KIND_LABELS[input.kind];
   const lines = [
-    `${label} — ${input.author} (${input.company}), ${input.email}`,
+    `${label} — ${input.author}${input.company ? ` (${input.company})` : ""}, ${input.email}`,
     input.product ? `Device: ${input.product}` : null,
     input.serialNumber ? `Serial number: ${input.serialNumber}` : null,
     input.purchaseDate ? `Purchased: ${input.purchaseDate}` : null,

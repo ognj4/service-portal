@@ -1,5 +1,5 @@
-// Boja pločice bez slike: uvek ista za isti naziv. Sve nijanse su u narandžastom tonu portala,
-// a malo se razlikuju da susedne pločice ne izgledaju potpuno isto.
+// Color for a tile without an image: always the same for the same name. All shades are in the portal's orange tone,
+// but differ a little so neighboring tiles don't look exactly alike.
 const GRADIENTS = [
   "from-orange-400 to-orange-600",
   "from-orange-500 to-orange-700",

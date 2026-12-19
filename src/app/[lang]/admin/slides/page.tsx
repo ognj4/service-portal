@@ -1,6 +1,6 @@
-// Novosti i početna strana: stalna pozadina uvodnog dela i lista novosti. Aktivne novosti se vrte
-// u kartici na početnoj i sve su na blogu /news. Kad nema nijedne aktivne, kartica prikazuje
-// poslednje objavljene servisne informacije.
+// News and home page: the fixed intro background and the news list. Active news rotate
+// in the card on the home page and all of them are on /news. When none is active, the card shows
+// the latest published service info.
 import { Suspense } from "react";
 import Link from "next/link";
 import { ImageOff } from "lucide-react";

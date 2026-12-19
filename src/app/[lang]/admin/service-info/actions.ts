@@ -1,7 +1,7 @@
 "use server";
-// Server Actions za servisne informacije i biltene: nova, izmena, fajl, objava, veze sa uređajima i brisanje.
-// Serviser (TECHNICIAN) pravi nove (objavljene odmah, interne) i menja i briše samo svoje;
-// objavu i vidljivost menja samo admin.
+// Server Actions for service info and bulletins: new, edit, file, publish, device links and delete.
+// A technician (TECHNICIAN) creates new ones (published at once, internal) and edits and deletes only their own;
+// only admins change publishing and visibility.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -21,8 +21,8 @@ const listPath = "/admin/service-info";
 const itemPath = (id: string) => `/admin/service-info/${id}`;
 
 /**
- * Prijavljeni korisnik koji sme da menja ovu servisnu informaciju (admin, ili serviser koji ju je napravio).
- * null ako stavka ne postoji ili nije njegova.
+ * The signed-in user who may edit this service info (an admin, or the technician who created it).
+ * null if the item doesn't exist or isn't theirs.
  */
 async function editor(id: string) {
   const actor = await requireContributor();
@@ -30,7 +30,7 @@ async function editor(id: string) {
   return info && canEditContent(actor, info.createdById) ? actor : null;
 }
 
-/** Fajl iz forme (nije obavezan), proveren po sadržaju. */
+/** File from the form (optional), checked by its content. */
 async function readOptionalFile(formData: FormData): Promise<File | null | { error: string }> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return null;
@@ -39,7 +39,7 @@ async function readOptionalFile(formData: FormData): Promise<File | null | { err
   return error ? { error } : file;
 }
 
-/** Zajednička provera forme: polja, jedinstven broj i brend. */
+/** Shared form check: fields, unique number and brand. */
 async function parseForm(formData: FormData, id: string | null) {
   const values = documentFormValues(formData, SERVICE_INFO_FIELDS);
   const parsed = ServiceInfoSchema.safeParse(values);
@@ -62,7 +62,7 @@ export async function createServiceInfo(_prev: FormState, formData: FormData): P
   const result = await parseForm(formData, null);
   if (!result.data) return result.state!;
   const stored = result.file ? await storeDocument(result.file, actor.id) : null;
-  // Serviser objavljuje odmah, ali samo interno (zaposleni i serviseri); admin kasnije proverava.
+  // Technicians publish right away, but only internally (employees and technicians); an admin checks later.
   const technician = !canAccessAdmin(actor.role);
   const info = await db.serviceInfo.create({
     data: {
@@ -92,7 +92,7 @@ export async function updateServiceInfo(id: string, _prev: FormState, formData: 
   if (!actor || !before) return { message: "This item no longer exists." };
   const result = await parseForm(formData, id);
   if (!result.data) return result.state!;
-  // Vidljivost menja samo admin.
+  // Only admins change visibility.
   const { visibility, ...data } = result.data;
   const stored = result.file ? await storeDocument(result.file, actor.id) : null;
   await db.serviceInfo.update({
@@ -104,7 +104,7 @@ export async function updateServiceInfo(id: string, _prev: FormState, formData: 
       updatedById: actor.id,
     },
   });
-  // Stari fajl brišemo tek kad je novi sačuvan.
+  // We delete the old file only after the new one is saved.
   if (stored && before.fileId && before.fileId !== stored.id) await releaseFile(before.fileId);
   await writeAudit({
     action: "UPDATE",
@@ -140,7 +140,7 @@ export async function setServiceInfoStatus(id: string, status: PublishStatus): P
     data: {
       publishStatus: status,
       updatedById: actor.id,
-      // Pamtimo prvu objavu (za obaveštenja i redosled).
+      // We remember the first publish (for notifications and ordering).
       ...(status === "PUBLISHED" && !before.publishedAt ? { publishedAt: new Date() } : {}),
     },
   });
@@ -157,7 +157,7 @@ export async function setServiceInfoStatus(id: string, status: PublishStatus): P
   revalidatePath(itemPath(id));
 }
 
-/** Veza sa uređajem: "<productId>" (sve revizije) ili "<productId>:<revisionId>". */
+/** Device link: "<productId>" (all revisions) or "<productId>:<revisionId>". */
 export async function addServiceInfoLink(id: string, _prev: LinkState, formData: FormData): Promise<LinkState> {
   const actor = await editor(id);
   if (!actor) return { error: "This item no longer exists." };
@@ -209,7 +209,7 @@ export async function deleteServiceInfo(id: string): Promise<{ error?: string }>
   redirect(listPath);
 }
 
-/** Brisanje iz liste: lista ostaje otvorena (sa filterima). */
+/** Delete from the list: the list stays open (with its filters). */
 export async function deleteServiceInfoFromList(id: string): Promise<{ error?: string }> {
   return removeServiceInfo(id);
 }

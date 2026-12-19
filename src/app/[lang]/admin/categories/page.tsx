@@ -1,4 +1,4 @@
-// Kategorije po brendovima: svaki brend ima svoje stablo (programi na vrhu, vrste proizvoda ispod).
+// Categories by brand: each brand has its own tree (programs at the top, product types below).
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -74,7 +74,7 @@ async function CategoriesByBrand() {
         const rows = flattenTree(
           categories.filter((c) => c.brandId === brand.id),
         );
-        // Arhiviran brend bez kategorija nema šta da pokaže.
+        // An archived brand with no categories has nothing to show.
         if (brand.status === "ARCHIVED" && rows.length === 0) return null;
         return (
           <div key={brand.id} id={`brand-${brand.id}`}>
@@ -103,7 +103,7 @@ type Row = ReturnType<
   }>
 >[number];
 
-/** Redovi za stablo, sa strelicama: prva stavka među braćom ne ide gore, poslednja ne ide dole. */
+/** Rows for the tree, with arrows: the first item among siblings can't go up, the last can't go down. */
 function treeRows(rows: Row[]): CategoryTreeRow[] {
   return rows.map((row) => {
     const siblings = rows.filter((r) => r.parentId === row.parentId);

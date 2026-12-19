@@ -1,5 +1,5 @@
-// shadcn/ui Button. shadcn nije biblioteka iz node_modules: kod komponente živi u našem
-// repou i slobodno ga menjamo. Varijante (variant, size) pravi class-variance-authority.
+// shadcn/ui Button. shadcn is not a library in node_modules: the component code lives in our
+// repo and we change it freely. Variants (variant, size) come from class-variance-authority.
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";

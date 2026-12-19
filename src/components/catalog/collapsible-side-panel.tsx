@@ -1,6 +1,6 @@
 "use client";
-// Bočni panel koji se skuplja u uzak stub. Svaka strana ga otvara skupljenog (više mesta za sadržaj);
-// korisnik ga raširi klikom kad mu zatreba.
+// Side panel that collapses into a narrow strip. Every page opens it collapsed (more room for content);
+// the user expands it with a click when needed.
 import { useState } from "react";
 import { ChevronRight, History } from "lucide-react";
 import { Button } from "@/components/ui/button";

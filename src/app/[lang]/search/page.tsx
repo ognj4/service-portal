@@ -1,12 +1,12 @@
-// Rezultati pretrage: /search?q=VK 100. Ceo portal: uređaji, dokumenti, servisne informacije
-// i rezervni delovi; tačna šifra ide prva.
+// Search results: /search?q=VK 100. The whole portal: devices, documents, service info
+// and spare parts; an exact code comes first.
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { ProductList } from "@/components/catalog/product-list";
 import { SearchForm } from "@/components/catalog/search-form";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { ServiceInfoList } from "@/components/catalog/service-info-list";
 import { searchDocuments, searchParts, searchProducts, searchServiceInfo } from "@/lib/catalog/queries";
 import { partPath, productPath } from "@/lib/catalog/links";
@@ -31,21 +31,21 @@ export default async function SearchPage(props: Props) {
 }
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
+  const [{ role }, t] = await Promise.all([getViewer(), getT()]);
   const { q } = await searchParams;
   const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
   const [products, documents, serviceInfo, parts] = await Promise.all([
     searchProducts(query),
-    searchDocuments(query, user.role),
-    searchServiceInfo(query, user.role),
-    searchParts(query, user.role),
+    searchDocuments(query, role),
+    searchServiceInfo(query, role), // empty for visitors
+    searchParts(query, role),
   ]);
   const nothing = products.length + documents.length + serviceInfo.length + parts.length === 0;
 
   return (
     <>
       <Breadcrumbs items={[{ label: t("Home"), href: "/" }, { label: t("Search") }]} />
-      {/* key: polje se osveži kada se promeni upit (npr. dugme Nazad). */}
+      {/* key: the field refreshes when the query changes (e.g. the Back button). */}
       <SearchForm key={query} defaultValue={query} />
       {query === "" ? (
         <p className="text-sm text-muted-foreground">

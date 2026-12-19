@@ -1,5 +1,5 @@
-// Specifikacije: koja polja važe za uređaj i kako se unos iz forme pretvara u vrednost.
-// Čiste funkcije (bez baze), da bi se lako testirale.
+// Specifications: which fields apply to a device and how form input becomes a value.
+// Plain functions (no database), so they are easy to test.
 import * as z from "zod";
 import type { AttributeDataType } from "@/generated/prisma/enums";
 import { slugify } from "./slug";
@@ -27,7 +27,7 @@ export type Definition = {
 
 type CategoryNode = { id: string; parentId: string | null };
 
-/** Kategorija i sve iznad nje, od vrha nadole: [Garden tools, Cultivators]. */
+/** A category and everything above it, from the top down: [Garden tools, Cultivators]. */
 export function ancestorChain(categories: CategoryNode[], categoryId: string): string[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const chain: string[] = [];
@@ -40,9 +40,9 @@ export function ancestorChain(categories: CategoryNode[], categoryId: string): s
 }
 
 /**
- * Polja specifikacije koja važe za uređaj: polja svih njegovih kategorija i svih kategorija
- * iznad njih (podkategorija nasleđuje polja roditelja). Redom: glavna kategorija prvo,
- * u njoj od vrha stabla nadole, a unutar kategorije po sortOrder.
+ * Spec fields that apply to a device: the fields of all its categories and all categories
+ * above them (a subcategory inherits its parent's fields). Order: main category first,
+ * within it from the top of the tree down, and within a category by sortOrder.
  */
 export function applicableDefinitions<D extends Definition>(
   productCategoryIds: string[],
@@ -65,8 +65,8 @@ export function applicableDefinitions<D extends Definition>(
 export type ParsedValue = { valueText: string | null; valueNumber: number | null; valueBoolean: boolean | null };
 
 /**
- * Unos iz forme u vrednost za bazu. Prazan unos je null (polje nije popunjeno).
- * Vraća { error } ako unos ne odgovara tipu polja ili je obavezno polje prazno.
+ * Form input to a database value. Empty input is null (the field is not filled in).
+ * Returns { error } if the input doesn't match the field type or a required field is empty.
  */
 export function parseAttributeInput(definition: Definition, raw: string): ParsedValue | null | { error: string } {
   const input = raw.trim();
@@ -78,7 +78,7 @@ export function parseAttributeInput(definition: Definition, raw: string): Parsed
       if (input.length > 500) return { error: `${definition.label} is too long.` };
       return { ...empty, valueText: input };
     case "NUMBER": {
-      // Prihvatamo i decimalni zarez: "2,2" je isto što i "2.2".
+      // We also accept a decimal comma: "2,2" is the same as "2.2".
       const number = Number(input.replace(",", "."));
       if (!Number.isFinite(number)) return { error: `${definition.label} must be a number.` };
       return { ...empty, valueNumber: number };
@@ -92,7 +92,7 @@ export function parseAttributeInput(definition: Definition, raw: string): Parsed
   }
 }
 
-/** Vrednost iz baze nazad u tekst za formu. */
+/** Database value back to text for the form. */
 export function attributeInputValue(definition: Definition, value: ParsedValue | undefined): string {
   if (!value) return "";
   switch (definition.dataType) {
@@ -105,7 +105,7 @@ export function attributeInputValue(definition: Definition, value: ParsedValue |
   }
 }
 
-/** Vrednost za prikaz: "2.2 kW", "Yes", "4-stroke". */
+/** Value for display: "2.2 kW", "Yes", "4-stroke". */
 export function formatAttributeValue(
   definition: Definition,
   value: ParsedValue | undefined,
@@ -131,7 +131,7 @@ export const AttributeDefinitionSchema = z
       .trim()
       .max(20, { error: "Unit is too long." })
       .transform((v) => v || null),
-    // Jedna vrednost po redu u polju "Options".
+    // One value per line in the "Options" field.
     options: z.string().transform((v) =>
       [...new Set(v.split(/\r?\n/).map((o) => o.trim()).filter(Boolean))].slice(0, 100),
     ),
@@ -143,7 +143,7 @@ export const AttributeDefinitionSchema = z
       .min(0, { error: "Use 0 or more." })
       .max(100000, { error: "Number is too large." }),
   })
-  // Prazan ključ pravimo od naziva: "Radna širina" → "radna_sirina".
+  // An empty key is made from the name: "Radna širina" → "radna_sirina".
   .transform((data) => ({ ...data, key: data.key || slugify(data.label).replaceAll("-", "_") }))
   .refine((data) => KEY_PATTERN.test(data.key), {
     error: "Use lowercase letters, numbers and underscores (e.g. working_width).",

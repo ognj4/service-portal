@@ -1,6 +1,6 @@
-// Pravljenje i brisanje sesija (prijava i odjava).
-// Kolačić može da se menja samo u Server Action-u ili Route Handler-u, ne u stranici,
-// zato se ove funkcije pozivaju samo iz src/app/(auth)/actions.ts i sličnih.
+// Creating and deleting sessions (sign-in and sign-out).
+// A cookie can only be changed in a Server Action or Route Handler, not in a page,
+// so these functions are called only from src/app/[lang]/(auth)/actions.ts and similar.
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
@@ -22,7 +22,7 @@ export async function createSession(userId: string): Promise<void> {
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
   const requestHeaders = await headers();
 
-  // Usput brišemo istekle sesije ovog korisnika da se tabela ne puni.
+  // On the way we delete this user's expired sessions so the table doesn't fill up.
   await db.session.deleteMany({ where: { userId, expiresAt: { lt: new Date() } } });
   await db.session.create({
     data: {
@@ -35,15 +35,15 @@ export async function createSession(userId: string): Promise<void> {
   });
 
   (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true, // JavaScript u browseru ne može da ga pročita (zaštita od XSS krađe)
-    secure: process.env.NODE_ENV === "production", // samo preko HTTPS-a na Renderu
-    sameSite: "lax", // drugi sajtovi ne mogu da šalju forme u naše ime (CSRF)
+    httpOnly: true, // JavaScript in the browser can't read it (protects against XSS theft)
+    secure: process.env.NODE_ENV === "production", // HTTPS only on Render
+    sameSite: "lax", // other sites can't send forms in our name (CSRF)
     path: "/",
     expires: expiresAt,
   });
 }
 
-/** Briše trenutnu sesiju iz baze i kolačić iz browsera. */
+/** Deletes the current session from the database and the cookie from the browser. */
 export async function deleteCurrentSession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -53,7 +53,7 @@ export async function deleteCurrentSession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-/** Odjavljuje korisnika sa svih uređaja, osim (opciono) trenutnog. */
+/** Signs the user out on all devices except (optionally) the current one. */
 export async function deleteOtherSessions(userId: string): Promise<void> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   await db.session.deleteMany({

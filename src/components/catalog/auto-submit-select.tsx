@@ -1,6 +1,6 @@
 "use client";
-// Padajući meni u GET formi filtera: izbor odmah šalje formu. `resets` su polja koja se tada
-// brišu (npr. promena brenda briše kategoriju i uređaj). Bez JavaScripta radi dugme Filter.
+// Dropdown in a GET filter form: a choice submits the form right away. `resets` are the fields that
+// get cleared then (e.g. changing the brand clears category and device). Without JavaScript the Filter button works.
 import type { ComponentProps } from "react";
 
 export function AutoSubmitSelect({ resets = [], ...props }: ComponentProps<"select"> & { resets?: string[] }) {

@@ -1,5 +1,5 @@
-// Kontrole admin listi: sortiranje (padajući meni) i paginacija sa brojevima strana,
-// prvom/poslednjom stranom i izborom broja stavki po strani. Sve radi preko URL-a.
+// Admin list controls: sorting (dropdown) and pages with page numbers,
+// first/last page and items per page. Everything works through the URL.
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { AutoSubmitSelect } from "@/components/catalog/auto-submit-select";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-/** Padajući meni za sortiranje. `hidden` su trenutni filteri koji ostaju posle promene. */
+/** Sort dropdown. `hidden` are the current filters that stay after a change. */
 export async function SortSelect({
   action,
   value,
@@ -52,7 +52,7 @@ export async function SortSelect({
   );
 }
 
-/** Skrivena polja za GET forme (npr. pretragu), da pretraga ne izgubi filtere i sortiranje. */
+/** Hidden fields for GET forms (e.g. search), so a search keeps the filters and sorting. */
 export function HiddenFields({ values, omit = [] }: { values: ListQuery; omit?: string[] }) {
   return (
     <>
@@ -100,8 +100,8 @@ function PageLink({
 }
 
 /**
- * Paginacija: « ‹ 1 … 5 6 [7] 8 9 … 20 › » + "Showing 301–350 of 973" + izbor 25/50/100 po strani.
- * `href` pravi link sa trenutnim filterima i datim izmenama.
+ * Pages: « ‹ 1 … 5 6 [7] 8 9 … 20 › » + "Showing 301–350 of 973" + 25/50/100 per page.
+ * `href` builds a link with the current filters and the given changes.
  */
 export async function ListPagination({
   page,

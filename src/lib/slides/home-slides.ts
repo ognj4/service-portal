@@ -1,12 +1,12 @@
-// Početna strana i blog novosti (/news, /news/[id]).
-// Uvodni deo ima stalnu pozadinsku sliku (HomeSettings), a desno karticu koja vrti novosti:
-// aktivne slajdove koje je napravio admin, a kad ih nema, poslednje objavljene servisne
-// informacije (da kartica nikad nije prazna). Klik na novost otvara njen post na blogu
-// (/news/[id]), a za servisnu informaciju njenu stranicu.
+// Home page and news blog (/news, /news/[id]).
+// The hero has a fixed background image (HomeSettings) and a card on the right that cycles through news:
+// active slides made by the admin, or if there are none, the latest published service
+// info (so the card is never empty). Clicking a news item opens its blog post
+// (/news/[id]), and for service info its own page.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
 import { SERVICE_INFO_TYPE_LABELS, serviceInfoVisibleTo } from "@/lib/service-info/service-info";
-import type { Role } from "@/generated/prisma/enums";
+import type { ViewerRole } from "@/lib/auth/roles";
 import { getT } from "@/lib/i18n/server";
 import { HOME_SETTINGS_ID, HOME_SLIDE_LIMIT, MORE_NEWS_COUNT, SERVICE_INFO_SLIDE_COUNT, isExternalLink, newsPath, newsTags } from "./slides";
 
@@ -15,22 +15,22 @@ export type HeroSlide = {
   title: string;
   text: string | null;
   tag: string | null;
-  /** Stranica sa svim informacijama o slajdu. */
+  /** Page with all the information about a slide. */
   href: string;
   imageFileId: string | null;
 };
 
 export type HomeSlides = {
   slides: HeroSlide[];
-  /** Lista svih novosti: /news za slajdove iz admina, /service-info kad slider prikazuje servisne informacije. */
+  /** List of all news: /news for admin slides, /service-info when the slider shows service info. */
   allHref: string;
 };
 
 const ACTIVE = { status: "ACTIVE" } as const;
 const ORDER = [{ sortOrder: "asc" as const }, { createdAt: "desc" as const }];
 
-/** `role`: kad nema slajdova, prikazuju se servisne informacije koje ta uloga sme da vidi. */
-export async function homeSlides(role: Role): Promise<HomeSlides> {
+/** `role`: when there are no slides, service info this role may see is shown (none for visitors). */
+export async function homeSlides(role: ViewerRole): Promise<HomeSlides> {
   const slides = await db.homeSlide.findMany({
     where: ACTIVE,
     orderBy: ORDER,
@@ -61,7 +61,7 @@ export async function homeSlides(role: Role): Promise<HomeSlides> {
   };
 }
 
-/** Stalna pozadinska slika uvodnog dela početne strane (admin je menja na /admin/slides). */
+/** Fixed background image of the home page hero (the admin changes it at /admin/slides). */
 export async function homeHeroImage(): Promise<string | null> {
   const settings = await db.homeSettings.findUnique({ where: { id: HOME_SETTINGS_ID }, select: { heroImageFileId: true } });
   return settings?.heroImageFileId ?? null;
@@ -70,15 +70,15 @@ export async function homeHeroImage(): Promise<string | null> {
 const NEWS_CARD = { id: true, title: true, text: true, tag: true, imageFileId: true, createdAt: true } as const;
 
 /**
- * Blog novosti: sve aktivne novosti, najnovije prve, i sve oznake (za filter).
- * Oznake su na jeziku korisnika, pa se filtrira posle prevoda.
+ * News blog: all active news, newest first, and all tags (for the filter).
+ * Tags are in the user's language, so filtering happens after translation.
  */
 export async function allNews() {
   const news = await db.homeSlide.findMany({ where: ACTIVE, orderBy: { createdAt: "desc" }, select: NEWS_CARD });
   return { news, tags: newsTags(news) };
 }
 
-/** Jedna novost sa punim tekstom, galerijom i još nekoliko najnovijih; null kad ne postoji ili je arhivirana. */
+/** One news item with full text, gallery and a few of the latest ones; null if it doesn't exist or is archived. */
 export async function newsItem(id: string) {
   const slide = await db.homeSlide.findFirst({
     where: { id, ...ACTIVE },

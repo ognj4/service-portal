@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { descendantIds, flattenTree } from "@/lib/catalog/category-tree";
 
-/** Brendovi za polje "Brand" (aktivni prvi, arhivirani sa oznakom). */
+/** Brands for the "Brand" field (active first, archived with a label). */
 export async function brandOptions() {
   const brands = await db.brand.findMany({
     orderBy: [{ status: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
@@ -12,9 +12,9 @@ export async function brandOptions() {
 }
 
 /**
- * Izbor nadređene kategorije u formi, sa brendom i celom putanjom ("Villager › Power tools › Drills").
- * `brandId` ograničava izbor na jedan brend. Kad menjamo postojeću kategoriju,
- * izbacujemo nju samu i njene potomke (ne sme pod samu sebe).
+ * Parent category picker in the form, with brand and full path ("Villager › Power tools › Drills").
+ * `brandId` limits the choice to one brand. When editing an existing category,
+ * we leave out the category itself and its children (it can't go under itself).
  */
 export async function parentOptions({ brandId, excludeId }: { brandId?: string; excludeId?: string } = {}) {
   const [brands, categories] = await Promise.all([

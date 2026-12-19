@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za uređaje i njihove revizije.
-// Svaka akcija sama zove requireAdmin: Server Action može da pozove bilo ko ko zna njegov ID.
+// Server Actions for devices and their revisions.
+// Each action calls requireAdmin itself: anyone who knows a Server Action's ID can call it.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -29,7 +29,7 @@ import {
 export type DeleteState = { error?: string };
 
 // ---------------------------------------------------------------------------
-// Uređaj
+// Device
 // ---------------------------------------------------------------------------
 
 export async function saveProduct(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -37,7 +37,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const id = String(formData.get("id") ?? "") || null;
   const categoryIds = [...new Set(formData.getAll("categoryIds").map(String))];
   const primaryCategoryId = String(formData.get("primaryCategoryId") ?? "") || null;
-  // Izbor kategorija vraćamo formi kao tekst, da se ne izgubi posle greške.
+  // We send the chosen categories back to the form as text, so they aren't lost after an error.
   const values = {
     ...formValues(formData, PRODUCT_FIELDS),
     categoryIds: categoryIds.join(","),
@@ -77,9 +77,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     return { errors: { articleNumber: [`This article number is already used by ${taken.name}.`] }, values };
   }
 
-  // Uređaj i njegove kategorije se čuvaju zajedno: ili uspe sve, ili ništa.
+  // The device and its categories are saved together: either everything succeeds or nothing does.
   const product = await db.$transaction(async (tx) => {
-    // Slug (šifra u linku) se pravi za novi uređaj i menja samo kad se promeni šifra artikla.
+    // The slug (code in the link) is made for a new device and changes only when the article number changes.
     const slug =
       !before || before.articleNumber !== data.articleNumber
         ? (await productSlugs(tx, [data.articleNumber], id ?? undefined))[0]
@@ -87,7 +87,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     const saved = id
       ? await tx.productModel.update({ where: { id }, data: { ...data, ...(slug ? { slug } : {}), updatedById: actor.id } })
       : await tx.productModel.create({ data: { ...data, slug: slug!, createdById: actor.id, updatedById: actor.id } });
-    // Postojeće veze ostaju (čuvaju redosled uređaja u kategoriji); nove idu na kraj kategorije.
+    // Existing links stay (they keep the device order in the category); new ones go to the end of the category.
     const existing = await tx.productCategoryLink.findMany({ where: { productModelId: saved.id }, select: { categoryId: true } });
     const kept = new Set(existing.map((l) => l.categoryId));
     await tx.productCategoryLink.deleteMany({ where: { productModelId: saved.id, categoryId: { notIn: categoryIds } } });
@@ -126,12 +126,12 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   });
 
   revalidatePath("/admin/products");
-  // "Save & add next": nova prazna forma, sa brendom i kategorijama upravo sačuvanog uređaja.
+  // "Save & add next": a new empty form, with the brand and categories of the device just saved.
   if (formData.get("next") === "new") redirect(`/admin/products/new?saved=${product.id}`);
   redirect(`/admin/products/${product.id}`);
 }
 
-/** Objava, vraćanje u nacrt i arhiviranje. Korisnici vide samo objavljene uređaje. */
+/** Publish, back to draft and archive. Users see only published devices. */
 export async function setProductStatus(id: string, status: PublishStatus): Promise<void> {
   const actor = await requireAdmin();
   const before = await db.productModel.findUnique({ where: { id }, select: { publishStatus: true } });
@@ -158,9 +158,9 @@ const BULK_LIMIT = 5000;
 const BULK_CHUNK = 500;
 
 /**
- * Masovna promena statusa iz liste uređaja: označeni uređaji ili svi koji odgovaraju filteru
- * (filter se ponovo primenjuje na serveru). Uređaji koji već imaju taj status se preskaču,
- * a za svaki promenjeni ide poseban red u audit log, isto kao kod pojedinačne objave.
+ * Bulk status change from the device list: the selected devices or all that match the filter
+ * (the filter is applied again on the server). Devices that already have that status are skipped,
+ * and each changed device gets its own audit log row, same as a single publish.
  */
 export async function setProductsStatus(target: BulkStatusTarget, status: PublishStatus): Promise<BulkStatusResult> {
   const actor = await requireAdmin();
@@ -212,15 +212,15 @@ export async function setProductsStatus(target: BulkStatusTarget, status: Publis
 }
 
 /**
- * Pravo brisanje uređaja, zajedno sa revizijama i vezama sa kategorijama i dokumentima.
- * Sami dokumenti ostaju (mogu biti vezani i za druge uređaje).
+ * Real delete of a device, together with its revisions and its links to categories and documents.
+ * The documents themselves stay (they may be linked to other devices too).
  */
 export async function deleteProduct(id: string): Promise<DeleteState> {
   await removeProduct(id);
   redirect("/admin/products");
 }
 
-/** Brisanje iz liste uređaja: lista ostaje otvorena (sa filterima). */
+/** Delete from the device list: the list stays open (with its filters). */
 export async function deleteProductFromList(id: string): Promise<DeleteState> {
   return removeProduct(id);
 }
@@ -234,7 +234,7 @@ async function removeProduct(id: string): Promise<DeleteState> {
   if (!product) return {};
   const { coverFileId, ...before } = product;
 
-  // Slike se brišu zajedno sa uređajem; fajlove posle oslobađamo ako ih ništa drugo ne koristi.
+  // Images are deleted with the device; afterwards we release the files if nothing else uses them.
   const [images, drawings] = await Promise.all([
     db.productImage.findMany({ where: { productModelId: id }, select: { fileId: true } }),
     db.drawing.findMany({ where: { productModelId: id }, select: { svgFileId: true } }),
@@ -256,7 +256,7 @@ async function removeProduct(id: string): Promise<DeleteState> {
 }
 
 // ---------------------------------------------------------------------------
-// Revizija
+// Revision
 // ---------------------------------------------------------------------------
 
 export async function saveRevision(
@@ -312,7 +312,7 @@ export async function saveRevision(
   redirect(`/admin/products/${productId}?tab=revisions`);
 }
 
-/** Brisanje revizije, zajedno sa redovima delova i vezama dokumenata koji važe samo za nju. */
+/** Deletes a revision, together with parts rows and document links that apply only to it. */
 export async function deleteRevision(productId: string, revisionId: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const revision = await db.productRevision.findFirst({

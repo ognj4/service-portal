@@ -1,4 +1,4 @@
-// Pravila za uređaje i revizije (Zod i čiste funkcije, bez baze), da bi se lako testirala.
+// Rules for devices and revisions (Zod and pure functions, no database), so they are easy to test.
 import * as z from "zod";
 import type { LifecycleStatus, PublishStatus } from "@/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -103,7 +103,7 @@ export const REVISION_FIELDS = [
   "lifecycleStatus",
 ] as const;
 
-/** Kratak opis godina revizije: "2020–2022", "from 2022", "until 2021" ili "". */
+/** Short label for revision years: "2020–2022", "from 2022", "until 2021" or "". */
 export function yearRange(from: number | null, to: number | null): string {
   if (from && to) return from === to ? String(from) : `${from}–${to}`;
   if (from) return `from ${from}`;
@@ -112,9 +112,9 @@ export function yearRange(from: number | null, to: number | null): string {
 }
 
 /**
- * Provera izabranih kategorija uređaja. Sve moraju biti kategorije njegovog brenda,
- * bar jedna mora biti izabrana, a glavna (primary) mora biti među izabranima.
- * Vraća poruku o grešci ili null.
+ * Check the selected categories of a device. All must belong to its brand,
+ * at least one must be selected, and the primary one must be among them.
+ * Returns an error message or null.
  */
 export function checkProductCategories(
   selectedIds: string[],

@@ -1,6 +1,6 @@
 "use client";
-// Forma uređaja. Kategorije zavise od izabranog brenda: kad promeniš brend,
-// lista kategorija se odmah menja (to je jedini deo forme koji ima stanje u browseru).
+// Device form. Categories depend on the chosen brand: when you change the brand,
+// the category list changes right away (the only part of the form with state in the browser).
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { saveProduct } from "@/app/[lang]/admin/products/actions";
@@ -45,8 +45,8 @@ type Props = {
 type State = FormState & { attempt?: number };
 
 export function ProductForm(props: Props) {
-  // React posle slanja forme vraća polja na početne vrednosti. Zato posle svakog odgovora
-  // servera polja pravimo iznova (key={attempt}), sa onim što je admin poslao.
+  // After a submit React resets the fields to their starting values. So after every server
+  // response we rebuild the fields (key={attempt}) with what the admin sent.
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
       ...(await saveProduct(prev, formData)),
@@ -94,7 +94,7 @@ function ProductFields({
   function toggle(id: string, checked: boolean) {
     const next = checked ? [...selected, id] : selected.filter((s) => s !== id);
     setSelected(next);
-    // Prva izabrana kategorija postaje glavna; ako glavnu isključiš, glavna postaje sledeća.
+    // The first chosen category becomes the main one; if you uncheck the main one, the next one becomes main.
     if (checked && !primary) setPrimary(id);
     if (!checked && primary === id) setPrimary(next[0] ?? "");
   }

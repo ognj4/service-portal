@@ -1,5 +1,5 @@
 "use client";
-// Forma rezervnog dela: šifra, OEM šifra i proizvođač, kompatibilni uređaji (tekst), naziv, status, kategorija, opis i zamenski deo.
+// Spare part form: part number, OEM number and manufacturer, compatible devices (text), name, status, category, description and replacement part.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -41,7 +41,7 @@ export function PartForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   cancelHref: string;
-  /** Kategorije delova sa celom putanjom ("Motorni > Filteri > Filteri vazduha"). */
+  /** Part categories with the full path ("Engine > Filters > Air filters"). */
   categoryOptions: { id: string; label: string; leaf: boolean }[];
 }) {
   const t = useT();
@@ -98,7 +98,7 @@ export function PartForm({
             maxLength={100}
           />
         </div>
-        {/* Kompatibilnost je među glavnim podacima, odmah uz šifru i OEM šifru: po njoj se deo najčešće traži. */}
+        {/* Compatibility is among the main details, right next to the part number and OEM number: people most often search by it. */}
         <div className="grid gap-2">
           <Label htmlFor="compatibleWith">{t("Compatible with (optional)")}</Label>
           <textarea
@@ -140,7 +140,7 @@ export function PartForm({
           >
             <option value="">{t("No category")}</option>
             {categoryOptions.map((option) => (
-              // Kategorije sa podkategorijama se vide radi orijentacije; deo ide u podgrupu (poslednji nivo).
+              // Categories with subcategories are shown for orientation; a part goes into a subgroup (last level).
               <option key={option.id} value={option.id} disabled={!option.leaf && option.id !== values.partCategoryId}>
                 {option.label}
               </option>

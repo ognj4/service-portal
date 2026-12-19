@@ -4,14 +4,14 @@ import { descendantIds } from "@/lib/catalog/category-tree";
 import { partCategoryOptions } from "@/lib/parts/part-categories";
 import { getT } from "@/lib/i18n/server";
 
-/** Celo stablo kategorija delova (malo je, čita se odjednom). */
+/** The whole part category tree (it is small, so it is read at once). */
 export function allPartCategories() {
   return db.partCategory.findMany({ select: { id: true, parentId: true, name: true, sortOrder: true, status: true } });
 }
 
 /**
- * Izbor kategorije sa celom putanjom ("Motorni > Filteri > Filteri vazduha").
- * `excludeId`: kategorija koja se menja, bez nje i njenih potomaka (ne sme pod samu sebe).
+ * Category picker with the full path ("Engine > Filters > Air filters").
+ * `excludeId`: the category being edited, left out together with its children (it can't go under itself).
  */
 export async function partCategorySelectOptions({ excludeId }: { excludeId?: string } = {}) {
   const [categories, t] = await Promise.all([allPartCategories(), getT()]);
@@ -21,7 +21,7 @@ export async function partCategorySelectOptions({ excludeId }: { excludeId?: str
     .map((o) => ({ id: o.id, label: o.label + (o.archived ? ` (${t("archived")})` : ""), leaf: o.leaf }));
 }
 
-/** Kategorija i sve njene podkategorije (za filter "deo u kategoriji"). */
+/** A category and all its subcategories (for the "part in category" filter). */
 export async function partCategoryBranch(categoryId: string | undefined): Promise<string[] | undefined> {
   if (!categoryId || categoryId === "none") return undefined;
   return [...descendantIds(await allPartCategories(), categoryId)];

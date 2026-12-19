@@ -1,14 +1,14 @@
-// Prevod sadržaja iz baze (nazivi uređaja, kategorija, delova...).
-// Srpski je u glavnoj koloni (name), prevodi u nameEn i nameSl. Prazan prevod = srpski.
-// Ove funkcije koristi contentDb (src/lib/db.ts): upitu dodaju kolonu prevoda za trenutni jezik,
-// a u rezultatu glavnu vrednost zamene prevodom. Admin koristi običan db i uvek vidi srpski original.
+// Translating database content (device, category, part names...).
+// Serbian is in the main column (name), translations in nameEn and nameSl. An empty translation = Serbian.
+// contentDb (src/lib/db.ts) uses these functions: they add the translation column for the current language to the query,
+// and replace the main value with the translation in the result. Admin uses plain db and always sees the Serbian original.
 import type { Locale } from "./config";
 import { RELATIONS, TRANSLATED } from "./content-schema";
 
 type Suffix = "En" | "Sl";
 type Args = Record<string, unknown>;
 
-/** Sufiks kolone prevoda za jezik; null za srpski (nema šta da se prevodi). */
+/** Translation column suffix for a language; null for Serbian (nothing to translate). */
 export function translationSuffix(locale: Locale): Suffix | null {
   return locale === "en" ? "En" : locale === "sl" ? "Sl" : null;
 }
@@ -36,7 +36,7 @@ function expandInclude(model: string, include: Args, suffix: Suffix): Args {
   return out;
 }
 
-/** Argumenti upita sa dodatim kolonama prevoda (u select-u i ugnježdenim select/include). */
+/** Query arguments with the translation columns added (in select and nested select/include). */
 export function expandArgs(model: string, args: Args | undefined, suffix: Suffix): Args {
   if (!args) return {};
   let out = args;
@@ -45,7 +45,7 @@ export function expandArgs(model: string, args: Args | undefined, suffix: Suffix
   return out;
 }
 
-/** U rezultatu (i svim ugnježdenim objektima) zameni name sa nameEn/nameSl kad prevod postoji. */
+/** In the result (and all nested objects) replace name with nameEn/nameSl when a translation exists. */
 export function applyTranslations<T>(value: T, suffix: Suffix): T {
   if (Array.isArray(value)) {
     for (const item of value) applyTranslations(item, suffix);
@@ -63,7 +63,7 @@ export function applyTranslations<T>(value: T, suffix: Suffix): T {
   return value;
 }
 
-/** Prevedena vrednost polja: obj.name na srpskom, obj.nameEn/obj.nameSl ako postoji. */
+/** Translated field value: obj.name in Serbian, obj.nameEn/obj.nameSl if it exists. */
 export function translated<T extends Record<string, unknown>>(obj: T, field: keyof T & string, locale: Locale): string {
   const suffix = translationSuffix(locale);
   const value = suffix ? obj[`${field}${suffix}`] : undefined;

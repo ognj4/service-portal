@@ -1,4 +1,4 @@
-// Zajednička logika admin listi: broj strane, broj stavki po strani, sortiranje i linkovi koji čuvaju filtere.
+// Shared logic for admin lists: page number, items per page, sorting and links that keep the filters.
 import type { MessageKey } from "@/lib/i18n/translate";
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 50;
@@ -10,26 +10,26 @@ export type ListQuery = Record<string, QueryValue>;
 
 const toInt = (value: string) => Number.parseInt(value, 10);
 
-/** Strana iz URL-a; sve što nije pozitivan ceo broj je prva strana. */
+/** Page from the URL; anything that isn't a positive whole number is the first page. */
 export function parsePage(value: string): number {
   const page = toInt(value);
   return Number.isFinite(page) && page > 0 ? page : 1;
 }
 
-/** Broj stavki po strani, samo iz dozvoljenog skupa. */
+/** Items per page, only from the allowed set. */
 export function parsePageSize(value: string): number {
   const size = toInt(value);
   return (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_PAGE_SIZE;
 }
 
-/** Izabrano sortiranje; prva opcija je podrazumevana. */
+/** Chosen sorting; the first option is the default. */
 export function pickSort<T>(options: readonly SortOption<T>[], value: string): SortOption<T> {
   return options.find((option) => option.value === value) ?? options[0];
 }
 
 /**
- * Parametri liste iz URL-a. `query` sadrži samo vrednosti koje nisu podrazumevane,
- * pa linkovi ostaju kratki (npr. bez `sort` kad je izabrano podrazumevano sortiranje).
+ * List parameters from the URL. `query` holds only values that are not the default,
+ * so links stay short (e.g. no `sort` when the default sorting is chosen).
  */
 export function readListParams<T>(
   get: (key: string) => string,
@@ -51,8 +51,8 @@ export function readListParams<T>(
 }
 
 /**
- * Link na listu sa trenutnim filterima i izmenama. Svaka izmena vraća na prvu stranu,
- * osim ako izmena sama ne navodi `page`. Prazne vrednosti i `page=1` se izostavljaju.
+ * Link to the list with the current filters and changes. Every change goes back to the first page,
+ * unless the change itself sets `page`. Empty values and `page=1` are left out.
  */
 export function listHref(base: string, current: ListQuery, changes: ListQuery = {}): string {
   const merged: ListQuery = { ...current, page: undefined, ...changes };
@@ -66,14 +66,14 @@ export function listHref(base: string, current: ListQuery, changes: ListQuery = 
   return query ? `${base}?${query}` : base;
 }
 
-/** Broj strana za dati ukupan broj stavki (najmanje 1). */
+/** Number of pages for a total number of items (at least 1). */
 export function pageCountOf(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
 /**
- * Brojevi strana za prikaz: prva, poslednja i nekoliko oko trenutne; `null` je praznina (…).
- * Npr. strana 7 od 20 → 1 … 5 6 7 8 9 … 20.
+ * Page numbers to show: first, last and a few around the current one; `null` is a gap (…).
+ * E.g. page 7 of 20 → 1 … 5 6 7 8 9 … 20.
  */
 export function pageWindow(page: number, pageCount: number, radius = 2): (number | null)[] {
   const current = Math.min(Math.max(1, page), pageCount);

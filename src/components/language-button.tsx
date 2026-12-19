@@ -1,9 +1,9 @@
 "use client";
-// Izbor jezika sajta u zaglavlju: RS / EN / SI.
-// Dugme otvara mali meni u stilu portala (tamna podloga, narandžasti akcenat): oznaka zemlje,
-// naziv jezika na tom jeziku i kvačica kod trenutnog. Izbor se pamti u kolačiću i na nalogu,
-// pa se stranica ponovo učita na novom jeziku (adresa ostaje ista, proxy bira jezik po kolačiću).
-// Meni se crta u <body> (portal), da ga ne odseče bočni panel (MobileMenu) u kome se dugme takođe nalazi.
+// Site language picker in the header: RS / EN / SI.
+// The button opens a small menu in the portal style (dark background, orange accent): country label,
+// the language name in that language and a check mark next to the current one. The choice is saved in a cookie and on the account,
+// then the page reloads in the new language (the URL stays the same, the proxy picks the language from the cookie).
+// The menu is drawn in <body> (portal), so the side panel (MobileMenu) that also holds the button doesn't cut it off.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Globe, Loader2 } from "lucide-react";
@@ -19,7 +19,7 @@ const TRIGGER_TONE: Record<Tone, string> = {
   light: "border-border bg-card text-foreground hover:bg-muted focus-visible:ring-ring/50 data-[open=true]:border-primary",
 };
 
-const MENU_WIDTH = 208; // px, isto kao w-52
+const MENU_WIDTH = 208; // px, same as w-52
 
 export function LanguageButton({ className, tone = "dark" }: { className?: string; tone?: Tone }) {
   const t = useT();
@@ -37,7 +37,7 @@ export function LanguageButton({ className, tone = "dark" }: { className?: strin
     if (focusTrigger) triggerRef.current?.focus();
   }, []);
 
-  // Meni stoji ispod dugmeta, poravnat po desnoj ivici (a ne izlazi van ekrana).
+  // The menu sits under the button, aligned to its right edge (and doesn't go off screen).
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
@@ -45,7 +45,7 @@ export function LanguageButton({ className, tone = "dark" }: { className?: strin
     setPosition({ top: rect.bottom + 8, left });
   }, [open]);
 
-  // Klik van menija, skrol ili promena veličine prozora zatvaraju meni.
+  // A click outside the menu, scrolling or resizing the window closes the menu.
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -68,7 +68,7 @@ export function LanguageButton({ className, tone = "dark" }: { className?: strin
     };
   }, [open, close]);
 
-  // Kad se meni otvori, fokus ide na trenutni jezik.
+  // When the menu opens, focus goes to the current language.
   useEffect(() => {
     if (!open || !position) return;
     itemRefs.current[LOCALES.indexOf(t.locale)]?.focus();

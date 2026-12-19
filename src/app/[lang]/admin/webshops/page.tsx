@@ -1,4 +1,4 @@
-// Webshopovi: za svako tržište naziv, šablon adrese i zemlje. Linkove delova upisuješ na stranici dela.
+// Webshops: name, URL template and countries for each market. Part links are entered on the part page.
 import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";

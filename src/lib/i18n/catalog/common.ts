@@ -1,4 +1,4 @@
-// Zajednički tekstovi: naslovi stranica, zaglavlje, dugmad, statusi.
+// Shared texts: page titles, header, buttons, statuses.
 export default {
   "Service Portal": ["Servisni portal", "Servisni portal"],
   "Technical documentation, spare parts and exploded drawings": [
@@ -58,7 +58,7 @@ export default {
   Users: ["Korisnici", "Uporabniki"],
   Webshops: ["Webshopovi", "Spletne trgovine"],
 
-  // Statusi i vrste (src/lib/*: *_LABELS)
+  // Statuses and types (src/lib/*: *_LABELS)
   Draft: ["Nacrt", "Osnutek"],
   Published: ["Objavljeno", "Objavljeno"],
   Archived: ["Arhivirano", "Arhivirano"],
@@ -82,7 +82,7 @@ export default {
   "Suggestion for improvement": ["Predlog za unapređenje", "Predlog za izboljšavo"],
   Other: ["Ostalo", "Drugo"],
 
-  // Jezici dokumenata (src/lib/documents/documents.ts: LANGUAGES)
+  // Document languages (src/lib/documents/documents.ts: LANGUAGES)
   English: ["engleski", "angleščina"],
   Serbian: ["srpski", "srbščina"],
   Croatian: ["hrvatski", "hrvaščina"],

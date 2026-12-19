@@ -1,6 +1,6 @@
 "use client";
-// Dugme za brisanje sa potvrdom ("Da li ste sigurni?"). Server ipak sam proverava
-// da li sme da se obriše (npr. nema podkategorija) i vraća grešku ako ne sme.
+// Delete button with a confirmation ("Are you sure?"). The server still checks
+// whether it may be deleted (e.g. no subcategories) and returns an error if not.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";

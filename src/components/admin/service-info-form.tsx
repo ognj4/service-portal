@@ -1,6 +1,6 @@
 "use client";
-// Forma servisne informacije / biltena: broj, naslov, vrsta, brend, datum, jezici, serijski brojevi,
-// kratak opis i fajl (PDF ili Word, nije obavezan).
+// Service info / bulletin form: number, title, type, brand, date, languages, serial numbers,
+// short description and file (PDF or Word, optional).
 import { useActionState } from "react";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
@@ -44,15 +44,15 @@ export function ServiceInfoForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Initial;
   brands: { id: string; name: string }[];
-  /** Izmena: već postoji fajl, novi ga zamenjuje. */
+  /** Edit: a file already exists, a new one replaces it. */
   hasFile?: boolean;
-  /** Izbor vidljivosti (samo admin; objava servisera je uvek interna dok je admin ne promeni). */
+  /** Visibility picker (admins only; a technician's post is always internal until an admin changes it). */
   showVisibility?: boolean;
   cancelHref?: string;
   submitLabel: string;
 }) {
   const t = useT();
-  // Posle odgovora formu pravimo iznova (key={attempt}) sa onim što je admin poslao.
+  // After the response we rebuild the form (key={attempt}) with what the admin sent.
   const [state, action, pending] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => ({
       ...(await serverAction(prev, formData)),

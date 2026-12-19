@@ -1,8 +1,8 @@
-// Upiti za predloge dok se kuca (vidi suggest.ts). Isti uslovi vidljivosti kao pretraga:
-// samo objavljeni uređaji aktivnih brendova, objavljeni dokumenti vezani za takav uređaj,
-// objavljene servisne informacije i delovi koji nisu arhivirani. Interni dokumenti, interne
-// servisne informacije i OEM šifre samo za zaposlene, servisere i admine.
-// Brzina: dva mala upita po vrsti (počinje upitom + sadrži upit), pa rangiranje u memoriji.
+// Queries for search suggestions (see suggest.ts). Same visibility rules as search:
+// only published devices of active brands, published documents linked to such a device,
+// published service info and parts that are not archived. Internal documents, internal
+// service info and OEM numbers are only for employees, technicians and admins.
+// Speed: two small queries per type (starts with + contains), then ranking in memory.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -10,14 +10,13 @@ import { codeSearchRank, searchRank } from "./browse";
 import { partPath, productPath } from "./links";
 import { PRODUCT_CARD, PUBLIC_PRODUCT, documentVisibleTo } from "./queries";
 import { SERVICE_INFO_TYPE_LABELS, serviceInfoVisibleTo } from "@/lib/service-info/service-info";
-import { canSeeInternal } from "@/lib/auth/roles";
-import type { Role } from "@/generated/prisma/enums";
+import { canSeeInternal, canSeeServiceInfo, type ViewerRole } from "@/lib/auth/roles";
 import { fitsLabel, uniqueById, type SuggestScope, type Suggestion } from "./suggest";
 import { getT } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
 
-// Koliko redova "sadrži" upita se rangira. Tačne i početne šifre dolaze posebnim upitom,
-// pa ne ispadnu ni kad upit od dva slova pogodi hiljade delova.
+// How many "contains" rows get ranked. Exact and prefix matches come from a separate query,
+// so they aren't lost even when a two-letter query hits thousands of parts.
 const CONTAINS_TAKE = 40;
 
 const LIMITS: Record<SuggestScope, { products: number; documents: number; serviceInfo: number; parts: number }> = {
@@ -25,13 +24,13 @@ const LIMITS: Record<SuggestScope, { products: number; documents: number; servic
   parts: { products: 0, documents: 0, serviceInfo: 0, parts: 8 },
 };
 
-export async function suggest(query: string, scope: SuggestScope, role: Role): Promise<Suggestion[]> {
+export async function suggest(query: string, scope: SuggestScope, role: ViewerRole): Promise<Suggestion[]> {
   const limits = LIMITS[scope];
   const t = await getT();
   const [products, documents, serviceInfo, parts] = await Promise.all([
     limits.products ? suggestProducts(query, limits.products) : [],
     limits.documents ? suggestDocuments(query, limits.documents, role, t) : [],
-    limits.serviceInfo ? suggestServiceInfo(query, limits.serviceInfo, role, t) : [],
+    limits.serviceInfo && canSeeServiceInfo(role) ? suggestServiceInfo(query, limits.serviceInfo, role, t) : [],
     limits.parts ? suggestParts(query, limits.parts, role, t) : [],
   ]);
   return [...products, ...documents, ...serviceInfo, ...parts];
@@ -60,10 +59,10 @@ async function suggestProducts(q: string, limit: number): Promise<Suggestion[]> 
     }));
 }
 
-// Za dokument: prvi uređaji na koje se odnosi (link vodi na dokumente prvog), +1 da se zna da ih ima još.
+// For a document: the first devices it belongs to (the link goes to the first one's documents), +1 to know there are more.
 const DOCUMENT_PRODUCTS_TAKE = 3;
 
-async function suggestDocuments(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
+async function suggestDocuments(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
   const documents = await db.document.findMany({
     where: { ...documentVisibleTo(role), OR: [{ title: { contains: q, mode: "insensitive" } }, { titleEn: { contains: q, mode: "insensitive" } }, { titleSl: { contains: q, mode: "insensitive" } }] },
     select: {
@@ -100,7 +99,7 @@ async function suggestDocuments(q: string, limit: number, role: Role, t: Transla
     });
 }
 
-async function suggestServiceInfo(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
+async function suggestServiceInfo(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
   const contains = { contains: q, mode: "insensitive" } as const;
   const items = await db.serviceInfo.findMany({
     where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
@@ -135,13 +134,13 @@ const PART_FIELDS = {
   imageFileId: true,
 } satisfies Prisma.SparePartSelect;
 
-// Za red predloga dovoljne su prve mašine; +1 da se zna da ih ima još.
+// A suggestion row only needs the first few machines; +1 to know there are more.
 const FITS_TAKE = 3;
 
-async function suggestParts(q: string, limit: number, role: Role, t: Translator): Promise<Suggestion[]> {
+async function suggestParts(q: string, limit: number, role: ViewerRole, t: Translator): Promise<Suggestion[]> {
   const starts = { startsWith: q, mode: "insensitive" } as const;
   const contains = { contains: q, mode: "insensitive" } as const;
-  // Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne prikazuju se.
+  // Regular users and visitors don't see OEM numbers: we don't search by them or show them.
   const showOem = canSeeInternal(role);
   const find = (where: Prisma.SparePartWhereInput, take: number) =>
     db.sparePart.findMany({ where: { status: { not: "ARCHIVED" }, ...where }, select: PART_FIELDS, take });
@@ -157,7 +156,7 @@ async function suggestParts(q: string, limit: number, role: Role, t: Translator)
     .map((r) => r.part);
   if (top.length === 0) return [];
 
-  // Mašine na koje deo odgovara, samo za delove koji se prikazuju.
+  // Machines the part fits, only for the parts being shown.
   const publicUse = { productModel: PUBLIC_PRODUCT };
   const machine = { productModel: { select: { name: true } } } as const;
   const fits = await db.sparePart.findMany({
@@ -172,7 +171,7 @@ async function suggestParts(q: string, limit: number, role: Role, t: Translator)
 
   return top.map((part) => {
     const uses = fitsById.get(part.id);
-    // Uređaji iz lista delova; ako ih nema, tekst "Compatible with" (skraćen).
+    // Devices from the parts list; if there are none, the "Compatible with" text (shortened).
     let names = uses ? uses.productParts.map((u) => u.productModel.name) : [];
     if (names.length === 0 && uses?.compatibleWith) {
       const text = uses.compatibleWith.replace(/\s+/g, " ").trim();

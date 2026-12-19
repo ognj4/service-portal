@@ -1,12 +1,12 @@
-// Ograničenje pokušaja prijave i registracije. Brojimo zapise u audit logu (LOGIN_FAILED, REGISTER)
-// u poslednjih nekoliko minuta, pa nije potrebna posebna tabela ni Redis.
+// Limits for sign-in and registration attempts. We count audit log rows (LOGIN_FAILED, REGISTER)
+// from the last few minutes, so no extra table or Redis is needed.
 import "server-only";
 import { db } from "@/lib/db";
 import { LIMITS, overLimit } from "./limits";
 
 const since = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
-/** Da li je prijava za ovaj nalog ili sa ove adrese privremeno blokirana. */
+/** Whether sign-in for this account or from this address is blocked for now. */
 export async function loginBlocked(userId: string | null, ipAddress: string | null): Promise<boolean> {
   const window = since(LIMITS.login.minutes);
   const [forAccount, forIp] = await Promise.all([
@@ -16,7 +16,7 @@ export async function loginBlocked(userId: string | null, ipAddress: string | nu
   return overLimit(forAccount, LIMITS.login.perAccount) || overLimit(forIp, LIMITS.login.perIp);
 }
 
-/** Da li je sa ove adrese bilo previše registracija u poslednjih sat vremena. */
+/** Whether there were too many registrations from this address in the last hour. */
 export async function registerBlocked(ipAddress: string | null): Promise<boolean> {
   if (!ipAddress) return false;
   const count = await db.auditLog.count({

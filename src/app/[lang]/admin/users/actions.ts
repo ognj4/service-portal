@@ -1,7 +1,7 @@
 "use server";
-// Admin akcije nad korisnicima. Svaka akcija sama proverava ko je poziva (requireAdmin)
-// i da li sme (allowedUserActions), jer Server Action može da pozove bilo ko ko zna njegov ID,
-// bez obzira na to da li mu je dugme bilo prikazano.
+// Admin actions on users. Each action checks who calls it (requireAdmin)
+// and whether they may (allowedUserActions), because anyone who knows a Server Action's ID can call it,
+// whether or not they were shown the button.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import * as z from "zod";
 import { db } from "@/lib/db";
@@ -16,7 +16,7 @@ export type AdminActionState = { error?: string; success?: string; temporaryPass
 
 type UserAction = keyof ReturnType<typeof allowedUserActions>;
 
-/** Zajednički početak svake akcije: ko radi, nad kim, i da li sme. */
+/** Shared start of every action: who acts, on whom, and whether they may. */
 async function authorize(userId: string, action: UserAction) {
   const actor = await requireAdmin();
   const target = await db.user.findUnique({
@@ -61,7 +61,7 @@ export async function deactivateUser(userId: string): Promise<AdminActionState> 
   if ("error" in auth) return auth;
   const { actor, target, ipAddress } = auth;
 
-  // Deaktivacija briše sve sesije: korisnik je odjavljen odmah, na svim uređajima.
+  // Deactivation deletes all sessions: the user is signed out right away, on all devices.
   await db.$transaction([
     db.user.update({ where: { id: target.id }, data: { status: "DEACTIVATED" } }),
     db.session.deleteMany({ where: { userId: target.id } }),
@@ -101,7 +101,7 @@ export async function resetPassword(userId: string): Promise<AdminActionState> {
   if ("error" in auth) return auth;
   const { actor, target, ipAddress } = auth;
 
-  // Privremena lozinka se prikaže adminu samo jednom; u bazi je samo njen hash.
+  // The temporary password is shown to the admin only once; the database keeps only its hash.
   const temporaryPassword = generateTemporaryPassword();
   await db.$transaction([
     db.user.update({

@@ -1,6 +1,6 @@
-// Javni deo sajta: zaglavlje, početna, pretraga, uređaji, delovi, servisne informacije, profil.
+// Public site: header, home, search, devices, parts, service info, profile.
 export default {
-  // Zaglavlje
+  // Header
   "Search the portal": ["Pretraga portala", "Iskanje po portalu"],
   "Search devices, documents and parts": ["Pretraga uređaja, dokumenata i delova", "Iskanje naprav, dokumentov in delov"],
   "Close search": ["Zatvori pretragu", "Zapri iskanje"],
@@ -10,7 +10,7 @@ export default {
   "Open menu": ["Otvori meni", "Odpri meni"],
   "Close menu": ["Zatvori meni", "Zapri meni"],
 
-  // Početna
+  // Home
   "Everything for service, in one place": ["Sve za servis, na jednom mestu", "Vse za servis, na enem mestu"],
   "Search devices, documents, service info and spare parts": [
     "Pretražite uređaje, dokumente, servisne informacije i rezervne delove",
@@ -50,7 +50,7 @@ export default {
   },
   "Browse all parts": ["Svi delovi", "Vsi deli"],
 
-  // Komponente kataloga
+  // Catalog components
   Breadcrumb: ["Putanja", "Drobtinice"],
   Buy: ["Kupi", "Kupi"],
   "Buy on {shop}": ["Kupi na {shop}", "Kupi v {shop}"],
@@ -139,7 +139,7 @@ export default {
   Gallery: ["Galerija", "Galerija"],
   "Image {number}": ["Slika {number}", "Slika {number}"],
 
-  // Utisci i predlozi
+  // Feedback
   "Back to the page": ["Nazad na stranicu", "Nazaj na stran"],
   Home: ["Početna", "Domov"],
   "What is it about?": ["O čemu se radi?", "Za kaj gre?"],
@@ -181,7 +181,7 @@ export default {
   "Send suggestion": ["Pošaljite predlog", "Pošljite predlog"],
   "Report a problem": ["Prijavite problem", "Prijavite težavo"],
 
-  // Stranica uređaja i pregled kategorija
+  // Device page and category overview
   Subcategories: ["Podkategorije", "Podkategorije"],
   "Nothing here yet.": ["Ovde još nema ničega.", "Tu še ni ničesar."],
   Yes: ["Da", "Da"],
@@ -195,7 +195,7 @@ export default {
   "Revision:": ["Revizija:", "Revizija:"],
   "Revision {label}:": ["Revizija {label}:", "Revizija {label}:"],
 
-  // Rezervni delovi
+  // Spare parts
   "{n} parts": {
     en: { one: "{n} part", other: "{n} parts" },
     sr: { one: "{n} deo", few: "{n} dela", other: "{n} delova" },
@@ -203,7 +203,7 @@ export default {
   },
   "Part number, name or OEM no.": ["Šifra, naziv ili OEM broj", "Številka, naziv ali številka OEM"],
   "Part number or name": ["Šifra ili naziv", "Številka ali naziv"],
-  // Interni sadržaj (zaposleni, serviseri i admini)
+  // Internal content (employees, technicians and admins)
   Internal: ["Interno", "Interno"],
   "Technicians only": ["Samo serviseri", "Samo serviserji"],
   "All brands": ["Svi brendovi", "Vse blagovne znamke"],
@@ -216,7 +216,7 @@ export default {
   Filter: ["Filtriraj", "Filtriraj"],
   Clear: ["Poništi", "Počisti"],
 
-  // Filteri po specifikaciji (stranica kategorije)
+  // Spec filters (category page)
   Filters: ["Filteri", "Filtri"],
   Features: ["Oprema", "Oprema"],
   Minimum: ["Najmanje", "Najmanj"],
@@ -241,7 +241,7 @@ export default {
   ],
   Revision: ["Revizija", "Revizija"],
 
-  // Obaveštenja i mejlovi
+  // Notifications and emails
   "New document: {title}": ["Nov dokument: {title}", "Nov dokument: {title}"],
   "New version of {title}: {version}": ["Nova verzija dokumenta {title}: {version}", "Nova različica dokumenta {title}: {version}"],
   "Open in the portal": ["Otvori u portalu", "Odpri v portalu"],
@@ -262,7 +262,7 @@ export default {
     "E-pošte ne prejemate. Obvestila še vedno vidite tukaj.",
   ],
 
-  // Profil i omiljeni
+  // Profile and favorites
   Role: ["Uloga", "Vloga"],
   "Member since": ["Član od", "Član od"],
   Account: ["Nalog", "Račun"],
@@ -282,7 +282,7 @@ export default {
     "Priljubljenih še ni. Odprite napravo in kliknite »Dodaj med priljubljene«.",
   ],
 
-  // Pretraga
+  // Search
   "Enter a device name, model or article number, a document title, a service info number or a part number.": [
     "Unesite naziv uređaja, model ili šifru artikla, naziv dokumenta, broj servisne informacije ili šifru dela.",
     "Vnesite naziv naprave, model ali številko artikla, naslov dokumenta, številko servisne informacije ali številko dela.",
@@ -305,7 +305,7 @@ export default {
   },
   "For:": ["Za:", "Za:"],
 
-  // Servisne informacije
+  // Service info
   "Service bulletins, technical notes, known issues and repair instructions.": [
     "Servisni bilteni, tehničke napomene, poznati problemi i uputstva za popravku.",
     "Servisni biltni, tehnične opombe, znane težave in navodila za popravilo.",
@@ -341,7 +341,7 @@ export default {
   "Choose what the feedback is about.": ["Izaberite o čemu se radi.", "Izberite, za kaj gre."],
   "Please write a few words.": ["Napišite bar nekoliko reči.", "Napišite vsaj nekaj besed."],
   "At most 4000 characters.": ["Najviše 4000 znakova.", "Največ 4000 znakov."],
-  // Svi delovi: dva načina pretrage
+  // All parts: two ways to search
   "Find parts": ["Pronađi delove", "Iskanje delov"],
   "By part category": ["Po kategoriji dela", "Po kategoriji dela"],
   "By machine": ["Po mašini", "Po stroju"],
@@ -358,4 +358,10 @@ export default {
     "Vsi rezervni deli. Iščite po kategoriji dela ali po stroju, ki mu ustrezajo.",
   ],
   "No parts have a category yet.": ["Nijedan deo još nema kategoriju.", "Noben del še nima kategorije."],
+  // Visitors (browsing without an account)
+  "You are browsing as a visitor": ["Pregledate sajt kao posetilac", "Stran pregledujete kot obiskovalec"],
+  "Sign in to see service info, save favorites and get notifications.": [
+    "Prijavite se da biste videli servisne informacije, čuvali omiljene uređaje i dobijali obaveštenja.",
+    "Prijavite se, da boste videli servisne informacije, shranjevali priljubljene naprave in prejemali obvestila.",
+  ],
 } as const;

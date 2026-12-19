@@ -1,5 +1,5 @@
-// Znak portala: list dokumentacije sa zupčanikom (servis). Isti crtež je i ikonica u tabu
-// (src/app/icon.svg, favicon.ico, apple-icon.png); ako se menja, promeni i te fajlove.
+// Portal logo: a documentation sheet with a gear (service). The same drawing is the tab icon
+// (src/app/icon.svg, favicon.ico, apple-icon.png); if you change it, change those files too.
 import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 

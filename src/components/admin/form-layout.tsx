@@ -1,8 +1,8 @@
-// Zajednički raspored admin stranica za unos: glavna kolona i uska kolona desno (na širokom ekranu),
-// beli paneli i sklopive sekcije za sporedne stvari, da glavni podaci budu odmah na vrhu.
+// Shared layout for admin edit pages: a main column and a narrow column on the right (on wide screens),
+// white panels and collapsible sections for secondary things, so the main details are right at the top.
 import { cn } from "@/lib/utils";
 
-/** Glavni sadržaj levo, sporedno (slika, gde se koristi, brisanje) desno. Na užem ekranu jedno ispod drugog. */
+/** Main content on the left, secondary (image, where used, delete) on the right. On narrow screens one below the other. */
 export function EditLayout({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -12,7 +12,7 @@ export function EditLayout({ children, aside }: { children: React.ReactNode; asi
   );
 }
 
-/** Beli okvir sa naslovom. */
+/** White frame with a title. */
 export function Panel({
   title,
   description,
@@ -42,7 +42,7 @@ export function Panel({
   );
 }
 
-/** Sekcija koja se otvara klikom na naslov. Desno od naslova kratak opis stanja, npr. "3 of 3 linked". */
+/** Section that opens on a click on its title. To the right of the title a short status, e.g. "3 of 3 linked". */
 export function Collapsible({
   title,
   summary,
@@ -68,7 +68,7 @@ export function Collapsible({
   );
 }
 
-/** Zelena poruka posle "Save & add next": šta je upravo sačuvano, sa linkom. */
+/** Green message after "Save & add next": what was just saved, with a link. */
 export function SavedNotice({ children }: { children: React.ReactNode }) {
   return (
     <p role="status" className="rounded-md border border-green-600/30 bg-green-600/10 p-3 text-sm">

@@ -1,6 +1,6 @@
 "use client";
-// Prevodi sadržaja (engleski i slovenački) u admin formi, u sklopivoj sekciji ispod glavnih polja.
-// Prazno polje: korisnici na tom jeziku vide srpski tekst.
+// Content translations (English and Slovenian) in an admin form, in a collapsible section below the main fields.
+// Empty field: users in that language see the Serbian text.
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -15,7 +15,7 @@ const controlClass =
 export type TranslatedField = {
   name: string;
   label: MessageKey;
-  /** Broj redova za duži tekst (opis); bez toga je jedno polje u redu. */
+  /** Number of rows for longer text (description); without it, a single-line field. */
   rows?: number;
   maxLength?: number;
 };

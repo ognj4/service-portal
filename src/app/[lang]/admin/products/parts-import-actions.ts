@@ -1,6 +1,6 @@
 "use server";
-// Uvoz liste delova iz Excela/CSV-a sa taba "Spare parts" jednog uređaja: provera i uvoz.
-// Isti tok kao opšti uvoz, ali svi redovi idu ovom uređaju. Novi delovi se prave i u listi svih delova.
+// Parts list import from Excel/CSV on one device's "Spare parts" tab: check and import.
+// Same flow as the general import, but all rows go to this device. New parts also show up in the list of all parts.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";

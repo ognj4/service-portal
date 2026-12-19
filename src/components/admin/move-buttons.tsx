@@ -1,6 +1,6 @@
-// Strelice za redosled prikaza: pomeri stavku za jedno mesto gore ili dole.
+// Arrows for display order: move an item one place up or down.
 "use client";
-// Svaka strelica je mala forma sa Server Action-om, pa radi i bez JavaScript-a.
+// Each arrow is a small form with a Server Action, so it works without JavaScript too.
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
@@ -10,7 +10,7 @@ export function MoveButtons({
   down,
   label,
 }: {
-  /** Akcija za pomeranje gore; bez nje (prva stavka) strelica je isključena. */
+  /** Action for moving up; without it (first item) the arrow is disabled. */
   up?: () => Promise<void>;
   down?: () => Promise<void>;
   label: string;

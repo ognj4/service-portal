@@ -1,10 +1,10 @@
 "use client";
-// Kartica sa novostima na početnoj (desno od pretrage). Novosti se smenjuju u istoj kartici:
-// oznaka (NEW, Servis, Akcija...), naslov, kratak tekst, mala sličica i dugme "Saznaj više",
-// koje otvara post na blogu novosti. Pozadina uvodnog dela je stalna (HeroBackground), ne menja se.
+// News card on the home page (right of the search). News items rotate in the same card:
+// tag (NEW, Service, Sale...), title, short text, a small thumbnail and a "Learn more" button
+// that opens the post on the news page. The intro background is fixed (HeroBackground) and doesn't change.
 //
-// Sledeća novost: kad se napuni traka napretka ispod kartice (CSS animacija). Traka stane dok je
-// miš iznad kartice ili je fokus u njoj, a kod "smanji pokrete" (prefers-reduced-motion) ne ide sama.
+// Next item: when the progress bar under the card fills up (CSS animation). The bar pauses while
+// the mouse is over the card or focus is in it, and with "reduce motion" (prefers-reduced-motion) it doesn't move on its own.
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";

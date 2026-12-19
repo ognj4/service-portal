@@ -1,12 +1,12 @@
-// Filter liste delova u adminu (status, pretraga, bez linka ka webshopu, bez "Compatible with", kategorija dela). Isti filter koriste
-// stranica i masovne akcije, da "svi koji odgovaraju filteru" budu tačno oni koje admin vidi u listi.
+// Filter for the admin parts list (status, search, no webshop link, no "Compatible with", part category). The page and the
+// bulk actions use the same filter, so "all matching the filter" is exactly what the admin sees in the list.
 import type { Prisma } from "@/generated/prisma/client";
 import type { PartStatus } from "@/generated/prisma/enums";
 
-/** category: ID kategorije dela (sa podkategorijama) ili "none" za delove bez kategorije. */
+/** category: part category ID (with subcategories) or "none" for parts without a category. */
 export type PartAdminFilter = { status?: PartStatus; q?: string; links?: "missing"; compat?: "missing"; category?: string };
 
-/** Vrednost filtera za delove bez kategorije. */
+/** Filter value for parts without a category. */
 export const NO_CATEGORY = "none";
 
 const STATUSES: readonly PartStatus[] = ["ACTIVE", "DISCONTINUED", "ARCHIVED"];
@@ -15,7 +15,7 @@ export function isPartStatus(value: unknown): value is PartStatus {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);
 }
 
-/** Očisti filter koji stiže iz URL-a ili od klijenta: nepoznate vrednosti se ignorišu, pretraga do 100 znakova. */
+/** Clean up a filter from the URL or the client: unknown values are ignored, search up to 100 characters. */
 export function normalizePartFilter(input: { status?: unknown; q?: unknown; links?: unknown; compat?: unknown; category?: unknown }): PartAdminFilter {
   const q = typeof input.q === "string" ? input.q.trim().slice(0, 100) : "";
   const category = typeof input.category === "string" ? input.category.trim().slice(0, 100) : "";
@@ -29,8 +29,8 @@ export function normalizePartFilter(input: { status?: unknown; q?: unknown; link
 }
 
 /**
- * `activeShopIds`: aktivni webshopovi; "bez linka" znači bez linka na bar jednom od njih.
- * `categoryIds`: izabrana kategorija i sve njene podkategorije (bez toga samo izabrana kategorija).
+ * `activeShopIds`: active webshops; "no link" means missing a link on at least one of them.
+ * `categoryIds`: the selected category and all its subcategories (without it, only the selected category).
  */
 export function partListWhere(filter: PartAdminFilter, activeShopIds: string[], categoryIds?: string[]): Prisma.SparePartWhereInput {
   const contains = { contains: filter.q ?? "", mode: "insensitive" } as const;

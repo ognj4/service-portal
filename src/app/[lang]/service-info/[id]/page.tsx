@@ -1,4 +1,4 @@
-// Jedna servisna informacija za korisnike: opis, serijski brojevi, uređaji na koje se odnosi i fajl.
+// One service info item: description, serial numbers, devices it applies to and the file.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -76,7 +76,7 @@ async function Details({ params }: { params: Props["params"] }) {
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-muted-foreground">{info.number}</span>
-          {/* Zaposleni i serviseri znaju da kupci ovo ne vide. */}
+          {/* Employees and technicians know that customers don't see this. */}
           {info.visibility === "INTERNAL" && (
             <span className="rounded-full bg-sky-600/15 px-2 py-0.5 text-xs font-medium text-sky-800">{t("Internal")}</span>
           )}

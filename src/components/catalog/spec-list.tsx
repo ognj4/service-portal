@@ -1,5 +1,5 @@
-// Specifikacije u kartici (naziv levo, vrednost desno). Prvih nekoliko je uvek vidljivo,
-// ostale se otvaraju klikom na "Show all".
+// Specs in a card (name left, value right). The first few are always visible,
+// the rest open with a click on "Show all".
 import { ListChecks } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 

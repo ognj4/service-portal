@@ -1,6 +1,6 @@
 "use client";
-// Forma za slanje slika (jedne ili više). Server proverava svaku sliku;
-// ovde je samo izbor fajlova i poruka o rezultatu.
+// Form for uploading images (one or more). The server checks each image;
+// here we only pick files and show the result.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";

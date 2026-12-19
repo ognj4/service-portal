@@ -1,10 +1,10 @@
-// Blog novosti i obaveštenja: sve aktivne novosti, najnovije prve. Najnovija je istaknuta velikom
-// karticom, ostale su u mreži ispod. Filter po oznaci (?tag=NEW). Klik vodi na post (/news/[id]).
+// News and announcements: all active news, newest first. The newest is shown as a big
+// card, the rest in a grid below. Filter by tag (?tag=NEW). A click opens the post (/news/[id]).
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { FeaturedNewsCard, NewsCard } from "@/components/news/news-cards";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { allNews } from "@/lib/slides/home-slides";
 import { cn } from "@/lib/utils";
 import { getT, pageMetadata } from "@/lib/i18n/server";
@@ -36,7 +36,7 @@ export default async function NewsPage(props: Props) {
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 async function NewsList({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [, t, params] = await Promise.all([requireUser(), getT(), searchParams]);
+  const [, t, params] = await Promise.all([getViewer(), getT(), searchParams]);
   const tagParam = first(params.tag).trim().slice(0, 30);
   const { news: all, tags } = await allNews();
   const tag = tags.includes(tagParam) ? tagParam : "";

@@ -1,6 +1,7 @@
-// Pravila za forme (Zod). Ista pravila važe na serveru bez obzira šta browser pošalje.
-// Poruke su engleski tekst; prikazuju se prevedene preko kataloga (src/lib/i18n/catalog/auth.ts).
+// Form rules (Zod). The same rules apply on the server no matter what the browser sends.
+// Messages are English text; they are shown translated through the catalog (src/lib/i18n/catalog/auth.ts).
 import * as z from "zod";
+import { isLocale } from "@/lib/i18n/config";
 
 export const PASSWORD_MIN_LENGTH = 10;
 
@@ -30,8 +31,14 @@ export const RegisterSchema = z
   .object({
     firstName: requiredText("First name", 100),
     lastName: requiredText("Last name", 100),
-    companyName: requiredText("Company", 200),
-    countryId: z.string().min(1, { error: "Select a country." }),
+    // Optional: end users often have no company. Empty means none.
+    companyName: z
+      .string()
+      .trim()
+      .max(200, { error: "Company is too long." })
+      .transform((v) => v || null),
+    // Site language the user wants (also used for emails).
+    language: z.string().refine(isLocale, { error: "Select a language." }),
     email: z.email({ error: "Enter a valid email address." }).trim().toLowerCase().max(254),
     username: usernameSchema,
     password,
@@ -62,7 +69,7 @@ export const ChangePasswordSchema = z
     path: ["newPassword"],
   });
 
-/** Stanje forme koje Server Action vraća browseru (greške po poljima i opšta poruka). */
+/** Form state a Server Action returns to the browser (errors per field and a general message). */
 export type FormState = {
   errors?: Record<string, string[] | undefined>;
   message?: string;
@@ -70,12 +77,12 @@ export type FormState = {
   values?: Record<string, string>;
 };
 
-/** Pretvara FormData u običan objekat sa string vrednostima. */
+/** Turns FormData into a plain object with string values. */
 export function formValues(formData: FormData, fields: readonly string[]): Record<string, string> {
   return Object.fromEntries(fields.map((field) => [field, String(formData.get(field) ?? "")]));
 }
 
-/** Greške iz Zod-a grupisane po polju: { username: ["..."], password: ["..."] }. */
+/** Zod errors grouped by field: { username: ["..."], password: ["..."] }. */
 export function fieldErrors(error: z.ZodError): FormState["errors"] {
   return z.flattenError(error).fieldErrors as FormState["errors"];
 }

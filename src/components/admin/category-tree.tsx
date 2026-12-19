@@ -1,6 +1,6 @@
 "use client";
-// Stablo kategorija jednog brenda u adminu (i stablo kategorija delova). Kategorije sa podkategorijama
-// se skupljaju i proširuju klikom; na početku se vide samo kategorije prvog nivoa.
+// Category tree of one brand in the admin (also the part category tree). Categories with subcategories
+// collapse and expand on click; at first only the top-level categories are shown.
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -15,12 +15,12 @@ export type CategoryTreeRow = {
   id: string;
   parentId: string | null;
   name: string;
-  /** Adresa kategorije; bez nje (kategorije delova) kolona se ne prikazuje. */
+  /** Category URL; without it (part categories) the column is hidden. */
   slug?: string;
   depth: number;
   status: "ACTIVE" | "ARCHIVED";
   childCount: number;
-  /** Broj uređaja (kategorije uređaja) ili delova (kategorije delova). */
+  /** Number of devices (device categories) or parts (part categories). */
   productCount: number;
   moveUp?: () => Promise<void>;
   moveDown?: () => Promise<void>;
@@ -38,7 +38,7 @@ export function CategoryTree({
   brandArchived: boolean;
   newCategoryHref: string;
   rows: CategoryTreeRow[];
-  /** Admin adresa kategorija: <basePath>/<id> i <basePath>/<id>/new. */
+  /** Admin URL of categories: <basePath>/<id> and <basePath>/<id>/new. */
   basePath?: string;
   countKey?: PluralKey;
 }) {
@@ -49,7 +49,7 @@ export function CategoryTree({
   const parentOf = new Map(rows.map((r) => [r.id, r.parentId]));
   const withChildren = rows.filter((r) => r.childCount > 0).map((r) => r.id);
 
-  // Red se vidi kad su svi njegovi roditelji prošireni.
+  // A row is visible when all its parents are expanded.
   const isVisible = (row: CategoryTreeRow) => {
     let parent = row.parentId;
     while (parent) {
@@ -142,7 +142,7 @@ export function CategoryTree({
                         row.childCount > 0 &&
                           "cursor-pointer hover:bg-muted/30",
                       )}
-                      // Klik bilo gde u redu (osim linkova i dugmadi) otvara ili zatvara samo tu kategoriju.
+                      // A click anywhere in the row (except links and buttons) opens or closes only that category.
                       onClick={(event) => {
                         if (
                           row.childCount > 0 &&

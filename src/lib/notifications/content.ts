@@ -1,10 +1,10 @@
-// Sadržaj obaveštenja i mejla (naslov, tekst, HTML), na jeziku korisnika. Čiste funkcije, lako se testiraju.
+// Notification and email content (title, text, HTML) in the user's language. Pure functions, easy to test.
 import { translated } from "@/lib/i18n/content";
 import type { Translator } from "@/lib/i18n/translate";
 import type { NotificationAudience, NotificationKind } from "@/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-/** Kome je obaveštenje namenjeno (za prikaz u admin panelu i formi). */
+/** Who the notification is for (shown in the admin panel and the form). */
 export const AUDIENCE_LABELS = {
   EVERYONE: "Everyone",
   STAFF: "Employees and technicians",
@@ -16,19 +16,19 @@ export type EmailContent = { subject: string; text: string; html: string };
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Pun link: adresa portala + putanja ("https://portal.example.com" + "/service-info/abc"). */
+/** Full link: portal URL + path ("https://portal.example.com" + "/service-info/abc"). */
 export function absoluteUrl(baseUrl: string, path: string): string {
   return baseUrl.replace(/\/+$/, "") + (path.startsWith("/") ? path : `/${path}`);
 }
 
-/** Skraćen tekst (opis u obaveštenju). */
+/** Shortened text (description in the notification). */
 export function shortenText(text: string | null, max = 500): string | null {
   return text && text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
 type Translatable<F extends string> = { [K in F | `${F}En` | `${F}Sl`]?: string | null };
 
-/** Obaveštenje sa stavkom na koju se odnosi (naslovi sa prevodima), da bi se prikazalo na jeziku korisnika. */
+/** A notification with the item it refers to (titles with translations), so it can be shown in the user's language. */
 export type NotificationSource = {
   kind: NotificationKind;
   title: string;
@@ -44,7 +44,7 @@ export type NotificationSource = {
     | null;
 };
 
-/** Prevedeni podaci za select (Prisma) koje traži notificationText. */
+/** Translated fields for the Prisma select that notificationText needs. */
 export const NOTIFICATION_SOURCE_SELECT = {
   kind: true,
   title: true,
@@ -63,7 +63,7 @@ export const NOTIFICATION_SOURCE_SELECT = {
           description: true,
           descriptionEn: true,
           descriptionSl: true,
-          // Prva verzija dokumenta: ako je obaveštenje za nju, to je bio nov dokument.
+          // First version of a document: if the notification is for it, it was a new document.
           versions: { orderBy: { createdAt: "asc" }, take: 1, select: { id: true } },
         },
       },
@@ -72,8 +72,8 @@ export const NOTIFICATION_SOURCE_SELECT = {
 } as const;
 
 /**
- * Naslov i tekst obaveštenja na jeziku korisnika. Sačuvani naslov (u trenutku slanja) se koristi
- * samo kad stavke više nema.
+ * Notification title and text in the user's language. The saved title (from when it was sent) is used
+ * only when the item no longer exists.
  */
 export function notificationText(n: NotificationSource, t: Translator): { title: string; message: string | null } {
   const text = <F extends string>(item: Translatable<F>, field: F) =>
@@ -104,11 +104,11 @@ export function notificationEmail({
 }: {
   title: string;
   message: string | null;
-  /** Pun link do stavke u portalu. */
+  /** Full link to the item in the portal. */
   url: string;
-  /** Pun link do stranice gde korisnik isključuje mejlove. */
+  /** Full link to the page where the user turns off emails. */
   settingsUrl: string;
-  /** Prevod na jezik primaoca. */
+  /** Translation into the recipient's language. */
   t: Translator;
 }): EmailContent {
   const subject = `${t("Service Portal")}: ${title}`.replace(/[\r\n]+/g, " ").slice(0, 200);
@@ -132,7 +132,7 @@ ${message ? `<p style="white-space:pre-line">${escapeHtml(message)}</p>` : ""}
   return { subject, text, html };
 }
 
-/** Od kada se obaveštenja broje kao nova: poslednje otvaranje stranice, a bez toga pravljenje naloga. */
+/** Since when notifications count as new: the last time the page was opened, otherwise account creation. */
 export function unreadSince(user: { notificationsSeenAt: Date | null; createdAt: Date }): Date {
   return user.notificationsSeenAt && user.notificationsSeenAt > user.createdAt ? user.notificationsSeenAt : user.createdAt;
 }

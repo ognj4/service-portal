@@ -1,8 +1,8 @@
 "use client";
-// Kupovina dela u webshopu, kao jedno dugme sa strelicom: "Buy" vodi na webshop zemlje korisnika,
-// a strelica otvara listu svih webshopova (zemalja). Ako za zemlju korisnika nema linka,
-// dugme glasi "Other countries"; bez ijednog linka prikazuje se crtica.
-// Lista je "fixed" da je ne iseče tabela sa horizontalnim skrolom.
+// Buying a part on a webshop, as one button with an arrow: "Buy" goes to the webshop of the viewer's country,
+// and the arrow opens a list of all webshops (countries). If there is no link for the viewer's country,
+// the button says "Other countries"; with no link at all a dash is shown.
+// The list is "fixed" so a table with horizontal scroll doesn't cut it off.
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { useT } from "@/lib/i18n/client";

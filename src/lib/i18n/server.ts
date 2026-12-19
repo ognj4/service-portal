@@ -1,6 +1,6 @@
-// Jezik i prevodi na serveru.
-// U stranicama i komponentama jezik dolazi iz adrese (/[lang]/..., proxy je dodaje sam),
-// a u Server Action-ima i Route Handler-ima, gde toga nema, iz kolačića i jezika browsera.
+// Language and translations on the server.
+// In pages and components the language comes from the URL (/[lang]/..., added by the proxy),
+// and in Server Actions and Route Handlers, where that isn't available, from the cookie and browser language.
 import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
@@ -11,19 +11,19 @@ import type { Metadata } from "next";
 import { createTranslator, messagesFor, type MessageKey, type Translator } from "./translate";
 import type { Messages } from "./types";
 
-/** Jezik zahteva iz kolačića i Accept-Language (za Server Action-e i Route Handler-e). */
+/** Request language from the cookie and Accept-Language (for Server Actions and Route Handlers). */
 export async function requestLocale(): Promise<Locale> {
   const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
   return resolveLocale(cookieStore.get(LOCALE_COOKIE)?.value, headerList.get("accept-language"));
 }
 
-/** Trenutni jezik. Radi svuda na serveru: u stranici, Server Action-u i Route Handler-u. */
+/** Current language. Works anywhere on the server: in a page, a Server Action and a Route Handler. */
 export async function getLocale(): Promise<Locale> {
   let fromPath: string | undefined;
   try {
     fromPath = await lang();
   } catch {
-    // Server Action ili Route Handler: root params tu ne postoje.
+    // Server Action or Route Handler: there are no root params here.
     return requestLocale();
   }
   return isLocale(fromPath) ? fromPath : requestLocale();
@@ -31,7 +31,7 @@ export async function getLocale(): Promise<Locale> {
 
 const messagesCache = new Map<Locale, Messages>();
 
-/** Prevodi za jedan jezik (pravi se jednom po procesu). */
+/** Translations for one language (built once per process). */
 export function getMessages(locale: Locale): Messages {
   let messages = messagesCache.get(locale);
   if (!messages) {
@@ -41,15 +41,15 @@ export function getMessages(locale: Locale): Messages {
   return messages;
 }
 
-/** Prevod na zadati jezik (npr. mejl na jeziku primaoca). */
+/** Translation into a given language (e.g. an email in the recipient's language). */
 export const translatorFor = cache((locale: Locale) => createTranslator(locale, getMessages(locale)));
 
-/** Funkcija za prevod na trenutnom jeziku: const t = await getT(); t("Sign out"). */
+/** Translate function for the current language: const t = await getT(); t("Sign out"). */
 export async function getT(): Promise<Translator> {
   return translatorFor(await getLocale());
 }
 
-/** Naslov taba: pageMetadata("Products", "Admin") → "Proizvodi · Admin · Servisni portal". */
+/** Tab title: pageMetadata("Products", "Admin") → "Proizvodi · Admin · Servisni portal". */
 export async function pageMetadata(...parts: MessageKey[]): Promise<Metadata> {
   const t = await getT();
   return { title: [...parts.map((part) => t(part)), t("Service Portal")].join(" · ") };

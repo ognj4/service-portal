@@ -9,7 +9,7 @@ import { getT, pageMetadata } from "@/lib/i18n/server";
 
 export const generateMetadata = () => pageMetadata("New part category", "Admin");
 
-// Nova kategorija delova na vrhu stabla (npr. novi pogon). Podkategorija ima svoju stranicu: /admin/part-categories/<roditelj>/new.
+// New part category at the top of the tree (e.g. a new drive type). A subcategory has its own page: /admin/part-categories/<parent>/new.
 export default async function NewPartCategoryPage(props: PageProps<"/[lang]/admin/part-categories/new">) {
   const t = await getT();
   return (

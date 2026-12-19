@@ -1,4 +1,4 @@
-// Audit log: zapis ko je šta uradio. Samo dodajemo redove, nikad ne menjamo ni brišemo.
+// Audit log: a record of who did what. We only add rows, never change or delete them.
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";

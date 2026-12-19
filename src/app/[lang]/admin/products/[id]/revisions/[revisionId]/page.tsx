@@ -1,5 +1,5 @@
-// Izmena revizije: samo oznaka, godine, napomena i vidljivost. Slike, specifikacije, delovi
-// i dokumenti su na uređaju; tamo se deo ili dokument može označiti da važi samo za ovu reviziju.
+// Edit a revision: only the label, years, note and visibility. Images, specs, parts
+// and documents are on the device; there a part or document can be marked as valid for this revision only.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";

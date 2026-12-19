@@ -4,26 +4,26 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Slike i dokumenti se šalju kroz Server Action (slika do 10 MB, nekoliko odjednom;
-  // dokument do 50 MB). Podrazumevano je 1 MB, a proxy (src/proxy.ts) propušta 10 MB.
+  // Images and documents are sent through a Server Action (images up to 10 MB, several at once;
+  // documents up to 50 MB). The default is 1 MB, and the proxy (src/proxy.ts) allows 10 MB.
   experimental: {
     serverActions: { bodySizeLimit: "55mb" },
     proxyClientMaxBodySize: "55mb",
   },
-  // Bezbednosna zaglavlja za sve stranice i fajlove.
+  // Security headers for all pages and files.
   async headers() {
     return [
       {
         source: "/:path*",
         headers: [
-          // Portal se ne prikazuje u tuđem <iframe> (zaštita od clickjacking-a).
+          // The portal can't be shown inside someone else's <iframe> (protects against clickjacking).
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
-          // Browser ne pogađa vrstu fajla (npr. ne izvršava upload kao skriptu).
+          // The browser doesn't guess the file type (e.g. won't run an upload as a script).
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
-          // Samo HTTPS, dve godine (browser zanemaruje ovo na http://localhost).
+          // HTTPS only, for two years (browsers ignore this on http://localhost).
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },

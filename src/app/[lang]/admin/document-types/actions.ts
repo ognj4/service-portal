@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za vrste dokumenata (Owner manual, Service manual...).
+// Server Actions for document types (Owner manual, Service manual...).
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -8,7 +8,7 @@ import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { DocumentTypeSchema } from "@/lib/documents/documents";
 
-/** Nova vrsta (bez id) ili izmena postojeće (id kao vezani argument). */
+/** New type (no id) or edit of an existing one (id as a bound argument). */
 export async function saveDocumentType(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   const values = formValues(formData, ["name", "sortOrder", "nameEn", "nameSl"]);
@@ -37,11 +37,11 @@ export async function saveDocumentType(id: string | null, _prev: FormState, form
     ipAddress: await clientIp(),
   });
   revalidatePath("/admin/document-types");
-  // Nova vrsta: prazna forma. Izmena: ostaju sačuvane vrednosti.
+  // New type: empty form. Edit: the saved values stay.
   return id ? { success: true, message: "Saved.", values } : { success: true, message: `${type.name} added.` };
 }
 
-/** Brisanje vrste koju nijedan dokument ne koristi. */
+/** Deletes a type that no document uses. */
 export async function deleteDocumentType(id: string): Promise<{ error?: string }> {
   const actor = await requireAdmin();
   const type = await db.documentType.findUnique({

@@ -1,5 +1,5 @@
-// Sva poslata obaveštenja i status mejlova (poslato, čeka, neuspelo), i dugme za novo ručno obaveštenje.
-// Serviser vidi i briše samo svoja obaveštenja; admin sva.
+// All sent notifications and email status (sent, waiting, failed), plus a button for a new hand-written notification.
+// Technicians see and delete only their own notifications; admins see all.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -54,7 +54,7 @@ async function NotificationList({ searchParams }: Pick<PageProps<"/[lang]/admin/
   const user = await requireContributor();
   const params = await searchParams;
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
-  // Serviser vidi samo obaveštenja koja je sam poslao.
+  // Technicians see only notifications they sent themselves.
   const where: Prisma.NotificationWhereInput = canAccessAdmin(user.role) ? {} : { createdById: user.id };
   const [total, notifications] = await Promise.all([
     db.notification.count({ where }),
@@ -75,7 +75,7 @@ async function NotificationList({ searchParams }: Pick<PageProps<"/[lang]/admin/
       },
     }),
   ]);
-  // Brojimo mejlove samo za obaveštenja na ovoj strani.
+  // We count emails only for the notifications on this page.
   const counts = await db.emailDelivery.groupBy({
     by: ["notificationId", "status"],
     where: { notificationId: { in: notifications.map((n) => n.id) } },

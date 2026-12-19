@@ -1,7 +1,8 @@
-// GET /api/drawings/<id>: sadržaj SVG crteža za interaktivni prikaz na stranici uređaja.
-// Crtež se više ne ubacuje u HTML stranice (veliki crteži su trošili previše memorije na serveru
-// i na telefonu), nego ga browser učitava ovde, tek kad se crtež prikaže. Odgovor ide preko našeg
-// servera (ne preko potpisanog R2 linka), jer browser ne sme da čita fajl sa drugog domena.
+// GET /api/drawings/<id>: SVG content of a drawing for the interactive view on the device page.
+// The drawing is not put into the page HTML (big drawings used too much memory on the server and
+// on phones); the browser loads it from here only when the drawing is shown. The response goes
+// through our server (not a signed R2 link) because the browser can't read a file from another domain.
+// Exploded views are public, so visitors get drawings of published devices too.
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { canAccessAdmin } from "@/lib/auth/roles";
@@ -10,14 +11,14 @@ import { getObjectBytes } from "@/lib/storage/storage";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/drawings/[id]">) {
   const user = await getCurrentUser();
-  if (!user) return new Response("Sign in to view this drawing.", { status: 401 });
+  const isAdmin = user !== null && !user.mustChangePassword && canAccessAdmin(user.role);
 
   const { id } = await ctx.params;
   const drawing = await db.drawing.findFirst({
     where: {
       id,
-      // Obični korisnici vide samo crteže objavljenih uređaja i objavljenih revizija.
-      ...(canAccessAdmin(user.role)
+      // Everyone but admins sees only drawings of published devices and published revisions.
+      ...(isAdmin
         ? {}
         : {
             productModel: PUBLIC_PRODUCT,
@@ -35,7 +36,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/drawings/[i
       "Content-Length": String(body.length),
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
-      // SVG je očišćen pri uploadu; ovo je dodatna zaštita kad se otvori direktno.
+      // The SVG is cleaned on upload; this is extra protection when it is opened directly.
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
     },
   });

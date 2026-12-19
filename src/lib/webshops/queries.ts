@@ -1,6 +1,6 @@
-// Linkovi ka webshopu za korisnika: aktivni webshopovi i samo upisani linkovi.
-// Webshop zemlje korisnika ide prvi (veliko dugme Buy); ostali se prikazuju kao mali linkovi
-// sa oznakom zemlje (npr. BA, SI).
+// Webshop links for users: active webshops and only links that are filled in.
+// The webshop for the user's country comes first (big Buy button); the others are shown as small links
+// with a country label (e.g. BA, SI).
 import "server-only";
 import { db } from "@/lib/db";
 import { webshopUrl } from "./webshops";
@@ -8,14 +8,18 @@ import { webshopUrl } from "./webshops";
 export type ShopLink = {
   webshop: string;
   url: string;
-  /** Oznake zemalja webshopa, npr. "BA" ili "HR, SI". */
+  /** Webshop country labels, e.g. "BA" or "HR, SI". */
   countries: string;
-  /** Da li je webshop za zemlju korisnika. */
+  /** True when the webshop is for the viewer's country. */
   own: boolean;
 };
 
-/** Deo → linkovi ka webshopovima: prvo za zemlju korisnika, pa ostali redom webshopova. */
-export async function shopLinksForParts(countryId: string, partIds: string[]): Promise<Record<string, ShopLink[]>> {
+/**
+ * Part → webshop links: the viewer's country first, then the rest in webshop order.
+ * `countryCode` is the user's country, or for visitors and newer accounts the country of the
+ * site language (see marketCountry). With no country, all webshops are shown as small links.
+ */
+export async function shopLinksForParts(countryCode: string | null, partIds: string[]): Promise<Record<string, ShopLink[]>> {
   if (partIds.length === 0) return {};
   const links = await db.partWebshopLink.findMany({
     where: { partId: { in: partIds }, webshop: { status: "ACTIVE" } },
@@ -28,7 +32,7 @@ export async function shopLinksForParts(countryId: string, partIds: string[]): P
         select: {
           name: true,
           urlTemplate: true,
-          countries: { select: { id: true, code: true }, orderBy: { sortOrder: "asc" } },
+          countries: { select: { code: true }, orderBy: { sortOrder: "asc" } },
         },
       },
     },
@@ -39,7 +43,7 @@ export async function shopLinksForParts(countryId: string, partIds: string[]): P
       webshop: link.webshop.name,
       url: webshopUrl(link.webshop.urlTemplate, link),
       countries: link.webshop.countries.map((c) => c.code).join(", "),
-      own: link.webshop.countries.some((c) => c.id === countryId),
+      own: countryCode !== null && link.webshop.countries.some((c) => c.code.toUpperCase() === countryCode.toUpperCase()),
     });
   }
   for (const list of Object.values(result)) list.sort((a, b) => Number(b.own) - Number(a.own));

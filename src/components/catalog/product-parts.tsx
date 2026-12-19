@@ -1,9 +1,9 @@
 "use client";
-// Rezervni delovi na stranici uređaja: tabela, a ako uređaj ima crteže, iznad nje izbor crteža.
-// Crtež je levo, a tabela desno (na telefonu jedno ispod drugog). Crtež ostaje vidljiv dok se
-// tabela skroluje. Klik na broj na crtežu označi red u tabeli, a klik na red označi broj na crtežu.
-// Prelazak mišem preko reda označi broj na crtežu (pregled). Pretraga filtrira listu po poziciji,
-// šifri i nazivu. Uz deo koji je zamenjen prikazujemo novi deo.
+// Spare parts on the device page: a table, and if the device has drawings, a drawing picker above it.
+// The drawing is on the left and the table on the right (on phones one below the other). The drawing stays visible while
+// the table scrolls. A click on a number on the drawing marks the row in the table, and a click on a row marks the number on the drawing.
+// Hovering a row marks the number on the drawing (preview). Search filters the list by position,
+// part number and name. Next to a replaced part we show the new part.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, Wrench } from "lucide-react";
@@ -52,7 +52,7 @@ function PartLink({
   part: { slug: string; partNumber: string; name: string; status: PartStatus };
   className?: string;
 }) {
-  // Arhivirani delovi nemaju svoju stranicu za korisnike.
+  // Archived parts have no page of their own.
   if (part.status === "ARCHIVED") return <span className={cn("font-mono", className)}>{part.partNumber}</span>;
   return (
     <Link
@@ -65,7 +65,7 @@ function PartLink({
   );
 }
 
-/** Da li red odgovara pretrazi (pozicija, šifra, naziv, novi deo). */
+/** Whether a row matches the search (position, part number, name, new part). */
 function matches(row: ProductPartRow, query: string): boolean {
   if (!query) return true;
   const q = query.toLowerCase();
@@ -75,7 +75,7 @@ function matches(row: ProductPartRow, query: string): boolean {
 }
 
 function byPosition(a: ProductPartRow, b: ProductPartRow): number {
-  // Redovi bez pozicije idu na kraj.
+  // Rows without a position go last.
   if (a.position === null || b.position === null) return Number(a.position === null) - Number(b.position === null);
   return comparePositions(a.position, b.position);
 }
@@ -90,11 +90,11 @@ export function ProductParts({
   id?: string;
   rows: ProductPartRow[];
   drawings: ProductDrawing[];
-  /** Deo → linkovi ka webshopovima zemlje korisnika. */
+  /** Part → webshop links for the viewer's country. */
   shopLinks: Record<string, ShopLink[]>;
   showRevision: boolean;
 }) {
-  // Prvi crtež je otvoren odmah; "All parts" prikazuje celu tabelu bez crteža.
+  // The first drawing is open right away; "All parts" shows the whole table without a drawing.
   const t = useT();
   const [drawingId, setDrawingId] = useState<string | null>(drawings[0]?.id ?? null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function ProductParts({
     () => [...(drawing ? rowsForDrawing(rows, drawing.id, drawings.length) : rows)].sort(byPosition),
     [rows, drawing, drawings.length],
   );
-  // Oblačići na crtežu: pozicija → šifra i naziv dela.
+  // Tooltips on the drawing: position → part number and name.
   const labels = useMemo(() => {
     const map = new Map<string, string>();
     for (const row of visible) {
@@ -123,16 +123,16 @@ export function ProductParts({
   if (rows.length === 0 && drawings.length === 0) return null;
   const showRevisions = showRevision && visible.some((r) => r.productRevisionId !== null);
   const shopColumn = Object.keys(shopLinks).length > 0;
-  // Pored crteža tabela je uža: šifra, naziv i revizija dela su u jednoj koloni.
+  // Next to the drawing the table is narrower: part number, name and revision are in one column.
   const compact = !!drawing;
   const revisionColumn = showRevisions && !compact;
   const pad = compact ? "px-3 py-2.5" : "px-4 py-2.5";
 
   function choose(key: string) {
     setSelected(key);
-    // Ako pretraga sakriva izabrani deo, poništavamo je.
+    // If the search hides the chosen part, we clear it.
     if (!shown.some((r) => r.position && positionKey(r.position) === key)) setQuery("");
-    // Red izabran na crtežu dovodimo u vidno polje.
+    // We scroll the row chosen on the drawing into view.
     requestAnimationFrame(() =>
       document.querySelector(`[data-row-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
     );

@@ -1,5 +1,5 @@
-// Dugmad ka webshopovima u listi delova: po jedno dugme za svaki webshop (zemlju), sa oznakom
-// zemlje (npr. RS, SI). Webshop zemlje korisnika je istaknut. Sve se otvara u novom tabu.
+// Webshop buttons in the parts list: one button per webshop (country), with a country
+// label (e.g. RS, SI). The webshop of the viewer's country is highlighted. Everything opens in a new tab.
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ShopLink } from "@/lib/webshops/queries";

@@ -1,10 +1,10 @@
-// Hash lozinki pomoću scrypt-a (ugrađen u Node, bez dodatnih paketa).
-// Hash je jednosmeran: iz njega se lozinka ne može vratiti, može se samo proveriti.
-// "So" (salt) je nasumičan za svaku lozinku, pa dve iste lozinke imaju različit hash.
+// Password hashing with scrypt (built into Node, no extra packages).
+// A hash is one-way: the password can't be recovered from it, only checked.
+// The salt is random for every password, so two equal passwords have different hashes.
 //
-// Format zapisa u bazi: scrypt$N$r$p$so$hash (sve što treba za proveru je u jednom polju).
+// Stored format: scrypt$N$r$p$salt$hash (everything needed for the check is in one field).
 //
-// Ovaj fajl namerno NEMA "server-only" jer ga koristi i skripta za prvog Super Admina.
+// This file has NO "server-only" on purpose, because the first Super Admin script uses it too.
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -15,7 +15,7 @@ const scrypt = promisify(scryptCallback) as (
   options: { N: number; r: number; p: number; maxmem: number },
 ) => Promise<Buffer>;
 
-const N = 2 ** 15; // cena: veće = sporije za napadača (i za nas)
+const N = 2 ** 15; // cost: higher = slower for an attacker (and for us)
 const R = 8;
 const P = 1;
 const KEY_LENGTH = 64;
@@ -38,18 +38,18 @@ export async function verifyPassword(password: string, stored: string): Promise<
     p: Number(p),
     maxmem: MAX_MEM,
   });
-  // timingSafeEqual poredi za isto vreme bez obzira gde je prva razlika,
-  // pa napadač ne može da pogađa hash merenjem brzine odgovora.
+  // timingSafeEqual takes the same time no matter where the first difference is,
+  // so an attacker can't guess the hash by measuring response time.
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-// Hash koji ne odgovara nijednoj lozinki. Koristimo ga kad korisničko ime ne postoji,
-// da prijava traje isto kao i za postojećeg korisnika (napadač ne sazna koja imena postoje).
+// A hash that matches no password. We use it when the username doesn't exist,
+// so sign-in takes as long as for a real user (an attacker can't learn which usernames exist).
 export const DUMMY_PASSWORD_HASH =
   "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + Buffer.alloc(64).toString("base64");
 
-// Privremena lozinka koju admin daje korisniku (i skripta za prvog Super Admina).
-// Bez sličnih znakova (0/O, 1/l/I) da se lakše prepiše.
+// Temporary password an admin gives a user (also used by the first Super Admin script).
+// No look-alike characters (0/O, 1/l/I), so it is easier to copy.
 export function generateTemporaryPassword(length = 12): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = randomBytes(length);

@@ -10,7 +10,7 @@ const node = (id: string, parentId: string | null, name: string, extra: Partial<
   ...extra,
 });
 
-// Iste grupe pod različitim pogonima su posebne kategorije.
+// The same groups under different drives are separate categories.
 const tree = [
   node("m", null, "Motorni", { sortOrder: 1 }),
   node("m-n", "m", "Noževi i nosači noževa", { nameEn: "Blades and blade holders" }),

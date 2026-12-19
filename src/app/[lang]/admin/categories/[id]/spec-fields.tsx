@@ -1,5 +1,5 @@
-// Odeljak "Specification fields" na stranici kategorije: nasleđena polja (od kategorija iznad)
-// i sopstvena polja ove kategorije.
+// "Specification fields" section on the category page: inherited fields (from categories above)
+// and this category's own fields.
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { DATA_TYPE_LABELS, ancestorChain } from "@/lib/catalog/attributes";

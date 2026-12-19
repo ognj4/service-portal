@@ -1,5 +1,5 @@
-// Nedavno gledani uređaji u uskom bočnom panelu desno (strana uređaja). Vidi se samo na širokim
-// ekranima i uvek se otvara skupljen, da sadržaj ima više mesta. Početna ima svoju traku "Recently viewed".
+// Recently viewed devices in a narrow side panel on the right (device page). Shown only on wide
+// screens and always opens collapsed, so the content has more room. The home page has its own "Recently viewed" strip.
 import { Suspense } from "react";
 import Link from "next/link";
 import { Package } from "lucide-react";
@@ -7,7 +7,7 @@ import { FramedImage } from "@/components/framed-image";
 import { CollapsibleSidePanel } from "@/components/catalog/collapsible-side-panel";
 import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
 import { getT } from "@/lib/i18n/server";
@@ -24,7 +24,8 @@ export function RecentlyViewedSidebar({ currentId, className }: { currentId?: st
 }
 
 async function Panel({ currentId, className }: { currentId?: string; className?: string }) {
-  const user = await requireUser();
+  const { user } = await getViewer();
+  if (!user) return null; // visitors have no history
   const [products, t] = await Promise.all([recentProducts(user.id, SIDEBAR_COUNT), getT()]);
   if (products.length === 0) return null;
 

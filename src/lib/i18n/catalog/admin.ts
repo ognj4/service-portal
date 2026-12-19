@@ -1,6 +1,6 @@
-// Admin panel: forme, liste, poruke akcija i provere.
+// Admin panel: forms, lists, action messages and checks.
 export default {
-  // Zajedničke komponente admina
+  // Shared admin components
   Save: ["Sačuvaj", "Shrani"],
   Cancel: ["Otkaži", "Prekliči"],
   "Ctrl+S to save": ["Ctrl+S za čuvanje", "Ctrl+S za shranjevanje"],
@@ -40,7 +40,7 @@ export default {
   "Admin menu": ["Admin meni", "Skrbniški meni"],
   "Waiting for approval": ["Čekaju odobrenje", "Čakajo na odobritev"],
   "Active users": ["Aktivni korisnici", "Aktivni uporabniki"],
-  // Admin stranice i forme
+  // Admin pages and forms
   "No brands yet. Add the first one with \"New brand\".": [
     "Još nema brendova. Dodajte prvi preko \"Novi brend\".",
     "Blagovnih znamk še ni. Dodajte prvo z \"Nova blagovna znamka\".",
@@ -1864,7 +1864,7 @@ export default {
     "Ovaj red je za uređaj {value}, a ne {other}. Uklonite red ili za druge uređaje koristite stranicu za uvoz.",
     "Ta vrstica je za napravo {value}, ne {other}. Odstranite vrstico ali za druge naprave uporabite stran za uvoz.",
   ],
-  // Uloge: objave servisera, vidljivost i ručna obaveštenja
+  // Roles: technician posts, visibility and manual notifications
   "It is published right away for employees and technicians. After saving, link it to devices. An admin can edit and translate it, or make it visible to users.": [
     "Objavljuje se odmah i vide je zaposleni i serviseri. Posle čuvanja povežite je sa uređajima. Admin može da je izmeni, prevede ili učini vidljivom korisnicima.",
     "Objavi se takoj in jo vidijo zaposleni in serviserji. Po shranjevanju jo povežite z napravami. Skrbnik jo lahko uredi, prevede ali naredi vidno uporabnikom.",
@@ -1881,6 +1881,10 @@ export default {
   ],
   "Sent to": ["Kome", "Komu"],
   Everyone: ["Svima", "Vsem"],
+  "Public documents are also visible to visitors who are not signed in. Service info is only for signed-in users.": [
+    "Javne dokumente vide i posetioci koji nisu prijavljeni. Servisne informacije vide samo prijavljeni korisnici.",
+    "Javne dokumente vidijo tudi obiskovalci, ki niso prijavljeni. Servisne informacije vidijo samo prijavljeni uporabniki.",
+  ],
   "Employees and technicians": ["Zaposlenima i serviserima", "Zaposlenim in serviserjem"],
   "Delete the notification {name}? Users no longer see it.": [
     "Obrisati obaveštenje {name}? Korisnici ga više neće videti.",
@@ -1901,7 +1905,7 @@ export default {
   ],
   "Message is too long.": ["Poruka je predugačka.", "Sporočilo je predolgo."],
   "Choose who gets it.": ["Izaberite kome ide.", "Izberite, komu je namenjeno."],
-  // Kategorije rezervnih delova
+  // Spare part categories
   "New part category": ["Nova kategorija delova", "Nova kategorija delov"],
   "Edit part category": ["Izmena kategorije delova", "Urejanje kategorije delov"],
   "← All part categories": ["← Sve kategorije delova", "← Vse kategorije delov"],

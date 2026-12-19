@@ -1,5 +1,5 @@
 "use client";
-// Forma za jedno polje specifikacije (npr. "Power", broj, jedinica kW).
+// Form for one spec field (e.g. "Power", number, unit kW).
 import { useActionState } from "react";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";

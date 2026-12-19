@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za uvoz iz Excela/CSV-a: provera (pregled) i uvoz posle potvrde.
-// Browser šalje isti fajl oba puta; server ga svaki put čita i proverava iznova.
+// Server Actions for Excel/CSV import: check (preview) and import after confirmation.
+// The browser sends the same file both times; the server reads and checks it again each time.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { requireAdmin } from "@/lib/auth/dal";
 import { clientIp } from "@/lib/auth/session";

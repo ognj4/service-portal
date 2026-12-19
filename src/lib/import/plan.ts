@@ -1,12 +1,12 @@
-// Plan uvoza: od pročitanih listova i trenutnog stanja baze pravi spisak izmena, grešaka i upozorenja.
-// Čista funkcija (bez baze): isti plan se prikazuje kao pregled i, posle potvrde, izvršava.
-// Pravilo: ako u fajlu postoji ijedna greška, ne uvozi se ništa.
+// Import plan: from the parsed sheets and the current database state, build the list of changes, errors and warnings.
+// Pure function (no database): the same plan is shown as a preview and, after confirmation, executed.
+// Rule: if there is any error in the file, nothing is imported.
 import { slugify, SLUG_PATTERN } from "@/lib/catalog/slug";
 import { findPartCategory, partCategoryPath } from "@/lib/parts/part-categories";
 import { detectKind, isIgnoredSheet, KIND_BY_NAME, mapHeaders, normalizeHeader, WEBSHOP_KEY, type ImportKind } from "./columns";
 
 // ---------------------------------------------------------------------------
-// Ulaz
+// Input
 // ---------------------------------------------------------------------------
 
 export type Sheet = { name: string; rows: { row: number; cells: string[] }[] };
@@ -17,7 +17,7 @@ export type ParsedSheet = { name: string; kind: ImportKind; rows: ImportRow[] };
 
 export type Options = { replaceLists: boolean };
 
-/** Stanje baze, samo ono što je potrebno za redove iz fajla. */
+/** Database state, only what the rows in the file need. */
 export type Snapshot = {
   brands: ({
     id: string;
@@ -63,22 +63,22 @@ export type Snapshot = {
     status: "ACTIVE" | "DISCONTINUED" | "ARCHIVED";
     replacedByNumber: string | null;
     supersessionNote: string | null;
-    /** Uređaji kojima deo odgovara (slobodan tekst). */
+    /** Devices the part fits (free text). */
     compatibleWith: string | null;
-    /** Kategorija dela (podgrupa iz stabla PartCategory). */
+    /** Part category (a subgroup from the PartCategory tree). */
     partCategoryId?: string | null;
   } & Translations<"name" | "description">)[];
-  /** Celo stablo kategorija delova, za kolonu "Part category". */
+  /** The whole part category tree, for the "Part category" column. */
   partCategories?: { id: string; parentId: string | null; name: string; nameEn: string | null; nameSl: string | null; sortOrder: number; status: RecordStatus }[];
-  /** Svi postojeći zamenski delovi u portalu (šifra → šifra zamene), za proveru krugova. */
+  /** All existing replacement parts in the portal (part number → replacement part number), to check for loops. */
   supersessions: [string, string][];
-  /** countryCodes: zemlje webshopa (RS, BA, SI...), za kolone "Code RS" u uvozu sa stranice uređaja. */
+  /** countryCodes: webshop countries (RS, BA, SI...), for the "Code RS" columns when importing from a device page. */
   webshops: { id: string; name: string; countryCodes?: string[] }[];
   webshopLinks: { partNumber: string; webshopId: string; articleCode: string; url: string | null; externalId: string | null }[];
 };
 
 // ---------------------------------------------------------------------------
-// Izlaz
+// Output
 // ---------------------------------------------------------------------------
 
 export type Issue = { sheet: string; row: number | null; level: "error" | "warning"; message: string };
@@ -89,10 +89,10 @@ export type SheetSummary = { sheet: string; kind: ImportKind; rows: number; crea
 
 type RecordStatus = "ACTIVE" | "ARCHIVED";
 
-/** Prevodi polja: descriptionEn, descriptionSl... (null = nema prevoda, prikazuje se srpski). */
+/** Field translations: descriptionEn, descriptionSl... (null = no translation, Serbian is shown). */
 type Translations<K extends string> = Record<`${K}${"En" | "Sl"}`, string | null>;
 
-/** Privremeni ID za brend ili kategoriju koji će tek biti napravljeni. */
+/** Temporary ID for a brand or category that is yet to be created. */
 export const NEW_ID_PREFIX = "new:";
 
 type CatalogData = { name: string; slug: string; description: string | null; sortOrder: number; status: RecordStatus } & Partial<Translations<"name" | "description">>;
@@ -109,10 +109,10 @@ type ProductData = {
   lifecycleStatus: "ACTIVE" | "DISCONTINUED";
 } & Translations<"name" | "description">;
 
-/** Polja dela koja se mogu menjati i sa lista Product parts. */
+/** Part fields that can also be changed from the Product parts sheet. */
 const PART_FIELD_KEYS = ["oemPartNumber", "oemManufacturer", "nameEn", "nameSl", "compatibleWith"] as const;
 
-/** Najduži tekst "Compatible with" (kao u formi dela). */
+/** Max length of "Compatible with" (same as in the part form). */
 const COMPATIBLE_MAX = 2000;
 type PartFields = { [K in (typeof PART_FIELD_KEYS)[number]]: string | null };
 
@@ -128,11 +128,11 @@ type PartData = {
   supersessionNote: string | null;
 } & Translations<"name" | "description">;
 
-/** Operacije za izvršenje. Uređaji i delovi su po šifri, jer novi još nemaju ID. */
+/** Operations to run. Devices and parts are keyed by code, because new ones don't have an ID yet. */
 export type Operations = {
   createBrands: (CatalogData & { tempId: string })[];
   updateBrands: { id: string; data: Partial<CatalogData> }[];
-  /** Redosled je bitan: roditelj je uvek pre podkategorije. brandId i parentId mogu biti privremeni. */
+  /** Order matters: a parent always comes before its subcategory. brandId and parentId can be temporary. */
   createCategories: (CatalogData & { tempId: string; brandId: string; parentId: string | null })[];
   updateCategories: { id: string; data: Partial<CatalogData> }[];
   createParts: PartData[];
@@ -164,10 +164,10 @@ export type Plan = {
 };
 
 // ---------------------------------------------------------------------------
-// Čitanje listova
+// Reading sheets
 // ---------------------------------------------------------------------------
 
-/** Prepoznaje listove i kolone; prvi neprazan red je zaglavlje. */
+/** Recognizes sheets and columns; the first non-empty row is the header. */
 export function parseSheets(sheets: Sheet[]): { parsed: ParsedSheet[]; issues: Issue[] } {
   const parsed: ParsedSheet[] = [];
   const issues: Issue[] = [];
@@ -210,16 +210,16 @@ export function parseSheets(sheets: Sheet[]): { parsed: ParsedSheet[]; issues: I
       })),
     });
   }
-  // Redosled izvršenja: uređaji i delovi pre veza između njih.
+  // Execution order: devices and parts before the links between them.
   const order: ImportKind[] = ["brands", "categories", "products", "parts", "productParts", "webshopCodes"];
   parsed.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return { parsed, issues };
 }
 
 /**
- * Uvoz sa stranice jednog uređaja: samo lista delova tog uređaja, iz jednog lista.
- * Kolona sa šifrom artikla nije potrebna; ako postoji, mora biti prazna ili ova šifra.
- * Uzima se list "Product parts" ako ga ima, inače prvi list sa podacima.
+ * Import from a single device page: only that device's parts list, from one sheet.
+ * The item code column isn't needed; if present, it must be empty or this code.
+ * Uses the "Product parts" sheet if there is one, otherwise the first sheet with data.
  */
 export function parseProductPartsSheet(sheets: Sheet[], articleNumber: string): { parsed: ParsedSheet[]; issues: Issue[] } {
   const issues: Issue[] = [];
@@ -255,12 +255,12 @@ export function parseProductPartsSheet(sheets: Sheet[], articleNumber: string): 
   return { parsed: [{ name: sheet.name, kind: "productParts", rows }], issues };
 }
 
-/** Listovi na kojima kolone "Code RS", "Code <naziv webshopa>"... upisuju šifru dela na webshopu. */
+/** Sheets where the "Code RS", "Code <webshop name>"... columns set the part number on a webshop. */
 const SHEETS_WITH_WEBSHOP_CODES: ImportKind[] = ["parts", "productParts"];
 
 /**
- * Kolone lista kao mapHeaders, a na listovima Parts i Product parts i kolone sa šiframa za webshopove:
- * "Code RS", "Šifra BA", "SI code" (zemlja webshopa) ili "Code <naziv webshopa>".
+ * Sheet columns like mapHeaders, plus webshop code columns on the Parts and Product parts sheets:
+ * "Code RS", "Šifra BA", "SI code" (webshop country) or "Code <webshop name>".
  */
 function mapImportHeaders(kind: ImportKind, headers: string[]): (string | null)[] {
   const keys = mapHeaders(kind, headers);
@@ -275,7 +275,7 @@ function mapImportHeaders(kind: ImportKind, headers: string[]): (string | null)[
 
 const CODE_WORDS = ["webshopcode", "webshopsifra", "sifrawebshop", "code", "sifra"];
 
-/** "Code RS" / "Šifra BA" / "SI code" → "rs" / "ba" / "si"; null ako kolona nije šifra za webshop. */
+/** "Code RS" / "Šifra BA" / "SI code" → "rs" / "ba" / "si"; null if the column isn't a webshop code. */
 export function webshopColumnTarget(header: string): string | null {
   const h = normalizeHeader(header);
   for (const word of CODE_WORDS) {
@@ -286,9 +286,9 @@ export function webshopColumnTarget(header: string): string | null {
 }
 
 /**
- * Kolone sa šiframa za webshopove (listovi Parts i Product parts) pretvara u list "Webshop codes",
- * pa ih uvozi isti kod kao list Webshop codes. Kolona se vezuje za webshop po zemlji ("Code RS") ili nazivu.
- * Prazna ćelija ne menja ništa.
+ * Turns the webshop code columns (Parts and Product parts sheets) into a "Webshop codes" sheet,
+ * so the same code as for the Webshop codes sheet imports them. A column maps to a webshop by country ("Code RS") or name.
+ * An empty cell changes nothing.
  */
 export function productWebshopCodes(parsed: ParsedSheet[], webshops: Snapshot["webshops"]): { parsed: ParsedSheet[]; issues: Issue[] } {
   const issues: Issue[] = [];
@@ -326,7 +326,7 @@ export function productWebshopCodes(parsed: ParsedSheet[], webshops: Snapshot["w
   return { parsed: result, issues };
 }
 
-/** Šifre uređaja i delova iz fajla, da bi se iz baze učitalo samo ono što treba. */
+/** Device and part codes from the file, so we only load what's needed from the database. */
 export function collectKeys(parsed: ParsedSheet[]): { articleNumbers: string[]; partNumbers: string[] } {
   const articleNumbers = new Set<string>();
   const partNumbers = new Set<string>();
@@ -341,10 +341,10 @@ export function collectKeys(parsed: ParsedSheet[]): { articleNumbers: string[]; 
 }
 
 // ---------------------------------------------------------------------------
-// Pomoćne funkcije za vrednosti
+// Value helpers
 // ---------------------------------------------------------------------------
 
-/** "-" u ćeliji briše vrednost; prazna ćelija ostavlja postojeću vrednost. */
+/** "-" in a cell clears the value; an empty cell keeps the existing value. */
 export const CLEAR = "-";
 
 export function normalizePartNumber(value: string): string {
@@ -379,14 +379,14 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-/** Celobrojna količina; Excel ponekad pošalje "2.0". */
+/** Whole number quantity; Excel sometimes sends "2.0". */
 function parseQuantity(value: string): number | null {
   if (!value) return 1;
   const number = Number(value.replace(",", "."));
   return Number.isInteger(number) && number >= 1 && number <= 9999 ? number : null;
 }
 
-/** Revizija iz ćelije, bez obzira na velika i mala slova. */
+/** Revision from a cell, ignoring case. */
 const revisionKey = (label: string | null) => (label ? lower(label) : "");
 
 // ---------------------------------------------------------------------------
@@ -414,11 +414,11 @@ export function buildPlan(parsed: ParsedSheet[], snapshot: Snapshot, options: Op
     upsertWebshopLinks: [],
   };
 
-  // Kopija brendova: novi brendovi i kategorije iz fajla se dodaju ovde, da ih vide i uređaji.
+  // Copy of the brands: new brands and categories from the file are added here so devices can see them.
   const brands = structuredClone(snapshot.brands);
   const productsByArticle = new Map(snapshot.products.map((p) => [p.articleNumber, p]));
   const partsByNumber = new Map(snapshot.parts.map((p) => [p.partNumber, p]));
-  // Uređaji i delovi koji će postojati posle uvoza (postojeći + novi iz fajla).
+  // Devices and parts that will exist after the import (existing + new from the file).
   const newProducts = new Set<string>();
   const newParts = new Set<string>();
   const productExists = (an: string) => productsByArticle.has(an) || newProducts.has(an);
@@ -457,7 +457,7 @@ type Ctx = {
   partExists: (partNumber: string) => boolean;
 };
 
-/** Greške jednog reda; red sa greškom se ne planira. */
+/** Errors for one row; a row with an error is not planned. */
 function rowErrors(ctx: Ctx, row: ImportRow) {
   const errors: string[] = [];
   return {
@@ -471,7 +471,7 @@ function rowErrors(ctx: Ctx, row: ImportRow) {
   };
 }
 
-/** Opciono tekstualno polje: undefined = ne menja se, null = briše se ("-"). */
+/** Optional text field: undefined = unchanged, null = cleared ("-"). */
 function optionalText(value: string | undefined, max: number, label: string, errors: { add: (m: string) => void }): string | null | undefined {
   if (!value) return undefined;
   if (value === CLEAR) return null;
@@ -487,7 +487,7 @@ const TRANSLATION_COLUMNS = [
   ["Sl", "SI"],
 ] as const;
 
-/** EN i SI prevodi iz fajla (kolone "Name EN", "Name SI"...): undefined = ne menja se, null = briše se. */
+/** EN and SI translations from the file ("Name EN", "Name SI"... columns): undefined = unchanged, null = cleared. */
 function translations<K extends string>(
   v: Record<string, string>,
   fields: Record<K, { label: string; max: number }>,
@@ -500,7 +500,7 @@ function translations<K extends string>(
   return out as Partial<Translations<K>>;
 }
 
-/** Za nove zapise: prevod koji nije u fajlu je prazan. */
+/** For new records: a translation not in the file is empty. */
 function filled<T extends Record<string, string | null | undefined>>(values: T): { [P in keyof T]-?: string | null } {
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value ?? null])) as { [P in keyof T]-?: string | null };
 }
@@ -510,7 +510,7 @@ const NO_TRANSLATIONS = { nameEn: null, nameSl: null, descriptionEn: null, descr
 const NAME = { label: "Name", max: 200 };
 const DESCRIPTION = { label: "Description", max: 2000 };
 
-/** Polja koja se razlikuju od postojećih (samo ona koja su u fajlu popunjena). */
+/** Fields that differ from the existing ones (only those filled in the file). */
 function diff<T extends Record<string, unknown>>(current: T, next: Partial<T>): Partial<T> {
   const out: Partial<T> = {};
   for (const key of Object.keys(next) as (keyof T)[]) {
@@ -519,7 +519,7 @@ function diff<T extends Record<string, unknown>>(current: T, next: Partial<T>): 
   return out;
 }
 
-// --- Brendovi i kategorije ---------------------------------------------------
+// --- Brands and categories ---------------------------------------------------
 
 /** "Garden tools > Cultivators" → ["Garden tools", "Cultivators"]. */
 export function splitPath(value: string): string[] {
@@ -531,7 +531,7 @@ export function splitPath(value: string): string[] {
 
 type CategoryNames = { name: string; nameEn?: string | null; nameSl?: string | null };
 
-/** Kategorija se prepoznaje po srpskom nazivu, a i po engleskom ili slovenačkom prevodu. */
+/** A category is matched by its Serbian name, and also by its English or Slovenian translation. */
 function categoryNameMatches(category: CategoryNames, value: string): boolean {
   const v = lower(value);
   return [category.name, category.nameEn, category.nameSl].some((n) => !!n && lower(n) === v);
@@ -543,7 +543,7 @@ function findBrand(ctx: Ctx, value: string) {
 
 const RECORD_STATUS: Record<string, RecordStatus> = { active: "ACTIVE", aktivan: "ACTIVE", archived: "ARCHIVED", arhiviran: "ARCHIVED" };
 
-/** Opis, redosled i status (zajednički za brend i kategoriju). undefined = ne menja se. */
+/** Description, order and status (shared by brand and category). undefined = unchanged. */
 function catalogFields(v: Record<string, string>, errors: { add: (m: string) => void }) {
   const description = optionalText(v.description, 2000, "Description", errors);
   let sortOrder: number | undefined;
@@ -560,7 +560,7 @@ function catalogFields(v: Record<string, string>, errors: { add: (m: string) => 
   return { description, ...translations(v, { description: DESCRIPTION }, errors), sortOrder, status };
 }
 
-/** Slobodna adresa: ako je zauzeta, dodaje -2, -3... */
+/** Free URL: if taken, add -2, -3... */
 function freeSlug(base: string, taken: (slug: string) => boolean): string {
   if (!taken(base)) return base;
   for (let i = 2; ; i++) {
@@ -641,12 +641,12 @@ function planCategories(ctx: Ctx) {
     const explicitSlug = v.slug ? v.slug.toLowerCase() : "";
     if (explicitSlug && !SLUG_PATTERN.test(explicitSlug)) errors.add(`Address "${explicitSlug}" is not valid. Use lowercase letters, numbers and dashes.`);
 
-    // Koji nivoi postoje, a koje treba napraviti.
+    // Which levels exist and which need to be created.
     const levels: { name: string; existing?: Snapshot["brands"][number]["categories"][number] }[] = [];
     if (brand && errors.ok) {
       let parentId: string | null = null;
       for (const name of path) {
-        // Prvo po srpskom nazivu, pa po prevodu ("Cultivators" pronalazi "Kultivatori").
+        // First by Serbian name, then by translation ("Cultivators" finds "Kultivatori").
         const siblings = brand.categories.filter((c) => c.parentId === parentId);
         const found: Snapshot["brands"][number]["categories"][number] | undefined =
           siblings.find((c) => lower(c.name) === lower(name)) ?? siblings.find((c) => categoryNameMatches(c, name));
@@ -677,7 +677,7 @@ function planCategories(ctx: Ctx) {
           continue;
         }
         if (level.existing.id.startsWith(NEW_ID_PREFIX)) {
-          // Napravljena ranije u ovom listu (kao nivo putanje): samo dopunimo podatke.
+          // Created earlier in this sheet (as a path level): just fill in the data.
           Object.assign(ctx.ops.createCategories.find((c) => c.tempId === level.existing!.id)!, data);
         } else {
           ctx.ops.updateCategories.push({ id: level.existing.id, data });
@@ -708,7 +708,7 @@ function planCategories(ctx: Ctx) {
   }
 }
 
-// --- Uređaji ---------------------------------------------------------------
+// --- Devices ---------------------------------------------------------------
 
 function findCategory(brand: Snapshot["brands"][number], value: string): { id?: string; error?: string } {
   const byId = new Map(brand.categories.map((c) => [c.id, c]));
@@ -716,7 +716,7 @@ function findCategory(brand: Snapshot["brands"][number], value: string): { id?: 
   type Category = Snapshot["brands"][number]["categories"][number];
   const byPath = (matches: (c: Category, part: string) => boolean) =>
     brand.categories.filter((c) => {
-      // Putanja se poklapa odozdo nagore: poslednji deo je sama kategorija, pre njega roditelji.
+      // The path matches from the bottom up: the last part is the category itself, its parents before it.
       let current: Category | undefined = c;
       for (let i = path.length - 1; i >= 0; i--) {
         if (!current || !matches(current, path[i])) return false;
@@ -724,7 +724,7 @@ function findCategory(brand: Snapshot["brands"][number], value: string): { id?: 
       }
       return true;
     });
-  // Prvo po srpskom nazivu ili adresi, pa i po engleskom ili slovenačkom nazivu.
+  // First by Serbian name or URL, then also by English or Slovenian name.
   const bySerbianName = byPath((c, part) => lower(c.name) === lower(part) || c.slug === lower(part));
   const candidates = bySerbianName.length ? bySerbianName : byPath((c, part) => categoryNameMatches(c, part) || c.slug === lower(part));
   if (candidates.length === 1) return { id: candidates[0].id };
@@ -822,7 +822,7 @@ function planProducts(ctx: Ctx) {
   }
 }
 
-// --- Delovi ----------------------------------------------------------------
+// --- Parts -----------------------------------------------------------------
 
 function planParts(ctx: Ctx) {
   const seen = new Set<string>();
@@ -881,7 +881,7 @@ function planParts(ctx: Ctx) {
     const data = diff({ ...existing, partCategoryId: existing.partCategoryId ?? null }, { name: name ?? undefined, description, ...translated, oemPartNumber, oemManufacturer, compatibleWith, partCategoryId, status, supersessionNote });
 
     const replacedBy = v.replacedBy ? (v.replacedBy === CLEAR ? null : normalizePartNumber(v.replacedBy)) : undefined;
-    // U pregledu piše "part category", a ne ime polja iz baze.
+    // The preview says "part category", not the database field name.
     const fields = Object.keys(data)
       .map((key) => (key === "partCategoryId" ? "part category" : key))
       .concat(replacedBy !== undefined && replacedBy !== existing.replacedByNumber ? ["replaced by"] : []);
@@ -894,7 +894,7 @@ function planParts(ctx: Ctx) {
     ctx.changes.push({ sheet: row.sheet, row: row.row, action: "update", text: `Part ${partNumber}: ${fields.join(", ")}` });
   }
 
-  // Zamenski delovi tek kad su poznati svi delovi iz lista.
+  // Replacement parts only once all parts from the sheet are known.
   for (const { row, partNumber, value } of replacements) {
     const existing = ctx.partsByNumber.get(partNumber);
     if (value === CLEAR) {
@@ -913,8 +913,8 @@ function planParts(ctx: Ctx) {
 }
 
 /**
- * Kategorija dela iz kolone "Part category": undefined = ne menja se, null = briše se ("-").
- * Mora biti poslednji nivo stabla (podgrupa).
+ * Part category from the "Part category" column: undefined = unchanged, null = cleared ("-").
+ * Must be the last level of the tree (subgroup).
  */
 function partCategoryFrom(ctx: Ctx, value: string | undefined, errors: { add: (m: string) => void }): string | null | undefined {
   if (!value) return undefined;
@@ -933,7 +933,7 @@ function partCategoryFrom(ctx: Ctx, value: string | undefined, errors: { add: (m
   return found.category.id;
 }
 
-/** Zamene ne smeju da naprave krug (A → B → A), ni sa zamenama koje već postoje u portalu. */
+/** Replacements must not create a loop (A → B → A), including with replacements already in the portal. */
 function checkSupersessionLoops(snapshot: Snapshot, ops: Operations, issues: Issue[]) {
   if (ops.setReplacements.length === 0) return;
   const next = new Map(snapshot.supersessions);
@@ -955,17 +955,17 @@ function checkSupersessionLoops(snapshot: Snapshot, ops: Operations, issues: Iss
   }
 }
 
-// --- Liste delova uređaja --------------------------------------------------
+// --- Device parts lists --------------------------------------------------
 
 function planProductParts(ctx: Ctx) {
   const seen = new Set<string>();
   const newRevisions = new Set<string>();
-  // Postojeći redovi koje je fajl "pokrio" (za zamenu cele liste) i broj novih redova po uređaju.
+  // Existing rows the file "covered" (for replacing the whole list) and the number of new rows per device.
   const matched = new Set<string>();
   const touchedProducts = new Set<string>();
   const appended = new Map<string, number>();
-  // Podaci koji se upisuju u sam deo (OEM, prevodi naziva, kompatibilni uređaji), po šifri dela.
-  // Važi prvi red u kome je polje popunjeno; drugačija vrednost u kasnijem redu daje upozorenje.
+  // Data saved on the part itself (OEM, name translations, compatible devices), by part number.
+  // The first row where the field is filled wins; a different value in a later row gives a warning.
   const partFields = new Map<string, { row: ImportRow; data: Partial<PartFields> }>();
 
   ctx.sheet.rows.forEach((row, index) => {
@@ -1021,7 +1021,7 @@ function planProductParts(ctx: Ctx) {
       ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `New part ${partNumber} ${v.partName}` });
     }
 
-    // OEM podaci, prevodi naziva i "Compatible with" se upisuju u sam deo (važe za sve uređaje sa tim delom).
+    // OEM data, name translations and "Compatible with" are saved on the part itself (they apply to every device with that part).
     const fields: Partial<PartFields> = { oemPartNumber, oemManufacturer, nameEn: translated.partNameEn, nameSl: translated.partNameSl, compatibleWith };
     let conflict = false;
     const entry = partFields.get(partNumber) ?? { row, data: {} };
@@ -1053,7 +1053,7 @@ function planProductParts(ctx: Ctx) {
       }
     }
 
-    // Crtež po nazivu (srpski, engleski ili slovenački). undefined = ne menja se, null = bez crteža.
+    // Drawing by name (Serbian, English or Slovenian). undefined = unchanged, null = no drawing.
     let drawingId: string | null | undefined;
     if (drawingTitle === "-") drawingId = null;
     else if (drawingTitle) {
@@ -1071,7 +1071,7 @@ function planProductParts(ctx: Ctx) {
       }
     }
 
-    // Postojeći red sa istim uređajem, revizijom, pozicijom i delom (ako ih ima više, prvo onaj na istom crtežu).
+    // Existing row with the same device, revision, position and part (if there are several, the one on the same drawing first).
     const candidates = (product?.parts ?? []).filter(
       (p) =>
         !matched.has(p.id) &&
@@ -1118,7 +1118,7 @@ function planProductParts(ctx: Ctx) {
     ctx.changes.push({ sheet: row.sheet, row: row.row, action: "create", text: `${label} × ${quantity}` });
   });
 
-  // Podaci dela iz lista: postojeći deo se menja, novi deo (iz ovog ili lista Parts) ih dobija pri pravljenju.
+  // Part data from the sheet: an existing part is updated, a new part (from this or the Parts sheet) gets it when created.
   for (const [partNumber, { row, data }] of partFields) {
     const existingPart = ctx.partsByNumber.get(partNumber);
     if (existingPart) {
@@ -1133,7 +1133,7 @@ function planProductParts(ctx: Ctx) {
     }
   }
 
-  // Zamena cele liste: redovi uređaja iz fajla koji nisu u fajlu se brišu.
+  // Replace the whole list: the device's rows that aren't in the file are deleted.
   if (ctx.options.replaceLists) {
     for (const articleNumber of touchedProducts) {
       const product = ctx.productsByArticle.get(articleNumber);
@@ -1147,7 +1147,7 @@ function planProductParts(ctx: Ctx) {
   }
 }
 
-// --- Šifre na webshopovima -------------------------------------------------
+// --- Webshop part numbers -------------------------------------------------
 
 function planWebshopCodes(ctx: Ctx) {
   const seen = new Set<string>();
@@ -1204,14 +1204,14 @@ function planWebshopCodes(ctx: Ctx) {
   }
 }
 
-/** Webshop po nazivu, a ako nema takvog naziva, po zemlji (RS, BA, SI). Više rezultata: zemlja ima više webshopova. */
+/** Webshop by name, and if no such name exists, by country (RS, BA, SI). Several results: the country has several webshops. */
 function findWebshop(webshops: Snapshot["webshops"], value: string): Snapshot["webshops"] {
   const byName = webshops.filter((w) => lower(w.name) === lower(value));
   if (byName.length) return byName.slice(0, 1);
   return webshops.filter((w) => (w.countryCodes ?? []).some((c) => lower(c) === lower(value)));
 }
 
-/** Da li plan sme da se izvrši: nema grešaka i ima bar jednu izmenu. */
+/** Whether the plan can run: no errors and at least one change. */
 export function canApply(plan: Plan): boolean {
   return plan.changes.length > 0 && !plan.issues.some((i) => i.level === "error");
 }

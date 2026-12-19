@@ -1,4 +1,4 @@
-// Kartice novosti za blog (/news) i za "Još novosti" ispod posta.
+// News cards for the news page (/news) and for "More news" below a post.
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Newspaper } from "lucide-react";
@@ -34,7 +34,7 @@ function Cover({ fileId, sizes, priority }: { fileId: string | null; sizes: stri
   );
 }
 
-/** Najnovija novost: velika kartica, slika levo i tekst desno. */
+/** Newest item: a big card, image on the left and text on the right. */
 export async function FeaturedNewsCard({ item }: { item: NewsCardItem }) {
   const t = await getT();
   return (
@@ -64,7 +64,7 @@ export async function FeaturedNewsCard({ item }: { item: NewsCardItem }) {
   );
 }
 
-/** Kartica novosti u mreži (koristi se i ispod posta, "Još novosti"). */
+/** News card in the grid (also used below a post, "More news"). */
 export async function NewsCard({ item }: { item: NewsCardItem }) {
   const t = await getT();
   return (

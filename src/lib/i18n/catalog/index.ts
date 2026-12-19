@@ -1,6 +1,6 @@
-// Svi prevodi tekstova sajta, po oblastima. Ključ je engleski tekst iz koda.
-// Novi tekst: u kodu t("..."), pa ovde ključ sa [srpski, slovenački].
-// TypeScript javlja grešku ako t("...") koristi ključ koga nema u katalogu.
+// All site text translations, by area. The key is the English text from the code.
+// New text: use t("...") in the code, then add the key here with [Serbian, Slovenian].
+// TypeScript reports an error if t("...") uses a key that isn't in the catalog.
 import type { CatalogEntry } from "../types";
 import auth from "./auth";
 import common from "./common";

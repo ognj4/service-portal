@@ -1,5 +1,5 @@
-// GET /admin/import/template: prazan Excel šablon za uvoz (samo za admine).
-// ?for=product-parts: šablon za uvoz liste delova sa stranice jednog uređaja.
+// GET /admin/import/template: empty Excel import template (admins only).
+// ?for=product-parts: template for importing the parts list from one device's page.
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { canAccessAdmin } from "@/lib/auth/roles";

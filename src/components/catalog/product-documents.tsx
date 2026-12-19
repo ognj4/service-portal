@@ -1,7 +1,7 @@
 "use client";
-// Dokumenti na stranici uređaja kao kartice u dve kolone: vrsta, naziv, jezici, verzija, veličina,
-// dugmad za pregled (PDF u novom tabu) i preuzimanje, i starije verzije označene kao zastarele.
-// Ako ima više vrsta dokumenata, iznad je filter po vrsti.
+// Documents on the device page as cards in two columns: type, title, languages, version, size,
+// buttons to view (PDF in a new tab) and download, and older versions marked as outdated.
+// If there are several document types, a type filter is shown above.
 import { useState } from "react";
 import { Download, Eye, FileText } from "lucide-react";
 import { SectionTitle } from "./section-title";
@@ -24,9 +24,9 @@ export type ProductDocument = {
   description: string | null;
   languages: string[];
   type: { name: string; sortOrder: number };
-  /** Trenutna verzija. */
+  /** Current version. */
   version: Version;
-  /** Starije verzije, od novije ka starijoj. */
+  /** Older versions, newest first. */
   previous: Version[];
 };
 
@@ -63,7 +63,7 @@ function versionMeta(version: Version, locale: Locale): string {
     .join(" · ");
 }
 
-/** Oznake jezika (SR, EN...) redom kao u listi jezika; naziv jezika je u oblačiću. */
+/** Language labels (SR, EN...) in the order of the language list; the language name is in the tooltip. */
 function LanguageTags({ codes }: { codes: string[] }) {
   const t = useT();
   const known = (Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).filter((c) => codes.includes(c));

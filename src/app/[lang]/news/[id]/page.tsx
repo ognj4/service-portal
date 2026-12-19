@@ -1,5 +1,5 @@
-// Post na blogu novosti: naslovna slika, oznaka, datum, naslov, kratak tekst, pun tekst,
-// galerija dodatnih slika, dugme ka linku koji je admin zadao i još nekoliko najnovijih novosti.
+// News post: cover image, tag, date, title, short text, full text,
+// gallery of extra images, a button to the link the admin set, and a few of the latest news.
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { NewsCard, NewsTag } from "@/components/news/news-cards";
 import { Button } from "@/components/ui/button";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { newsItem } from "@/lib/slides/home-slides";
 import { getT, pageMetadata } from "@/lib/i18n/server";
 
@@ -35,7 +35,7 @@ export default async function NewsDetailPage(props: Props) {
 }
 
 async function Details({ params }: { params: Props["params"] }) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [, t] = await Promise.all([getViewer(), getT()]);
   const { id } = await params;
   const item = await newsItem(id);
   if (!item) notFound();

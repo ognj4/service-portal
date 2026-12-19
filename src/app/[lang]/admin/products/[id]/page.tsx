@@ -1,5 +1,5 @@
-// Stranica jednog uređaja u admin panelu, po tabovima: podaci, slike, specifikacije,
-// rezervni delovi, crteži, dokumenti i revizije. Tab je u adresi (?tab=parts), pa se link može poslati.
+// Admin page of one device, in tabs: details, images, specs,
+// spare parts, drawings, documents and revisions. The tab is in the URL (?tab=parts), so the link can be shared.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -174,7 +174,7 @@ async function DetailsTab({
 }) {
   const t = await getT();
   const paths = await categoryPaths();
-  // Glavna kategorija prva.
+  // Main category first.
   const links = [...product.categoryLinks].sort(
     (a, b) => Number(b.isPrimary) - Number(a.isPrimary),
   );
@@ -322,7 +322,7 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
       },
     },
   });
-  // Redosled kao na crtežu (po poziciji); redovi bez pozicije na kraju, redom unosa.
+  // Same order as on the drawing (by position); rows without a position go last, in the order they were added.
   const sorted = [...rows].sort((a, b) =>
     a.position && b.position ? comparePositions(a.position, b.position) : Number(!a.position) - Number(!b.position),
   );
@@ -383,7 +383,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
         {t("as type Exploded view.")}
       </p>
       {drawings.map((drawing) => {
-        // Delovi ovog crteža (i revizije crteža, ako je crtež samo za jednu reviziju).
+        // Parts of this drawing (and the drawing's revision, if the drawing is for one revision only).
         const own = rowsForDrawing(rows, drawing.id, drawings.length).filter(
           (r) => !drawing.productRevisionId || !r.productRevisionId || r.productRevisionId === drawing.productRevisionId,
         );
@@ -438,7 +438,7 @@ async function DrawingsTab({ productId, revisions }: { productId: string; revisi
             )}
 
             <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- crtež sa zaštićene adrese, bez optimizacije */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- drawing from a protected URL, no optimization */}
               <img src={`/api/files/${drawing.svgFileId}`} alt={drawing.title} className="aspect-[4/3] w-full rounded-lg border bg-white object-contain" />
               <details className="self-start rounded-lg border px-4 py-3">
                 <summary className="cursor-pointer text-sm font-medium">{t("Edit drawing")}</summary>

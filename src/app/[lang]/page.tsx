@@ -1,13 +1,13 @@
-// Početna strana (samo za prijavljene), odozgo nadole:
-//   1. uvodni deo: pretraga celog portala i "Popular" levo, kartica sa novostima desno;
-//      pozadina je stalna slika (admin je menja), klik na novost vodi na njen post na blogu /news
-//   2. brzi linkovi (Service info, Favorites, Notifications, Feedback)
-//   3. pločice brendova
-//   4. tamni blok rezervnih delova sa brendovima i linkom ka listi svih delova (/parts)
-//   5. tanka traka "Recently viewed" preko cele širine, kao poslednja sekcija
+// Home page, open to visitors too. From top to bottom:
+//   1. intro: site-wide search and "Popular" on the left, a news card on the right;
+//      the background is a fixed image (set by the admin), clicking a news item opens its post on /news
+//   2. quick links (Service info, Favorites, Notifications, Feedback); visitors get a sign-in box instead
+//   3. brand tiles
+//   4. dark spare parts block with brands and a link to the full parts list (/parts)
+//   5. a thin "Recently viewed" strip as the last section (signed-in users only)
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Info, MessageSquare, Package, Star, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Info, LogIn, MessageSquare, Package, Star, UserPlus, Wrench, type LucideIcon } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SearchForm } from "@/components/catalog/search-form";
 import { Tile } from "@/components/catalog/tile";
@@ -16,7 +16,7 @@ import { HeroSlider } from "@/components/home/hero-slider";
 import { HeroBackground } from "@/components/home/hero-background";
 import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { publicBrands } from "@/lib/catalog/queries";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
@@ -31,8 +31,8 @@ export default async function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader search={false} />
-      {/* Stalna slika (HeroBackground) je pozadina cele sekcije (absolute, z-0). Tekst, pretraga i kartica
-          su iznad (z-30), a brze veze ispod sekcije (z-20) iznad slike, ali ispod predloga pretrage. */}
+      {/* The fixed image (HeroBackground) is the background of the whole section (absolute, z-0). Text, search and the card
+          are above it (z-30), and the quick links below the section (z-20) are above the image but below the search suggestions. */}
       <section className="surface-dark relative bg-gradient-to-br from-stone-900 via-stone-900 to-orange-950">
         <Suspense>
           <Background />
@@ -73,7 +73,7 @@ export default async function Home() {
 }
 
 async function Popular() {
-  await requireUser();
+  await getViewer();
   const [links, t] = await Promise.all([popularLinks(), getT()]);
   if (links.length === 0) return null;
   return (
@@ -94,19 +94,20 @@ async function Popular() {
 }
 
 async function Background() {
-  await requireUser();
+  await getViewer();
   return <HeroBackground fileId={await homeHeroImage()} />;
 }
 
 async function Slides() {
-  const user = await requireUser();
-  const { slides, allHref } = await homeSlides(user.role);
+  const { role } = await getViewer();
+  const { slides, allHref } = await homeSlides(role);
   if (slides.length === 0) return null;
   return <HeroSlider slides={slides} allHref={allHref} />;
 }
 
 async function QuickLinks() {
-  const user = await requireUser();
+  const { user } = await getViewer();
+  if (!user) return <VisitorLinks />;
   const [unread, favorites, t] = await Promise.all([
     unreadNotificationCount(user),
     db.favorite.count({ where: { userId: user.id } }),
@@ -140,8 +141,36 @@ async function QuickLinks() {
   );
 }
 
+// Visitors: instead of personal quick links, a short note with sign-in and register buttons.
+async function VisitorLinks() {
+  const t = await getT();
+  return (
+    <section className="relative z-20 -mt-10 flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="grid gap-0.5">
+        <span className="font-medium">{t("You are browsing as a visitor")}</span>
+        <span className="text-sm text-muted-foreground">
+          {t("Sign in to see service info, save favorites and get notifications.")}
+        </span>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <Button asChild>
+          <Link href="/login">
+            <LogIn aria-hidden /> {t("Sign in")}
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href="/register">
+            <UserPlus aria-hidden /> {t("Register")}
+          </Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 async function RecentlyViewed() {
-  const user = await requireUser();
+  const { user } = await getViewer();
+  if (!user) return null;
   const [products, t] = await Promise.all([recentProducts(user.id, 12), getT()]);
   if (products.length === 0) return null;
   return (
@@ -189,8 +218,7 @@ async function RecentlyViewed() {
 }
 
 async function Brands() {
-  // Zaštita na serveru: bez prijave ovde se ne stiže (preusmerenje na /login).
-  await requireUser();
+  await getViewer();
   const [brands, t] = await Promise.all([publicBrands(), getT()]);
   if (brands.length === 0) {
     return (
@@ -210,9 +238,9 @@ async function Brands() {
   );
 }
 
-// Delovi još nemaju svoje kategorije, pa su prečice brendovi (lista delova filtrirana po brendu).
+// Shortcuts into the parts list are by brand (the list filtered by brand).
 async function SpareParts() {
-  await requireUser();
+  await getViewer();
   const [count, brands, t] = await Promise.all([
     db.sparePart.count({ where: { status: { not: "ARCHIVED" } } }),
     publicBrands(),

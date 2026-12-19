@@ -1,10 +1,10 @@
-// Pravi prvog Super Admina (ili vraća pristup postojećem korisniku kao Super Adminu).
-// Super Admin ne može da se napravi kroz aplikaciju, jer nema ko da ga odobri.
+// Creates the first Super Admin (or turns an existing user back into a Super Admin).
+// A Super Admin can't be created in the app, because there is nobody to approve them.
 //
-// Pokretanje:
+// Usage:
 //   pnpm create-super-admin --username ognjen --email ognjen@example.com --first Ognjen --last Admin
 //
-// Skripta ispiše privremenu lozinku. Pri prvoj prijavi aplikacija traži novu lozinku.
+// The script prints a temporary password. On first sign-in the app asks for a new one.
 import "dotenv/config";
 import { parseArgs } from "node:util";
 import { PrismaPg } from "@prisma/adapter-pg";

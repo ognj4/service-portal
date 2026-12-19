@@ -1,6 +1,6 @@
 "use client";
-// Masovni izbor u listi delova: polje za označavanje u svakom redu, "označi sve na strani",
-// pa "svi koji odgovaraju filteru" (i na drugim stranama), i dugmad za status, kategoriju dela i brisanje.
+// Bulk selection in the parts list: a checkbox in every row, "select all on page",
+// then "all that match the filter" (on other pages too), and buttons for status, part category and delete.
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { Archive, CircleCheck, CircleSlash, ListTree, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,12 @@ function useSelection(): Selection {
   return value;
 }
 
-/** Vrednost u izboru kategorije koja skida kategoriju sa delova. */
+/** Value in the category picker that removes the category from parts. */
 const NONE = "__none";
 
 const checkboxClass = "size-4 cursor-pointer accent-primary align-middle";
 
-/** Stranica daje `key` sa filterom i brojem strane, pa nova strana ili novi filter kreće sa praznim izborom. */
+/** The page passes a `key` with the filter and page number, so a new page or filter starts with an empty selection. */
 export function PartBulkActions({
   pageIds,
   total,
@@ -40,10 +40,10 @@ export function PartBulkActions({
   children,
 }: {
   pageIds: string[];
-  /** Broj delova koji odgovaraju filteru, na svim stranama. */
+  /** Number of parts that match the filter, across all pages. */
   total: number;
   filter: PartAdminFilter;
-  /** Kategorije delova sa celom putanjom; deo se stavlja samo u poslednji nivo (leaf). */
+  /** Part categories with the full path; a part goes only into the last level (leaf). */
   categoryOptions: { id: string; label: string; leaf: boolean }[];
   children: React.ReactNode;
 }) {

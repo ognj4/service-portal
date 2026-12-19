@@ -1,9 +1,9 @@
 "use client";
-// Meni admin panela.
-// Od širine md: kolona sa linkovima levo od sadržaja (trenutna sekcija je istaknuta).
-// Ispod md (telefon): dugme "Admin meni" sa nazivom trenutne sekcije otvara bočni panel
-// sa svim sekcijama, u istom stilu kao bočni meni u zaglavlju. Tako se meni nikad ne
-// razvlači u stranu i ne lomi nazive u više redova.
+// Admin panel menu.
+// From md width up: a column of links to the left of the content (the current section is highlighted).
+// Below md (phones): an "Admin menu" button with the current section's name opens a side panel
+// with all sections, in the same style as the side menu in the header. This way the menu never
+// stretches sideways or breaks names over several lines.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -37,7 +37,7 @@ type AdminLink = {
   href: string;
   label: MessageKey;
   icon: ReactNode;
-  /** Druge adrese koje pripadaju istoj sekciji (npr. vrste dokumenata su deo Dokumenata). */
+  /** Other paths that belong to the same section (e.g. document types are part of Documents). */
   also?: string[];
 };
 
@@ -59,14 +59,14 @@ const LINKS: AdminLink[] = [
   { href: "/admin/users", label: "Users", icon: <Users /> },
 ];
 
-/** Sekcije koje vidi serviser (samo svoje objave). */
+/** Sections a technician sees (only their own posts). */
 const CONTRIBUTOR_LINKS = new Set(["/admin/service-info", "/admin/documents", "/admin/notifications"]);
 
 const DESKTOP_QUERY = "(min-width: 48rem)"; // Tailwind md
 
 const under = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
-/** Sekcija kojoj pripada adresa. Kontrolna tabla samo za tačno /admin. */
+/** Section a path belongs to. The dashboard only for exactly /admin. */
 function activeHref(pathname: string, links: AdminLink[]): string | null {
   if (pathname === "/admin") return "/admin";
   const link = links.find(
@@ -75,7 +75,7 @@ function activeHref(pathname: string, links: AdminLink[]): string | null {
   return link?.href ?? null;
 }
 
-/** `limited`: serviser, vidi samo sekcije svojih objava. */
+/** `limited`: a technician, sees only the sections of their own posts. */
 export function AdminNav({ limited = false }: { limited?: boolean }) {
   const t = useT();
   const pathname = stripLocalePrefix(usePathname());
@@ -86,7 +86,7 @@ export function AdminNav({ limited = false }: { limited?: boolean }) {
 
   return (
     <>
-      {/* Široki ekran: kolona levo */}
+      {/* Wide screen: column on the left */}
       <nav className="hidden md:flex md:flex-col md:gap-1" aria-label={heading}>
         <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</p>
         {links.map((link) => (
@@ -104,7 +104,7 @@ export function AdminNav({ limited = false }: { limited?: boolean }) {
         ))}
       </nav>
 
-      {/* Telefon: dugme i bočni panel */}
+      {/* Phone: button and side panel */}
       <MobileAdminNav links={links} heading={heading} menuLabel={limited ? heading : t("Admin menu")} active={active} currentLabel={current ? t(current.label) : null} />
     </>
   );
@@ -139,11 +139,11 @@ function MobileAdminNav({
     if (!open) return;
     closeRef.current?.focus();
 
-    // Stranica ispod panela se ne skroluje dok je panel otvoren.
+    // The page under the panel doesn't scroll while the panel is open.
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    // Esc zatvara panel, Tab ostaje u panelu.
+    // Esc closes the panel, Tab stays inside the panel.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
@@ -163,7 +163,7 @@ function MobileAdminNav({
       }
     };
 
-    // Kad prozor postane dovoljno širok, meni je opet kolona levo, pa se panel zatvara.
+    // When the window gets wide enough, the menu is a left column again, so the panel closes.
     const media = window.matchMedia(DESKTOP_QUERY);
     const onMedia = () => media.matches && close(false);
 

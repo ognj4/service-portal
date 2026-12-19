@@ -1,4 +1,4 @@
-// Lista dokumenata: filter po vrsti i statusu, pretraga po nazivu i nazivu fajla, sortiranje i paginacija.
+// Document list: filter by type and status, search by title and file name, sorting and pages.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -51,7 +51,7 @@ export default async function DocumentsPage(props: PageProps<"/[lang]/admin/docu
   );
 }
 
-/** Vrste dokumenata i masovni upload: samo admin (serviser dodaje dokumente jedan po jedan). */
+/** Document types and bulk upload: admins only (technicians add documents one at a time). */
 async function AdminButtons() {
   const [user, t] = await Promise.all([getCurrentUser(), getT()]);
   if (!user || !canAccessAdmin(user.role)) return null;
@@ -79,7 +79,7 @@ async function DocumentList({ searchParams }: { searchParams: PageProps<"/[lang]
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.DocumentWhereInput = {
-    // Serviser ovde vidi samo svoje dokumente.
+    // Technicians see only their own documents here.
     ...(canAccessAdmin(user.role) ? {} : { createdById: user.id }),
     ...(typeId ? { typeId } : {}),
     ...(status ? { publishStatus: status } : {}),

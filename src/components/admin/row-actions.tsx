@@ -1,6 +1,6 @@
 "use client";
-// Dugmad Edit i Delete u redu admin liste. Delete prvo pita za potvrdu; server sam proverava
-// da li sme da se obriše (npr. deo koji se koristi) i vraća grešku koja se prikaže ispod dugmadi.
+// Edit and Delete buttons in an admin list row. Delete asks for confirmation first; the server checks
+// whether it may be deleted (e.g. a part that is in use) and returns an error shown below the buttons.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
@@ -13,11 +13,11 @@ export function RowActions({
   confirmText,
   label,
 }: {
-  /** Bez izmene (npr. poslato obaveštenje): samo Delete. */
+  /** No edit (e.g. a sent notification): Delete only. */
   editHref?: string;
   deleteAction: () => Promise<{ error?: string }>;
   confirmText: string;
-  /** Naziv stavke za čitače ekrana, npr. "part 013501". */
+  /** Item name for screen readers, e.g. "part 013501". */
   label: string;
 }) {
   const t = useT();

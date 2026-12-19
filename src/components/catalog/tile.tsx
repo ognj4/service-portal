@@ -1,4 +1,4 @@
-// Pločica za brend ili kategoriju: slika (ako postoji) i naziv, cela pločica je link.
+// Tile for a brand or category: image (if any) and name; the whole tile is a link.
 import { FramedImage } from "@/components/framed-image";
 import Link from "next/link";
 import { tileGradient } from "@/lib/tile-color";

@@ -1,12 +1,12 @@
-// Redosled dokumenata na stranici uređaja i izbor glavnog dokumenta (dugme na vrhu stranice).
-// Čiste funkcije, lako se testiraju.
+// Order of documents on the device page and choice of the main document (button at the top of the page).
+// Pure functions, easy to test.
 import { formatBytes } from "@/lib/storage/file-type";
 
 type Sortable = { title: string; type: { name: string; sortOrder: number }; languages?: string[] };
 
 /**
- * Dokumenti po vrsti (redosled vrsta iz admina), pa po nazivu.
- * Sa jezikom: unutar iste vrste prvo dokumenti na tom jeziku (jezik korisnika).
+ * Documents by type (type order from admin), then by name.
+ * With a language: within the same type, documents in that language (the user's) come first.
  */
 export function sortDocuments<D extends Sortable>(documents: D[], language?: string | null): D[] {
   const inLanguage = (d: D) => (language && d.languages?.includes(language) ? 1 : 0);
@@ -19,7 +19,7 @@ export function sortDocuments<D extends Sortable>(documents: D[], language?: str
   );
 }
 
-/** Jezik dokumenta koji odgovara zemlji korisnika (ISO kod zemlje → kod jezika iz LANGUAGES). */
+/** Document language that matches the user's country (ISO country code → language code from LANGUAGES). */
 const COUNTRY_LANGUAGES: Record<string, string> = {
   RS: "sr",
   BA: "bs",
@@ -48,8 +48,8 @@ export function countryLanguage(countryCode: string | null | undefined): string 
 }
 
 /**
- * Glavni dokument: iz najvažnije vrste (prva po redosledu), na jeziku korisnika ako postoji,
- * pa na engleskom, pa prvi. Bez dokumenata: null.
+ * Main document: from the most important type (first in order), in the user's language if there is one,
+ * then English, then the first one. No documents: null.
  */
 export function pickMainDocument<D extends Sortable & { languages: string[] }>(
   documents: D[],
@@ -66,7 +66,7 @@ export function pickMainDocument<D extends Sortable & { languages: string[] }>(
   );
 }
 
-/** "PDF · 3.2 MB" za dugme glavnog dokumenta i opis verzije. */
+/** "PDF · 3.2 MB" for the main document button and the version info. */
 export function fileMeta(file: { mimeType: string; sizeBytes: number }): string {
   return `${file.mimeType === "application/pdf" ? "PDF" : "DOCX"} · ${formatBytes(file.sizeBytes)}`;
 }

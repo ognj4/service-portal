@@ -1,5 +1,5 @@
-// Masovni upload dokumenata: više PDF/DOCX fajlova odjednom. Portal predlaže vrstu, jezike i uređaje
-// iz naziva fajla (ili iz tabele), admin to proveri i ispravi, a dokumenti se prave kao nacrti.
+// Bulk document upload: many PDF/DOCX files at once. The portal suggests type, languages and devices
+// from the file name (or a table), the admin checks and fixes them, and the documents are created as drafts.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";

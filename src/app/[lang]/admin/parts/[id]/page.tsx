@@ -1,5 +1,5 @@
-// Stranica rezervnog dela u admin panelu: podaci odmah na vrhu, a slika, gde se deo koristi i brisanje
-// u uskoj koloni desno. Linkovi ka webshopovima su u sklopivoj sekciji ispod forme.
+// Admin page of a spare part: details at the top, and the image, where the part is used and delete
+// in a narrow column on the right. Webshop links are in a collapsible section below the form.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";

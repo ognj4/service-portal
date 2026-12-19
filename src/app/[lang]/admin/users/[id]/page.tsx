@@ -64,8 +64,8 @@ async function UserDetail({ params }: { params: PageProps<"/[lang]/admin/users/[
   const details: [MessageKey, React.ReactNode][] = [
     ["Username", user.username],
     ["Email", user.email],
-    ["Company", user.companyName],
-    ["Country", user.country.name],
+    ["Company", user.companyName ?? "—"],
+    ["Country", user.country?.name ?? "—"],
     ["Role", t(ROLE_LABELS[user.role])],
     ["Status", <StatusBadge key="status" status={user.status} />],
     ["Registered", t.date(user.createdAt, DATE_TIME)],

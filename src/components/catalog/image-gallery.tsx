@@ -1,7 +1,7 @@
 "use client";
-// Galerija slika revizije: velika slika i sličice ispod. Klik na sličicu menja veliku sliku,
-// klik na veliku otvara original u novom tabu. Kad ima više slika, prelazi se i strelicama
-// na slici, strelicama na tastaturi (dok je fokus u galeriji) i prevlačenjem na telefonu.
+// Image gallery: a big image and thumbnails below. A click on a thumbnail changes the big image,
+// a click on the big one opens the original in a new tab. With several images you can also switch with the arrows
+// on the image, the keyboard arrows (while focus is in the gallery) and swiping on phones.
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FramedImage } from "@/components/framed-image";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 type GalleryImage = { id: string; fileId: string; alt: string | null };
 
-/** Koliko piksela prst mora da pređe vodoravno da bi se računalo kao prevlačenje. */
+/** How many pixels a finger must move sideways to count as a swipe. */
 const SWIPE_MIN = 40;
 
 export function ImageGallery({ images, name }: { images: GalleryImage[]; name: string }) {
@@ -73,7 +73,7 @@ export function ImageGallery({ images, name }: { images: GalleryImage[]; name: s
           className="block overflow-hidden rounded-xl border"
           title={t("Open full size")}
           onClick={(e) => {
-            // Posle prevlačenja ne otvaramo sliku u novom tabu.
+            // After a swipe we don't open the image in a new tab.
             if (swiped.current) {
               e.preventDefault();
               swiped.current = false;

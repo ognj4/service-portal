@@ -1,19 +1,19 @@
-// Lista svih rezervnih delova za korisnike (/parts): filteri iz adrese i pravljenje linkova.
-// Čiste funkcije (bez baze), da bi se lako testirale.
+// List of all spare parts for users (/parts): filters from the URL and building links.
+// Pure functions (no database), so they are easy to test.
 
 /**
- * Način pretrage, uvek samo jedan: po kategoriji dela (stablo pogon > grupa > podgrupa)
- * ili po mašini (brend, kategorija uređaja, uređaj). Pretraga i status važe za oba.
+ * Search mode, always just one: by part category (tree drive > group > subgroup)
+ * or by machine (brand, device category, device). Search text and status apply to both.
  */
 export type PartSearchMode = "category" | "machine";
 
 export type PartListFilters = {
   mode: PartSearchMode;
   q: string;
-  brand?: string; // slug brenda
-  category?: string; // ID kategorije (samo uz brend)
-  device?: string; // ID uređaja
-  group?: string; // ID kategorije dela (sa podkategorijama)
+  brand?: string; // brand slug
+  category?: string; // category ID (only with a brand)
+  device?: string; // device ID
+  group?: string; // part category ID (with subcategories)
   status?: "ACTIVE" | "DISCONTINUED";
   page: number;
 };
@@ -23,8 +23,8 @@ type Params = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 /**
- * Filteri iz adrese. Nepoznate i prazne vrednosti se ignorišu, kao i filteri drugog načina pretrage.
- * Bez `mode`: brend ili uređaj u adresi (npr. link sa stranice uređaja) znače pretragu po mašini.
+ * Filters from the URL. Unknown and empty values are ignored, as are filters of the other search mode.
+ * Without `mode`: a brand or device in the URL (e.g. a link from a device page) means search by machine.
  */
 export function parsePartListFilters(params: Params): PartListFilters {
   const status = first(params.status);
@@ -46,8 +46,8 @@ export function parsePartListFilters(params: Params): PartListFilters {
 }
 
 /**
- * Adresa liste sa izmenjenim filterima. Strana 1, prazne vrednosti i podrazumevani način
- * (po kategoriji dela) se ne pišu; "mode=machine" samo kad nema brenda ni uređaja. Promena načina briše filtere drugog načina.
+ * List URL with changed filters. Page 1, empty values and the default mode
+ * (by part category) are left out; "mode=machine" only when there is no brand or device. Changing the mode clears the other mode's filters.
  */
 export function partListHref(filters: PartListFilters, changes: Partial<Record<keyof PartListFilters, string | number | undefined>> = {}): string {
   const mode = changes.mode ?? filters.mode;
@@ -65,7 +65,7 @@ export function partListHref(filters: PartListFilters, changes: Partial<Record<k
   };
   if (mode === "machine") merged.group = undefined;
   else merged.brand = merged.category = merged.device = undefined;
-  // Brend ili uređaj u adresi već znače pretragu po mašini.
+  // A brand or device in the URL already means search by machine.
   merged.mode = mode === "machine" && !merged.brand && !merged.device ? "machine" : undefined;
   const next = new URLSearchParams();
   for (const [key, value] of Object.entries(merged)) {

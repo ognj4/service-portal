@@ -1,5 +1,5 @@
-// Lista servisnih informacija za korisnike: broj, naslov, vrsta, datum i dugmad za fajl.
-// Koristi se na stranici Service info i na stranici uređaja.
+// Service info list: number, title, type, date and buttons for the file.
+// Used on the Service info page and on the device page.
 import Link from "next/link";
 import { Download, Eye } from "lucide-react";
 import { formatIssueDate } from "@/lib/documents/documents";
@@ -61,7 +61,7 @@ export async function ServiceInfoList({ items, showBrand }: { items: ServiceInfo
   );
 }
 
-/** Polja za upit (Prisma select) koja lista koristi. */
+/** Query fields (Prisma select) the list uses. */
 export const SERVICE_INFO_ITEM_SELECT = {
   id: true,
   number: true,

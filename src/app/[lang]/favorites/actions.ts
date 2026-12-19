@@ -1,11 +1,11 @@
 "use server";
-// Server Actions za omiljene uređaje i istoriju gledanja. Svaki korisnik menja samo svoje.
+// Server Actions for favorite devices and view history. Each user changes only their own.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/dal";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 
-/** Dodaje uređaj u omiljene ili ga uklanja. Vraća novo stanje. */
+/** Adds a device to favorites or removes it. Returns the new state. */
 export async function setFavorite(productModelId: string, favorite: boolean): Promise<boolean> {
   const user = await requireUser();
   const key = { userId_productModelId: { userId: user.id, productModelId } };
@@ -20,10 +20,10 @@ export async function setFavorite(productModelId: string, favorite: boolean): Pr
   return favorite;
 }
 
-/** Briše celu istoriju gledanja korisnika. */
+/** Deletes the user's whole view history. */
 export async function clearRecentlyViewed(): Promise<void> {
   const user = await requireUser();
   await db.recentlyViewed.deleteMany({ where: { userId: user.id } });
-  // Panel se vidi i na stranicama uređaja, pa osvežavamo sve, ne samo početnu.
+  // The panel is also on device pages, so we refresh everything, not just the home page.
   revalidatePath("/", "layout");
 }

@@ -1,5 +1,5 @@
-// "Popular" ispod pretrage na početnoj: najgledaniji uređaji i kategorije.
-// Ovde je samo rangiranje (bez baze), da se lako testira; upiti su u popular-queries.ts.
+// "Popular" under the search box on the home page: most viewed devices and categories.
+// Only the ranking lives here (no database) so it is easy to test; the queries are in popular-queries.ts.
 
 export type PopularLink = { label: string; href: string };
 
@@ -7,13 +7,13 @@ type ViewedProduct = {
   id: string;
   label: string;
   href: string;
-  /** Kategorije u kojima je uređaj (već proverene: vide se korisniku), sa gotovim linkom. */
+  /** Categories the device is in (already checked as visible), with the link ready. */
   categories: PopularLink[];
 };
 
 /**
- * Prvo do `devices` najgledanijih uređaja, pa do `categories` kategorija čiji su uređaji
- * zajedno najviše gledani. `views`: broj pregleda po uređaju.
+ * First up to `devices` most viewed devices, then up to `categories` categories whose devices
+ * have the most views together. `views`: number of views per device.
  */
 export function rankPopular(
   views: Map<string, number>,

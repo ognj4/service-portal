@@ -1,5 +1,5 @@
-// Galerija novosti u adminu: sličice sa pomeranjem i brisanjem, i forma za nove slike.
-// Na stranici novosti (/news/[id]) slike se prikazuju ispod teksta, ovim redom.
+// News gallery in the admin: thumbnails with move and delete, and a form for new images.
+// On the news page (/news/[id]) the images are shown below the text, in this order.
 import { FramedImage } from "@/components/framed-image";
 import { deleteNewsImage, moveNewsImage, uploadNewsImages } from "@/app/[lang]/admin/images/actions";
 import { Button } from "@/components/ui/button";

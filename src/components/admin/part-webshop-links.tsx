@@ -1,6 +1,6 @@
 "use client";
-// Linkovi dela na webshopovima: po jedan red za svaki webshop. Šifra je unapred popunjena
-// našom šifrom dela, ali link postoji tek kad ga admin sačuva.
+// Part links on webshops: one row per webshop. The code is pre-filled
+// with our part number, but the link exists only once the admin saves it.
 import { useActionState } from "react";
 import { removePartWebshopLink, savePartWebshopLink } from "@/app/[lang]/admin/webshops/actions";
 import { Button } from "@/components/ui/button";

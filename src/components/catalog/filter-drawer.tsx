@@ -1,5 +1,5 @@
 "use client";
-// Filteri na telefonu: dugme "Filteri" otvara panel. Na širem ekranu panel je uvek vidljiv (bočna kolona).
+// Filters on phones: a "Filters" button opens a panel. On wider screens the panel is always visible (side column).
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";

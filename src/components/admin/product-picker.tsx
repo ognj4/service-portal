@@ -1,6 +1,6 @@
 "use client";
-// Izbor više uređaja sa pretragom (naziv, oznaka modela, šifra artikla ili brend).
-// Izabrani uređaji idu u formu kao skrivena polja `name` (ID-jevi).
+// Pick several devices with search (name, model designation, article number or brand).
+// The chosen devices go into the form as hidden `name` fields (IDs).
 import { useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";

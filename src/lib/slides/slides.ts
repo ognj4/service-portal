@@ -1,4 +1,4 @@
-// Slajdovi na početnoj: provera unosa iz admin forme. Čiste funkcije (bez baze), lako se testiraju.
+// Home page slides: admin form checks. Pure functions (no database), easy to test.
 import * as z from "zod";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
@@ -9,7 +9,7 @@ const optionalText = (label: string, max: number) =>
     .max(max, { error: `${label} is too long.` })
     .transform((v) => v || null);
 
-/** Link je ili adresa na portalu (počinje sa /) ili puna adresa (https://...). */
+/** A link is either a portal path (starts with /) or a full URL (https://...). */
 export function isSlideLink(value: string): boolean {
   if (value.startsWith("/")) return !value.startsWith("//");
   try {
@@ -20,12 +20,12 @@ export function isSlideLink(value: string): boolean {
   }
 }
 
-/** Da li link vodi van portala (otvara se u novoj kartici). */
+/** Whether the link leads outside the portal (opens in a new tab). */
 export function isExternalLink(value: string): boolean {
   return !value.startsWith("/");
 }
 
-/** Najduži pun tekst slajda (stranica novosti). */
+/** Max length of the full slide text (news page). */
 export const HOME_SLIDE_BODY_MAX = 5000;
 
 export const HomeSlideSchema = z.object({
@@ -47,22 +47,22 @@ export const HomeSlideSchema = z.object({
 export const HOME_SLIDE_TRANSLATED = ["title", "text", "tag", "body"] as const;
 export const HOME_SLIDE_FIELDS = ["title", "text", "tag", "body", "linkUrl", "status", "sortOrder", ...translationKeys(HOME_SLIDE_TRANSLATED)] as const;
 
-/** Post novosti na blogu: slika, pun tekst, galerija i dugme ka linku. */
+/** News blog post: image, full text, gallery and a button to the link. */
 export function newsPath(id: string): string {
   return `/news/${id}`;
 }
 
-/** Različite oznake novosti, redom kojim se prvi put javljaju (najnovije prve). */
+/** Distinct news tags, in the order they first appear (newest first). */
 export function newsTags(news: readonly { tag: string | null }[]): string[] {
   return [...new Set(news.map((item) => item.tag?.trim()).filter((tag): tag is string => !!tag))];
 }
 
-/** Jedini red u HomeSettings. */
+/** The only row in HomeSettings. */
 export const HOME_SETTINGS_ID = "home";
 
-/** Koliko drugih novosti se nudi ispod posta. */
+/** How many other news items are offered below the post. */
 export const MORE_NEWS_COUNT = 3;
 
-/** Koliko slajdova najviše ide u slider (i koliko servisnih vesti kad admin slajdova nema). */
+/** Max slides in the slider (and how many service news items when there are no admin slides). */
 export const HOME_SLIDE_LIMIT = 6;
 export const SERVICE_INFO_SLIDE_COUNT = 4;

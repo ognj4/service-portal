@@ -5,7 +5,7 @@ describe("session token", () => {
   it("svaki token je nov i dovoljno dugačak", () => {
     const a = generateSessionToken();
     expect(a).not.toBe(generateSessionToken());
-    expect(a.length).toBeGreaterThanOrEqual(43); // 32 bajta
+    expect(a.length).toBeGreaterThanOrEqual(43); // 32 bytes
   });
 
   it("u bazu ide hash, ne sam token", () => {

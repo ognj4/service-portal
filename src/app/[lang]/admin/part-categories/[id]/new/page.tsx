@@ -12,7 +12,7 @@ import { getT, pageMetadata } from "@/lib/i18n/server";
 
 export const generateMetadata = () => pageMetadata("New subcategory", "Admin");
 
-// Nova podkategorija: roditelj je u adresi (/admin/part-categories/<roditelj>/new), pa je već izabran.
+// New subcategory: the parent is in the URL (/admin/part-categories/<parent>/new), so it is already chosen.
 export default async function NewPartSubcategoryPage(props: PageProps<"/[lang]/admin/part-categories/[id]/new">) {
   const t = await getT();
   return (

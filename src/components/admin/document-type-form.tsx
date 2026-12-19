@@ -1,5 +1,5 @@
 "use client";
-// Jedan red vrste dokumenta (naziv i redosled) ili forma za novu vrstu.
+// One document type row (name and order) or the form for a new type.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

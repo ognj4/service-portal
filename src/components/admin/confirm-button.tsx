@@ -1,5 +1,5 @@
 "use client";
-// Dugme za slanje forme koje prvo pita "Da li ste sigurni?".
+// Form submit button that first asks "Are you sure?".
 import { Button } from "@/components/ui/button";
 
 export function ConfirmButton({

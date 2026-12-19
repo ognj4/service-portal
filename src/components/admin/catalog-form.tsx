@@ -1,6 +1,6 @@
 "use client";
-// Jedna forma za brend i za kategoriju: naziv, adresa (slug), opis, redosled,
-// a za kategoriju još i roditelj. Server Action dobija preko props-a.
+// One form for both a brand and a category: name, slug, description, order,
+// and for a category also the parent. The Server Action comes in through props.
 import { useActionState } from "react";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
@@ -37,19 +37,19 @@ export function CatalogForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial?: Values;
   cancelHref: string;
-  /** Kako adresa izgleda, npr. "/brands/". Samo kao pomoć adminu. */
+  /** What the URL looks like, e.g. "/brands/". Just a hint for the admin. */
   slugPrefix: string;
-  /** Samo za kategoriju: moguće nadređene kategorije (bez nje same i njenih potomaka). */
+  /** Category only: possible parent categories (not itself or its children). */
   parentOptions?: { id: string; label: string }[];
-  /** Samo za kategoriju na vrhu: izbor brenda. Podkategorija uzima brend od roditelja. */
+  /** Top-level category only: brand picker. A subcategory takes the brand from its parent. */
   brandOptions?: { id: string; label: string }[];
-  /** Kategorija: i naziv ima prevode. Brend: samo opis. */
+  /** Category: the name has translations too. Brand: only the description. */
   translatedName?: boolean;
 }) {
   const t = useT();
   const [state, action, pending] = useActionState(serverAction, {});
   const errors = state.errors ?? {};
-  // Posle greške prikazujemo ono što je admin uneo, a ne početne vrednosti.
+  // After an error we show what the admin entered, not the starting values.
   const translated = translatedName ? (["name", "description"] as const) : (["description"] as const);
   const values = state.values ?? {
     ...translationValues(translated, initial),

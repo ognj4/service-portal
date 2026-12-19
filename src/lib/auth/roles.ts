@@ -1,12 +1,19 @@
-// Pravila uloga na jednom mestu, kao čiste funkcije (bez baze), da bi se lako testirala.
-// USER < EMPLOYEE < TECHNICIAN < ADMIN < SUPER_ADMIN: svaka uloga ima sva prava uloga ispod sebe.
-// USER vidi samo javni sadržaj. EMPLOYEE vidi i interni (OEM šifre, interne biltene i dokumente,
-// interna obaveštenja), ali ništa ne piše. TECHNICIAN uz to objavljuje svoje servisne informacije,
-// dokumente i obaveštenja i menja i briše samo svoje. ADMIN i SUPER_ADMIN upravljaju svime.
+// All role rules live here as plain functions (no database), so they are easy to test.
+// VISITOR < USER < EMPLOYEE < TECHNICIAN < ADMIN < SUPER_ADMIN. Each role has every right of the roles below it.
+// VISITOR is not a stored role: it is anyone browsing without signing in. A visitor sees public
+// documents, devices, drawings and parts, but no service info and nothing internal.
+// USER also sees public service info. EMPLOYEE also sees internal content (OEM numbers, internal
+// bulletins and documents, internal notifications) but can't edit anything. TECHNICIAN also posts
+// service info, documents and notifications, and edits or deletes only their own. ADMIN and
+// SUPER_ADMIN manage everything.
 import type { NotificationAudience, Role, Visibility } from "@/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-const RANK: Record<Role, number> = {
+/** Role of whoever is looking at a page: a signed-in user's role, or VISITOR when nobody is signed in. */
+export type ViewerRole = Role | "VISITOR";
+
+const RANK: Record<ViewerRole, number> = {
+  VISITOR: -1,
   USER: 0,
   EMPLOYEE: 1,
   TECHNICIAN: 2,
@@ -14,10 +21,12 @@ const RANK: Record<Role, number> = {
   SUPER_ADMIN: 4,
 };
 
-/** Sve uloge, od najniže do najviše (npr. za izbor uloge u admin panelu). */
-export const ROLES = (Object.keys(RANK) as Role[]).sort((a, b) => RANK[a] - RANK[b]);
+/** All stored roles, lowest first (e.g. for the role picker in the admin panel). VISITOR is not one of them. */
+export const ROLES = (Object.keys(RANK) as ViewerRole[])
+  .filter((role): role is Role => role !== "VISITOR")
+  .sort((a, b) => RANK[a] - RANK[b]);
 
-/** Nazivi uloga (engleski ključ iz kataloga prevoda; prikazuju se kao t(ROLE_LABELS[role])). */
+/** Role names (English key from the translation catalog; shown as t(ROLE_LABELS[role])). */
 export const ROLE_LABELS = {
   USER: "Registered user",
   EMPLOYEE: "Employee",
@@ -26,68 +35,73 @@ export const ROLE_LABELS = {
   SUPER_ADMIN: "Super Admin",
 } as const satisfies Record<Role, MessageKey>;
 
-/** Da li uloga ima bar prava uloge `required`. */
-export function hasRole(role: Role, required: Role): boolean {
+/** True when `role` has at least the rights of `required`. */
+export function hasRole(role: ViewerRole, required: Role): boolean {
   return RANK[role] >= RANK[required];
 }
 
-/** Da li korisnik vidi admin panel. */
-export function canAccessAdmin(role: Role): boolean {
+/** Can see the admin panel. */
+export function canAccessAdmin(role: ViewerRole): boolean {
   return hasRole(role, "ADMIN");
 }
 
-/** Da li korisnik vidi interni sadržaj: OEM šifre, interne dokumente i biltene, interna obaveštenja. */
-export function canSeeInternal(role: Role): boolean {
+/** Can see internal content: OEM numbers, internal documents and bulletins, internal notifications. */
+export function canSeeInternal(role: ViewerRole): boolean {
   return hasRole(role, "EMPLOYEE");
 }
 
-/** Vidljivosti sadržaja koje uloga vidi (za uslove upita). */
-export function visibleVisibilities(role: Role): Visibility[] {
+/** Can see service info and bulletins at all. Visitors never can, even public ones. */
+export function canSeeServiceInfo(role: ViewerRole): boolean {
+  return hasRole(role, "USER");
+}
+
+/** Content visibilities this role can see (for query filters). */
+export function visibleVisibilities(role: ViewerRole): Visibility[] {
   return canSeeInternal(role) ? ["PUBLIC", "INTERNAL"] : ["PUBLIC"];
 }
 
-/** Da li korisnik objavljuje servisne informacije, dokumente i obaveštenja (serviser i admini). */
-export function canContribute(role: Role): boolean {
+/** Posts service info, documents and notifications (technicians and admins). */
+export function canContribute(role: ViewerRole): boolean {
   return hasRole(role, "TECHNICIAN");
 }
 
 /**
- * Da li korisnik sme da menja i briše stavku (servisnu informaciju, dokument, obaveštenje).
- * Admin sve; serviser samo ono što je sam napravio.
+ * Whether the user may edit and delete an item (service info, document, notification).
+ * Admins anything; technicians only what they created.
  */
 export function canEditContent(user: { id: string; role: Role }, createdById: string | null): boolean {
   if (canAccessAdmin(user.role)) return true;
   return canContribute(user.role) && createdById !== null && createdById === user.id;
 }
 
-/** Kojim publikama obaveštenja uloga pripada (koja obaveštenja vidi i prima mejlom). */
+/** Notification audiences a role belongs to (which notifications it sees and gets by email). */
 export function notificationAudiences(role: Role): NotificationAudience[] {
   if (hasRole(role, "TECHNICIAN")) return ["EVERYONE", "STAFF", "TECHNICIANS"];
   if (hasRole(role, "EMPLOYEE")) return ["EVERYONE", "STAFF"];
   return ["EVERYONE"];
 }
 
-/** Uloge koje primaju obaveštenje za datu publiku. */
+/** Roles that get a notification for the given audience. */
 export function audienceRoles(audience: NotificationAudience): Role[] {
   return ROLES.filter((role) => notificationAudiences(role).includes(audience));
 }
 
-/** Kome uloga sme da pošalje ručno obaveštenje. Serviser samo internim publikama; admin i svima. */
+/** Who a role may send a hand-written notification to. Technicians only internal audiences; admins everyone. */
 export function sendableAudiences(role: Role): NotificationAudience[] {
   if (canAccessAdmin(role)) return ["EVERYONE", "STAFF", "TECHNICIANS"];
   if (canContribute(role)) return ["STAFF", "TECHNICIANS"];
   return [];
 }
 
-/** Publika obaveštenja o stavci: interna stavka ide samo zaposlenima i serviserima. */
+/** Audience of a notification about an item: an internal item goes only to employees and technicians. */
 export function audienceForVisibility(visibility: Visibility): NotificationAudience {
   return visibility === "INTERNAL" ? "STAFF" : "EVERYONE";
 }
 
 /**
- * Da li `actor` sme da upravlja nalogom korisnika sa ulogom `target`
- * (odobravanje, deaktivacija, reset lozinke).
- * Admin upravlja nalozima ispod sebe (korisnici, zaposleni, serviseri); Super Admin upravlja i adminima.
+ * Whether `actor` may manage the account of a user with role `target`
+ * (approve, deactivate, reset password).
+ * Admins manage accounts below them (users, employees, technicians); a Super Admin also manages admins.
  */
 export function canManageUser(actor: Role, target: Role): boolean {
   if (actor === "SUPER_ADMIN") return true;
@@ -95,7 +109,7 @@ export function canManageUser(actor: Role, target: Role): boolean {
   return false;
 }
 
-/** Samo Super Admin dodeljuje i oduzima uloge. Admin ne može da napravi drugog admina. */
+/** Only a Super Admin assigns and removes roles. An admin can't make another admin. */
 export function canAssignRoles(actor: Role): boolean {
   return actor === "SUPER_ADMIN";
 }
@@ -103,9 +117,9 @@ export function canAssignRoles(actor: Role): boolean {
 export type UserActionTarget = { id: string; role: Role; status: "PENDING" | "ACTIVE" | "DEACTIVATED" };
 
 /**
- * Koje akcije `actor` sme da uradi nad nalogom `target` (admin panel, stranica korisnika).
- * Isto pravilo koristi i interfejs (koja dugmad se vide) i server (da li se akcija izvršava).
- * Niko ne menja sopstveni nalog odavde, da Super Admin slučajno ne zaključa sam sebe.
+ * Which actions `actor` may take on the account `target` (admin panel, user page).
+ * The UI (which buttons show) and the server (whether the action runs) use the same rule.
+ * Nobody changes their own account from here, so a Super Admin can't lock themselves out by mistake.
  */
 export function allowedUserActions(actor: { id: string; role: Role }, target: UserActionTarget) {
   const manage = actor.id !== target.id && canManageUser(actor.role, target.role);

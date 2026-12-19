@@ -1,32 +1,32 @@
-// Jezici portala. Srpski (latinica) je glavni: sadržaj u bazi je na srpskom,
-// a EN i SI su prevodi (tekstovi sajta u catalog/, sadržaj baze u poljima *En i *Sl).
-// Ovaj fajl nema zavisnosti, pa ga koriste i proxy, i server, i browser.
+// Portal languages. Serbian (Latin) is the main one: database content is in Serbian,
+// and EN and SI are translations (site text in catalog/, database content in the *En and *Sl fields).
+// This file has no dependencies, so the proxy, the server and the browser all use it.
 export const LOCALES = ["sr", "en", "sl"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "sr";
 
-/** Kolačić sa izabranim jezikom. Proxy po njemu bira verziju stranice. */
+/** Cookie with the chosen language. The proxy uses it to pick the page version. */
 export const LOCALE_COOKIE = "lang";
-export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // godinu dana, u sekundama
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // one year, in seconds
 
-/** Oznaka na dugmetu: RS / EN / SI (po zemlji, kako su korisnici navikli). */
+/** Label on the button: RS / EN / SI (by country, as users are used to). */
 export const LOCALE_LABELS: Record<Locale, string> = { sr: "RS", en: "EN", sl: "SI" };
 
-/** Naziv jezika na samom tom jeziku (u meniju za izbor jezika). */
+/** Language name in that language itself (in the language menu). */
 export const LOCALE_NAMES: Record<Locale, string> = { sr: "Srpski", en: "English", sl: "Slovenščina" };
 
-/** Oznaka za Intl (datumi, brojevi) i za <html lang>. */
+/** Tag for Intl (dates, numbers) and for <html lang>. */
 export const INTL_LOCALES: Record<Locale, string> = { sr: "sr-Latn-RS", en: "en-GB", sl: "sl-SI" };
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 }
 
-// Zemlje čiji korisnici podrazumevano dobijaju srpski (razumeju ga bez prevoda).
+// Countries whose users get Serbian by default (they understand it without translation).
 const SERBIAN_COUNTRIES = new Set(["RS", "BA", "ME", "HR", "MK"]);
 
-/** Podrazumevani jezik po zemlji korisnika: SI → slovenački, region → srpski, ostali → engleski. */
+/** Default language by the user's country: SI → Slovenian, region → Serbian, others → English. */
 export function localeForCountry(countryCode: string | null | undefined): Locale {
   const code = countryCode?.toUpperCase();
   if (code === "SI") return "sl";
@@ -34,7 +34,16 @@ export function localeForCountry(countryCode: string | null | undefined): Locale
   return "en";
 }
 
-// Jezici iz browsera (Accept-Language) koji se mapiraju na naše.
+// Country whose webshop comes first for each site language, when the viewer has no country
+// of their own (visitors, and accounts made after registration stopped asking for a country).
+const LOCALE_COUNTRIES: Record<Locale, string | null> = { sr: "RS", sl: "SI", en: null };
+
+/** Market for webshop links: the user's country if known, else the one that matches the site language. */
+export function marketCountry(userCountryCode: string | null | undefined, locale: Locale): string | null {
+  return userCountryCode ?? LOCALE_COUNTRIES[locale];
+}
+
+// Browser languages (Accept-Language) that map to ours.
 const BROWSER_LANGUAGES: Record<string, Locale> = {
   sr: "sr",
   hr: "sr",
@@ -47,8 +56,8 @@ const BROWSER_LANGUAGES: Record<string, Locale> = {
 };
 
 /**
- * Jezik iz zaglavlja Accept-Language ("sl-SI,sl;q=0.9,en;q=0.8"): prvi koji imamo, po težini.
- * Bez zaglavlja → srpski; browser na nekom drugom jeziku (npr. nemački) → engleski.
+ * Language from the Accept-Language header ("sl-SI,sl;q=0.9,en;q=0.8"): the first one we have, by weight.
+ * No header → Serbian; a browser in another language (e.g. German) → English.
  */
 export function localeFromAcceptLanguage(header: string | null | undefined): Locale {
   if (!header?.trim()) return DEFAULT_LOCALE;
@@ -68,18 +77,18 @@ export function localeFromAcceptLanguage(header: string | null | undefined): Loc
   return "en";
 }
 
-/** Jezik zahteva: kolačić (izbor korisnika) ima prednost, pa jezik browsera. */
+/** Request language: the cookie (user's choice) wins, then the browser language. */
 export function resolveLocale(cookieValue: string | null | undefined, acceptLanguage: string | null | undefined): Locale {
   return isLocale(cookieValue) ? cookieValue : localeFromAcceptLanguage(acceptLanguage);
 }
 
-/** Adresa bez jezika: "/sr/products/x" → "/products/x" (na serveru usePathname vidi i jezik). */
+/** Path without the language: "/sr/products/x" → "/products/x" (on the server usePathname includes the language). */
 export function stripLocalePrefix(pathname: string): string {
   const prefix = pathname.split("/")[1];
   return isLocale(prefix) ? pathname.slice(prefix.length + 1) || "/" : pathname;
 }
 
-/** Naziv zemlje na jeziku sajta (Intl); ako ga nema, naziv iz baze. */
+/** Country name in the site language (Intl); if there is none, the name from the database. */
 export function countryName(code: string, fallback: string, locale: Locale): string {
   try {
     return new Intl.DisplayNames([INTL_LOCALES[locale]], { type: "region", fallback: "none" }).of(code.toUpperCase()) ?? fallback;

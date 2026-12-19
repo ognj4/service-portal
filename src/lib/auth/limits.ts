@@ -1,8 +1,8 @@
-// Granice za prijavu i registraciju (čiste vrednosti i funkcije, lako se testiraju).
+// Limits for sign-in and registration (plain values and functions, easy to test).
 export const LIMITS = {
-  // Posle 8 pogrešnih lozinki za isti nalog, ili 30 sa iste adrese, čeka se 15 minuta.
+  // After 8 wrong passwords for the same account, or 30 from the same address, wait 15 minutes.
   login: { minutes: 15, perAccount: 8, perIp: 30 },
-  // Najviše 5 registracija sa iste adrese na sat.
+  // At most 5 registrations from the same address per hour.
   register: { minutes: 60, perIp: 5 },
 } as const;
 
@@ -11,9 +11,9 @@ export function overLimit(count: number, max: number): boolean {
 }
 
 /**
- * IP adresa korisnika iz zaglavlja. Render je iza Cloudflare-a, koji sam upisuje CF-Connecting-IP
- * (browser ne može da ga podmetne). X-Forwarded-For može da sadrži i adrese koje je poslao browser,
- * pa je samo rezerva.
+ * The user's IP address from the headers. Render is behind Cloudflare, which sets CF-Connecting-IP itself
+ * (a browser can't fake it). X-Forwarded-For can also hold addresses the browser sent,
+ * so it is only a fallback.
  */
 export function ipFromHeaders(get: (name: string) => string | null): string | null {
   const direct = get("cf-connecting-ip") ?? get("true-client-ip") ?? get("x-real-ip");

@@ -1,10 +1,10 @@
 "use client";
-// Tabela rezervnih delova uređaja u adminu. Svaki red se menja na licu mesta (Save),
-// a na dnu je prazan red za novi deo. Ako šifra još ne postoji, deo se pravi sam.
-// Kolona "Drawing" postoji kad uređaj ima bar dva crteža (sa jednim crtežem svi delovi su na njemu).
-// Iznad tabele su pretraga, sortiranje i filter po crtežu (samo u browseru, ništa se ne čuva).
-// Redovi se mogu označiti i sačuvati ili ukloniti odjednom; ikonica kopira red (npr. za drugi crtež).
-// "Compatible with" je podatak samog dela: čuva se odmah kad polje izgubi fokus, nezavisno od dugmeta Save.
+// A device's spare parts table in the admin. Each row is edited in place (Save),
+// and at the bottom there is an empty row for a new part. If the part number doesn't exist yet, the part is created.
+// The "Drawing" column exists when the device has at least two drawings (with one drawing all parts are on it).
+// Above the table are search, sorting and a drawing filter (browser only, nothing is saved).
+// Rows can be selected and saved or removed at once; an icon copies a row (e.g. for another drawing).
+// "Compatible with" belongs to the part itself: it is saved as soon as the field loses focus, separately from the Save button.
 import { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Copy } from "lucide-react";
@@ -80,7 +80,7 @@ const NO_DRAWING = "none";
 const ROW_FIELDS = ["position", "quantity", "revisionId", "drawingId", "notes"] as const;
 const checkbox = "size-4 accent-primary";
 
-/** Trenutne (možda nesačuvane) vrednosti reda, iz njegove forme. */
+/** Current (maybe unsaved) values of the row, from its form. */
 function readRowValues(rowId: string): Record<string, string> | null {
   const form = document.getElementById(`row-${rowId}`);
   if (!(form instanceof HTMLFormElement)) return null;
@@ -225,7 +225,7 @@ function NewRow({
   const t = useT();
   const [state, action, pending] = useRowAction(addProductPart.bind(null, productId));
   const formId = "new-part-row";
-  // Posle uspeha prazan red za sledeći deo; posle greške ono što je admin uneo.
+  // After success an empty row for the next part; after an error what the admin entered.
   const values = (!state.success && state.values) || { position: "", partNumber: "", name: "", quantity: "1", revisionId: "", drawingId: defaultDrawingId, notes: "" };
   const error = errorText(state);
   const k = state.attempt ?? 0;
@@ -310,7 +310,7 @@ export function ProductPartsTable({
         (row.position ?? "").toLowerCase() === q
       );
     });
-    // "position" = redosled sa servera (kao na crtežu).
+    // "position" = order from the server (as on the drawing).
     if (sort === "partAsc") filtered.sort(comparePartNumbers);
     if (sort === "partDesc") filtered.sort((a, b) => comparePartNumbers(b, a));
     return filtered;
@@ -318,7 +318,7 @@ export function ProductPartsTable({
 
   const filterActive = Boolean(query.trim() || activeDrawing);
 
-  // Označeni redovi: akcije važe samo za one koji se trenutno vide (filter se poštuje).
+  // Selected rows: actions apply only to those currently visible (the filter is respected).
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkPending, startBulk] = useTransition();
   const [bulkMessage, setBulkMessage] = useState<{ ok: boolean; text: string; details?: string[] } | null>(null);
@@ -369,7 +369,7 @@ export function ProductPartsTable({
       setBulkMessage({ ok: true, text: t("Removed {count} rows.", { count: removed }) });
     });
   }
-  // Novi red dobija crtež iz filtera, pa se delovi jednog crteža lakše unose redom.
+  // A new row gets the drawing from the filter, so parts of one drawing are easier to enter in order.
   const newRowDrawing = activeDrawing && activeDrawing !== NO_DRAWING ? activeDrawing : "";
 
   return (

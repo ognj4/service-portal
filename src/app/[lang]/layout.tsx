@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Svaka stranica postoji u tri jezika: /sr/..., /en/..., /sl/... Korisnik ih ne vidi u adresi,
-// proxy (src/proxy.ts) dodaje jezik iz kolačića.
+// Every page exists in three languages: /sr/..., /en/..., /sl/... Users don't see this in the URL;
+// the proxy (src/proxy.ts) adds the language from the cookie.
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ lang: locale }));
 }

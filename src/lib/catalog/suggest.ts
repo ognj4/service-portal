@@ -1,16 +1,16 @@
-// Predlozi dok korisnik kuca u polje za pretragu (padajući prozor ispod polja).
-// Ovde su samo tipovi i pravila bez baze, pa ih koriste i server i browser.
+// Suggestions while the user types in the search box (dropdown under the box).
+// Only types and rules without the database live here, so both the server and the browser use them.
 import type { MessageKey } from "@/lib/i18n/translate";
 
-/** Od koliko slova počinju predlozi. */
+/** Minimum number of characters before suggestions start. */
 export const SUGGEST_MIN_LENGTH = 2;
 
-/** "all": ceo portal (uređaji, dokumenti, servisne informacije, delovi); "parts": samo rezervni delovi. */
+/** "all": the whole portal (devices, documents, service info, parts); "parts": spare parts only. */
 export type SuggestScope = "all" | "parts";
 
 export type SuggestionKind = "product" | "document" | "service-info" | "part";
 
-/** Naslov grupe u prozoru sa predlozima, redom kojim se grupe prikazuju. */
+/** Group title in the suggestions dropdown, in the order the groups are shown. */
 export const SUGGESTION_GROUPS = {
   product: "Devices",
   document: "Documents",
@@ -22,9 +22,9 @@ export type Suggestion = {
   kind: SuggestionKind;
   href: string;
   title: string;
-  /** Šifra: brend i šifra artikla za uređaj, vrsta za dokument, broj servisne informacije, šifra dela za deo. */
+  /** Code: brand and item code for a device, type for a document, number for service info, part number for a part. */
   code: string;
-  /** Kraći dodatni red, npr. na koje mašine deo odgovara. */
+  /** Shorter extra line, e.g. which machines the part fits. */
   detail: string | null;
   imageFileId: string | null;
 };
@@ -35,21 +35,21 @@ export function parseSuggestScope(value: string | null): SuggestScope {
   return value === "parts" ? "parts" : "all";
 }
 
-/** Upit za predloge: bez razmaka na krajevima, najviše 100 znakova; prekratak upit je prazan. */
+/** Suggestion query: trimmed, at most 100 characters; a query that is too short is empty. */
 export function suggestQuery(value: string | null): string {
   const q = (value ?? "").trim().slice(0, 100);
   return q.length >= SUGGEST_MIN_LENGTH ? q : "";
 }
 
-/** Spoji liste bez ponavljanja (po id), redom kojim su date. */
+/** Merge lists without repeats (by id), in the given order. */
 export function uniqueById<T extends { id: string }>(...lists: T[][]): T[] {
   const seen = new Set<string>();
   return lists.flat().filter((item) => !seen.has(item.id) && seen.add(item.id));
 }
 
 /**
- * "Fits: VGB 2500, VGB 3000 +2" za deo (ili "For: ..." za dokument, uz drugi natpis);
- * null kad nije vezan ni za jednu mašinu.
+ * "Fits: VGB 2500, VGB 3000 +2" for a part (or "For: ..." for a document, with a different label);
+ * null when it isn't linked to any machine.
  */
 export function fitsLabel(names: string[], more = false, label = "Fits", moreText = "more"): string | null {
   const unique = [...new Set(names)];

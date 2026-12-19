@@ -1,5 +1,5 @@
 "use client";
-// Forma webshopa: naziv, šablon adrese sa {code}, zemlje, status i redosled.
+// Webshop form: name, URL template with {code}, countries, status and order.
 import { useActionState, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

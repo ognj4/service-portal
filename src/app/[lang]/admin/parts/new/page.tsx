@@ -46,7 +46,7 @@ async function NewPart({ searchParams }: { searchParams: Props["searchParams"] }
           {savedPart.name}. {t("Enter the next part.")}
         </SavedNotice>
       )}
-      {/* key: posle svakog čuvanja forma kreće ispočetka, prazna. */}
+      {/* key: after each save the form starts over, empty. */}
       <PartForm
         key={savedPart?.id ?? "new"}
         action={savePart}

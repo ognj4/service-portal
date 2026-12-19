@@ -1,6 +1,6 @@
-// Obaveštenja korisnika: nove servisne informacije i dokumenti, a zaposlenima i serviserima i
-// interna obaveštenja koja pišu serviseri (korisnik ih ne vidi). Nova su označena;
-// posle otvaranja stranice sva se računaju kao pročitana (MarkSeen). Ovde se isključuju i mejlovi.
+// User's notifications: new service info and documents, and for employees and technicians also
+// internal notifications written by technicians (users don't see them). New ones are marked;
+// after the page opens they all count as read (MarkSeen). Emails are also turned off here.
 import { Suspense } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";

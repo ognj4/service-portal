@@ -1,6 +1,6 @@
 "use client";
-// Polje "Compatible with" u listi delova: tekst se menja na licu mesta i čuva kad polje izgubi fokus
-// (ili na Ctrl+Enter), bez otvaranja dela.
+// "Compatible with" field in the parts list: the text is edited in place and saved when the field loses focus
+// (or on Ctrl+Enter), without opening the part.
 import { useState, useTransition } from "react";
 import { useT } from "@/lib/i18n/client";
 import { inputClass } from "./document-form";
@@ -11,7 +11,7 @@ export function CompatibleWithCell({
   save,
 }: {
   value: string | null;
-  /** Šifra dela, za čitače ekrana. */
+  /** Part number, for screen readers. */
   label: string;
   save: (text: string) => Promise<{ error?: string; value?: string | null }>;
 }) {

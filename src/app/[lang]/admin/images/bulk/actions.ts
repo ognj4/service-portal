@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za masovni upload slika: plan (šta ide gde), upload jedne po jedne slike i,
-// u režimu zamene, uklanjanje starih slika uređaja tek kad su sve nove slike tog uređaja uploadovane.
+// Server Actions for bulk image upload: the plan (what goes where), uploading images one by one and,
+// in replace mode, removing old device images only after all new images of that device are uploaded.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -12,7 +12,7 @@ import { releaseFile, storeImage } from "@/lib/storage/files";
 
 const MAX_FILES = 2000;
 
-/** Plan za izabrane fajlove: uređaj ili deo za svaki fajl po šifri iz naziva. */
+/** Plan for the chosen files: a device or part for each file, by the code in its name. */
 export async function planBulkImages(input: { files: ImageFile[]; replace: boolean }): Promise<{ rows?: PlanRow[]; error?: string }> {
   await requireAdmin();
   const files = Array.isArray(input.files) ? input.files : [];
@@ -42,8 +42,8 @@ export async function planBulkImages(input: { files: ImageFile[]; replace: boole
 }
 
 /**
- * Upload jedne slike na uređaj (dodaje se na kraj galerije) ili na deo (zamenjuje sliku dela).
- * Slike istog uređaja klijent šalje redom, jednu po jednu, pa redosled ostaje kao u planu.
+ * Uploads one image to a device (added at the end of the gallery) or to a part (replaces the part image).
+ * The client sends images of the same device in order, one by one, so the order stays as in the plan.
  */
 export async function uploadBulkImage(formData: FormData): Promise<{ imageId?: string; skipped?: string; error?: string }> {
   const actor = await requireAdmin();
@@ -108,8 +108,8 @@ export async function uploadBulkImage(formData: FormData): Promise<{ imageId?: s
 }
 
 /**
- * Zamena: uređaj zadržava samo nove slike (keepIds, ovim redom), prva je glavna.
- * Klijent ovo zove tek kad su sve nove slike uređaja uspešno uploadovane.
+ * Replace: the device keeps only the new images (keepIds, in this order), the first is the main one.
+ * The client calls this only after all new images of the device are uploaded.
  */
 export async function keepOnlyProductImages(productId: string, keepIds: string[]): Promise<{ removed?: number; error?: string }> {
   const actor = await requireAdmin();

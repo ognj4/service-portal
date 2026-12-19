@@ -1,7 +1,7 @@
 "use client";
-// GET forma filtera koja u adresu upisuje samo popunjena polja (/parts?brand=villager,
-// a ne /parts?q=&brand=villager&category=). Isto ime može više puta (više štikliranih opcija).
-// Bez JavaScripta radi kao obična forma.
+// GET filter form that puts only filled-in fields into the URL (/parts?brand=villager,
+// not /parts?q=&brand=villager&category=). The same name can appear several times (several checked options).
+// Without JavaScript it works as a normal form.
 import type { ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 

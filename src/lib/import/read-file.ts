@@ -1,4 +1,4 @@
-// Čitanje fajla za uvoz (Excel .xlsx ili CSV) u listove sa redovima teksta.
+// Reads an import file (Excel .xlsx or CSV) into sheets with rows of text.
 import "server-only";
 import ExcelJS from "exceljs";
 import { decodeText, parseCsv } from "./csv";
@@ -7,7 +7,7 @@ import type { Sheet } from "./plan";
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 50_000;
 
-/** Vrednost ćelije kao tekst. Brojevi bez formata (0012 ostaje samo ako je ćelija tekst). */
+/** Cell value as text. Numbers without formatting (0012 stays only if the cell is text). */
 function cellText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
@@ -42,7 +42,7 @@ export async function readImportFile(name: string, bytes: Uint8Array): Promise<S
     .map((ws) => {
       const rows: Sheet["rows"] = [];
       ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-        const values = row.values as ExcelJS.CellValue[]; // indeks 1 = kolona A
+        const values = row.values as ExcelJS.CellValue[]; // index 1 = column A
         const cells: string[] = [];
         for (let i = 1; i < values.length; i++) cells.push(cellText(values[i]).trim());
         rows.push({ row: rowNumber, cells });
@@ -51,5 +51,5 @@ export async function readImportFile(name: string, bytes: Uint8Array): Promise<S
     });
 }
 
-/** Greška koju korisnik treba da vidi (pogrešan ili prevelik fajl). */
+/** An error the user should see (wrong or too large file). */
 export class ImportFileError extends Error {}

@@ -1,6 +1,6 @@
-// Vrste listova u fajlu za uvoz i njihove kolone. Kolone se prepoznaju po nazivu u prvom redu,
-// bez obzira na velika/mala slova, razmake i kvačice, a prihvataju se i srpski nazivi.
-// Čiste funkcije, bez baze.
+// Sheet types in the import file and their columns. Columns are recognized by the name in the first row,
+// ignoring case, spaces and accents, and Serbian names are accepted too.
+// Pure functions, no database.
 
 export type ImportKind = "brands" | "categories" | "products" | "parts" | "productParts" | "webshopCodes";
 
@@ -26,7 +26,7 @@ const partNumber: ColumnDef = {
 
 const description: ColumnDef = { key: "description", label: "Description", aliases: ["opis"], help: "" };
 
-/** Prevodi polja na engleski i slovenački: kolone "Name EN" i "Name SI" (prihvataju se i "naziv_en", "name_sl"...). */
+/** Field translations to English and Slovenian: "Name EN" and "Name SI" columns ("naziv_en", "name_sl"... work too). */
 function translations(key: string, label: string, aliases: string[]): ColumnDef[] {
   const names = [label, key, ...aliases];
   return [
@@ -48,10 +48,10 @@ function translations(key: string, label: string, aliases: string[]): ColumnDef[
 const nameTranslations = translations("name", "Name", ["naziv"]);
 const descriptionTranslations = translations("description", "Description", ["opis"]);
 const order: ColumnDef = { key: "sortOrder", label: "Order", aliases: ["sort order", "redosled"], help: "Whole number; smaller is shown first. 0 if empty." };
-/** Ključ kolone sa šifrom dela na webshopu: "webshop:rs" za "Code RS", "webshop:<naziv>" za "Code <naziv webshopa>". */
+/** Key of the webshop part number column: "webshop:rs" for "Code RS", "webshop:<name>" for "Code <webshop name>". */
 export const WEBSHOP_KEY = "webshop:";
 
-/** Zemlje za kolone "Code RS", "Code BA", "Code SI" (listovi Parts i Product parts). */
+/** Countries for the "Code RS", "Code BA", "Code SI" columns (Parts and Product parts sheets). */
 export const WEBSHOP_COUNTRIES = ["RS", "BA", "SI"];
 
 const webshopCodeColumns: ColumnDef[] = WEBSHOP_COUNTRIES.map((country) => ({
@@ -75,7 +75,7 @@ const oemManufacturerColumn: ColumnDef = {
   help: 'Manufacturer of the part. Empty = keep the current value; "-" clears it.',
 };
 
-/** Kompatibilni uređaji dela (listovi Parts i Product parts): slobodan tekst, upisuje se u deo. */
+/** Compatible devices of a part (Parts and Product parts sheets): free text, saved on the part. */
 const compatibleColumn: ColumnDef = {
   key: "compatibleWith",
   label: "Compatible with",
@@ -95,7 +95,7 @@ const compatibleColumn: ColumnDef = {
   help: 'Free text: the devices this part fits, also old machines that are not in the portal (e.g. "VTB 850, VTB 950, K-12"). Empty = keep the current text; "-" clears it.',
 };
 
-/** Kategorija dela iz stabla "Part categories" (samo list Parts). */
+/** Part category from the "Part categories" tree (Parts sheet only). */
 const partCategoryColumn: ColumnDef = {
   key: "partCategory",
   label: "Part category",
@@ -105,7 +105,7 @@ const partCategoryColumn: ColumnDef = {
 
 const recordStatus: ColumnDef = { key: "status", label: "Status", aliases: [], help: "Active or Archived (hidden from users). Active if empty." };
 
-/** Kolone lista Product parts koje se upisuju u sam deo. */
+/** Product parts sheet columns that are saved on the part itself. */
 const SAVED_ON_PART = "Saved on the part itself, so it applies to every product that uses the part.";
 
 export const KINDS: KindDef[] = [
@@ -244,10 +244,10 @@ export const KINDS: KindDef[] = [
 
 export const KIND_BY_NAME = Object.fromEntries(KINDS.map((k) => [k.kind, k])) as Record<ImportKind, KindDef>;
 
-/** Listovi koji se uvek preskaču (uputstvo u šablonu). */
+/** Sheets that are always skipped (instructions in the template). */
 const IGNORED_SHEETS = ["instructions", "uputstvo", "readme", "help"];
 
-/** "Šifra dela" → "sifradela": mala slova, bez kvačica, razmaka i znakova. */
+/** "Šifra dela" → "sifradela": lower case, no accents, spaces or symbols. */
 export function normalizeHeader(value: string): string {
   return value
     .normalize("NFD")
@@ -261,7 +261,7 @@ export function isIgnoredSheet(name: string): boolean {
   return IGNORED_SHEETS.includes(normalizeHeader(name));
 }
 
-/** Za svaku kolonu lista: ključ polja ili null ako kolona nije prepoznata. */
+/** For each column of the sheet: the field key, or null if the column isn't recognized. */
 export function mapHeaders(kind: ImportKind, headers: string[]): (string | null)[] {
   const lookup = new Map<string, string>();
   for (const column of KIND_BY_NAME[kind].columns) {
@@ -280,8 +280,8 @@ export function mapHeaders(kind: ImportKind, headers: string[]): (string | null)
 }
 
 /**
- * Vrsta lista: prvo po nazivu lista (kao u šablonu), a ako naziv nije poznat, po kolonama.
- * null: list nije prepoznat.
+ * Sheet type: first by sheet name (as in the template), and if the name isn't known, by its columns.
+ * null: the sheet wasn't recognized.
  */
 export function detectKind(sheetName: string, headers: string[]): ImportKind | null {
   const byName = KINDS.find((k) => k.sheetAliases.some((alias) => normalizeHeader(alias) === normalizeHeader(sheetName)));

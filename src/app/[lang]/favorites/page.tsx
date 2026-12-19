@@ -1,4 +1,4 @@
-// Omiljeni uređaji prijavljenog korisnika.
+// Favorite devices of the signed-in user.
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { ProductList } from "@/components/catalog/product-list";

@@ -5,7 +5,7 @@ const valid = {
   firstName: " Pera ",
   lastName: "Perić",
   companyName: "Servis DOO",
-  countryId: "abc",
+  language: "sr",
   email: "Pera@Example.com",
   username: "Pera.Peric",
   password: "dobralozinka1",
@@ -18,6 +18,11 @@ describe("RegisterSchema", () => {
     expect(result.firstName).toBe("Pera");
     expect(result.email).toBe("pera@example.com");
     expect(result.username).toBe("pera.peric");
+  });
+
+  it("accepts an empty company and rejects an unknown language", () => {
+    expect(RegisterSchema.parse({ ...valid, companyName: "  " }).companyName).toBeNull();
+    expect(RegisterSchema.safeParse({ ...valid, language: "de" }).success).toBe(false);
   });
 
   it("odbija kratku lozinku i lozinke koje se ne poklapaju", () => {

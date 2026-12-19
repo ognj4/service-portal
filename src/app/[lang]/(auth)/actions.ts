@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za prijavu, registraciju, promenu lozinke i odjavu.
-// Izvršavaju se samo na serveru; browser šalje formu, a dobija nazad FormState.
+// Server Actions for sign-in, registration, password change and sign-out.
+// They run only on the server; the browser sends the form and gets a FormState back.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, isLocale, localeForCountry } from "@/lib/i18n/config";
@@ -40,17 +40,17 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     select: { id: true, passwordHash: true, status: true, mustChangePassword: true, language: true, country: { select: { code: true } } },
   });
   const ipAddress = await clientIp();
-  // Previše pogrešnih pokušaja za ovaj nalog ili sa ove adrese: čeka se, lozinka se i ne proverava.
+  // Too many failed attempts for this account or from this address: wait, the password isn't even checked.
   if (await loginBlocked(user?.id ?? null, ipAddress)) {
     return { message: "Too many failed sign-in attempts. Try again in 15 minutes.", values };
   }
-  // Proveravamo lozinku i kad korisnik ne postoji, da odgovor traje isto.
+  // We check the password even when the user doesn't exist, so the response takes the same time.
   const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
 
   if (!user || !passwordOk) {
-    // Beležimo i nepostojeća imena (bez ID-ja), da bi se brojali pokušaji sa iste adrese.
+    // We also log unknown usernames (without an ID), so attempts from the same address are counted.
     await writeAudit({ action: "LOGIN_FAILED", entityType: "User", entityId: user?.id ?? null, ipAddress });
-    // Ista poruka za pogrešno ime i pogrešnu lozinku: ne otkrivamo koja imena postoje.
+    // Same message for a wrong username and a wrong password: we don't reveal which usernames exist.
     return { message: "Invalid username or password.", values };
   }
   if (user.status === "PENDING") {
@@ -61,11 +61,11 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
 
   await createSession(user.id);
-  // Jezik sajta: onaj koji je korisnik izabrao ranije, inače po njegovoj zemlji.
-  // Ako ga nikad nije birao na nalogu, važi izbor sa stranice za prijavu, pa tek onda zemlja.
+  // Site language: the one saved on the account. Older accounts without one get the language
+  // picked on the sign-in page, and only then the language of their country.
   const cookieStore = await cookies();
   const chosen = cookieStore.get(LOCALE_COOKIE)?.value;
-  const language = isLocale(user.language) ? user.language : isLocale(chosen) ? chosen : localeForCountry(user.country.code);
+  const language = isLocale(user.language) ? user.language : isLocale(chosen) ? chosen : localeForCountry(user.country?.code);
   cookieStore.set(LOCALE_COOKIE, language, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await writeAudit({ action: "LOGIN", entityType: "User", entityId: user.id, actorId: user.id, ipAddress });
@@ -77,7 +77,7 @@ const REGISTER_FIELDS = [
   "firstName",
   "lastName",
   "companyName",
-  "countryId",
+  "language",
   "email",
   "username",
 ] as const;
@@ -95,13 +95,8 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   if (!parsed.success) {
     return { errors: fieldErrors(parsed.error), values };
   }
-  const { firstName, lastName, companyName, countryId, email, username, password } = parsed.data;
-  const data = { firstName, lastName, companyName, countryId, email, username };
-
-  const country = await db.country.findUnique({ where: { id: data.countryId } });
-  if (!country) {
-    return { errors: { countryId: ["Select a country."] }, values };
-  }
+  const { firstName, lastName, companyName, language, email, username, password } = parsed.data;
+  const data = { firstName, lastName, companyName, language, email, username };
 
   const existing = await db.user.findMany({
     where: { OR: [{ username: data.username }, { email: data.email }] },
@@ -122,9 +117,11 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   }
 
   const user = await db.user.create({
-    data: { ...data, passwordHash: await hashPassword(password) }, // status je PENDING (podrazumevano)
+    data: { ...data, passwordHash: await hashPassword(password) }, // status is PENDING by default
     select: { id: true, username: true },
   });
+  // Show the rest of the site in the language they picked right away.
+  (await cookies()).set(LOCALE_COOKIE, language, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
   await writeAudit({
     action: "REGISTER",
     entityType: "User",
@@ -164,7 +161,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     where: { id: current.id },
     data: { passwordHash: await hashPassword(parsed.data.newPassword), mustChangePassword: false },
   });
-  // Nova lozinka odjavljuje sve ostale uređaje; ovaj ostaje prijavljen.
+  // A new password signs out all other devices; this one stays signed in.
   await deleteOtherSessions(current.id);
   await writeAudit({
     action: "PASSWORD_CHANGE",
@@ -174,7 +171,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     ipAddress: await clientIp(),
   });
 
-  // Privremena lozinka: korisnik tek sada ulazi u portal. Inače ostaje na profilu uz poruku.
+  // Temporary password: the user only now gets into the portal. Otherwise they stay on the profile with a message.
   if (current.mustChangePassword) redirect("/");
   return { success: true, message: "Password changed. Other devices were signed out." };
 }
@@ -191,5 +188,5 @@ export async function logout(): Promise<void> {
       ipAddress: await clientIp(),
     });
   }
-  redirect("/login");
+  redirect("/"); // back to the site as a visitor
 }

@@ -1,8 +1,8 @@
 "use server";
-// Server Actions za dokumente: novi dokument sa prvom verzijom, izmena podataka, nove verzije,
-// objava, veze sa uređajima i brisanje. Svaka akcija sama proverava ulogu.
-// Serviser (TECHNICIAN) pravi nove dokumente (objavljene odmah, interne) i menja i briše samo svoje;
-// objavu i vidljivost menja samo admin.
+// Server Actions for documents: new document with its first version, editing details, new versions,
+// publishing, device links and deleting. Each action checks the role itself.
+// A technician (TECHNICIAN) creates new documents (published at once, internal) and edits and deletes only their own;
+// only admins change publishing and visibility.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -28,8 +28,8 @@ function documentPath(id: string) {
 }
 
 /**
- * Prijavljeni korisnik koji sme da menja ovaj dokument (admin, ili serviser koji ga je napravio).
- * null ako dokument ne postoji ili nije njegov.
+ * The signed-in user who may edit this document (an admin, or the technician who created it).
+ * null if the document doesn't exist or isn't theirs.
  */
 async function editor(id: string) {
   const actor = await requireContributor();
@@ -37,7 +37,7 @@ async function editor(id: string) {
   return document && canEditContent(actor, document.createdById) ? actor : null;
 }
 
-/** Fajl iz forme, proveren po sadržaju. */
+/** File from the form, checked by its content. */
 async function readDocumentFile(formData: FormData): Promise<File | { error: string }> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a PDF or Word (DOCX) file." };
@@ -46,10 +46,10 @@ async function readDocumentFile(formData: FormData): Promise<File | { error: str
   return error ? { error } : file;
 }
 
-/** Novi dokument sa prvom verzijom fajla. Ako je otvoren sa stranice uređaja, odmah se veže za njega. */
+/** New document with its first file version. If opened from a device page, it is linked to that device right away. */
 export async function createDocument(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireContributor();
-  // Serviser objavljuje odmah, ali samo interno (zaposleni i serviseri); admin kasnije proverava.
+  // Technicians publish right away, but only internally (employees and technicians); an admin checks later.
   const technician = !canAccessAdmin(actor.role);
   const values = documentFormValues(formData, [...DOCUMENT_FIELDS, ...VERSION_FIELDS, "productId"]);
 
@@ -98,7 +98,7 @@ export async function createDocument(_prev: FormState, formData: FormData): Prom
   redirect(documentPath(document.id));
 }
 
-/** Izmena podataka dokumenta (naziv, vrsta, jezici...). Fajl se menja novom verzijom. */
+/** Edit document details (title, type, languages...). The file changes through a new version. */
 export async function updateDocument(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await editor(id);
   const values = documentFormValues(formData, DOCUMENT_FIELDS);
@@ -110,7 +110,7 @@ export async function updateDocument(id: string, _prev: FormState, formData: For
   const type = await db.documentType.findUnique({ where: { id: parsed.data.typeId }, select: { id: true } });
   if (!type) return { errors: { typeId: ["Select a document type."] }, values };
 
-  // Vidljivost menja samo admin.
+  // Only admins change visibility.
   const { visibility, ...data } = parsed.data;
   const after = await db.document.update({
     where: { id },
@@ -130,7 +130,7 @@ export async function updateDocument(id: string, _prev: FormState, formData: For
   return { success: true, message: "Saved.", values };
 }
 
-/** Nova verzija fajla. Stara verzija ostaje sačuvana (korisnici je vide kao zastarelu). */
+/** New file version. The old version stays saved (users see it as outdated). */
 export async function addDocumentVersion(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await editor(id);
   const values = formValues(formData, VERSION_FIELDS);
@@ -182,8 +182,8 @@ export async function setDocumentStatus(id: string, status: PublishStatus): Prom
 export type LinkState = { error?: string; success?: string };
 
 /**
- * Veza sa uređajem. Vrednost iz liste je "<productId>" (sve revizije)
- * ili "<productId>:<revisionId>" (samo ta revizija).
+ * Link to a device. The value from the list is "<productId>" (all revisions)
+ * or "<productId>:<revisionId>" (that revision only).
  */
 export async function addDocumentLink(id: string, _prev: LinkState, formData: FormData): Promise<LinkState> {
   const actor = await editor(id);
@@ -191,7 +191,7 @@ export async function addDocumentLink(id: string, _prev: LinkState, formData: Fo
   const [productId, revisionId = null] = String(formData.get("target") ?? "").split(":");
   if (!productId) return { error: "Select a device." };
 
-  // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+  // Technicians link only to devices everyone can see (not drafts).
   const product = await db.productModel.findFirst({
     where: { id: productId, ...(canAccessAdmin(actor.role) ? {} : PUBLIC_PRODUCT) },
     select: { id: true, name: true, revisions: { select: { id: true, label: true } } },
@@ -240,13 +240,13 @@ export async function removeDocumentLink(linkId: string): Promise<void> {
   revalidatePath(`/admin/products/${link.productModelId}`);
 }
 
-/** Brisanje dokumenta sa svim verzijama. Fajlovi se brišu ako ih ništa drugo ne koristi. */
+/** Deletes the document with all its versions. Files are deleted if nothing else uses them. */
 export async function deleteDocument(id: string): Promise<{ error?: string }> {
   await removeDocument(id);
   redirect("/admin/documents");
 }
 
-/** Brisanje iz liste dokumenata: lista ostaje otvorena (sa filterima). */
+/** Delete from the document list: the list stays open (with its filters). */
 export async function deleteDocumentFromList(id: string): Promise<{ error?: string }> {
   return removeDocument(id);
 }

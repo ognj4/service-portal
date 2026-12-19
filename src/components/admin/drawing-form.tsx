@@ -1,5 +1,5 @@
 "use client";
-// Forma crteža: naziv, revizija i SVG fajl. Ista forma za novi crtež i za izmenu.
+// Drawing form: title, revision and SVG file. The same form for a new drawing and for editing.
 import { useActionState, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,7 @@ export function DrawingForm({
     {},
   );
   const errors = state.errors ?? {};
-  // Novi crtež je posle uspeha prazan; izmena zadržava ono što je sačuvano.
+  // A new drawing is empty after success; editing keeps what was saved.
   const values = (!state.success || initial ? state.values : undefined) ?? {
     title: initial?.title ?? "",
     revisionId: initial?.revisionId ?? "",

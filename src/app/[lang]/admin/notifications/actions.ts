@@ -1,8 +1,8 @@
 "use server";
-// Server Actions za obaveštenja: obavesti korisnike o servisnoj informaciji ili novoj verziji
-// dokumenta, napiši ručno obaveštenje (serviser: samo serviserima ili zaposlenima i serviserima),
-// obriši ga, i ponovo pošalji mejlove koji čekaju ili nisu uspeli.
-// Serviser radi samo sa svojim stavkama i svojim obaveštenjima; admin sa svima.
+// Server Actions for notifications: notify users about service info or a new document version,
+// write a notification by hand (technicians: only to technicians, or to employees and technicians),
+// delete it, and resend emails that are waiting or failed.
+// Technicians work only with their own items and notifications; admins with all of them.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -55,7 +55,7 @@ export async function notifyServiceInfo(id: string): Promise<void> {
   await created(notification, actor.id, [`/admin/service-info/${id}`]);
 }
 
-/** Obaveštenje o trenutnoj verziji dokumenta (nov dokument ili nova verzija). */
+/** Notification about the current version of a document (new document or new version). */
 export async function notifyDocumentVersion(documentId: string): Promise<void> {
   const actor = await requireContributor();
   const document = await db.document.findUnique({
@@ -83,7 +83,7 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
     audience: audienceForVisibility(document.visibility),
     title: isNew ? `New document: ${document.title}` : `New version of ${document.title}: ${version.versionLabel}`,
     message: shorten(isNew ? document.description : (version.notes ?? document.description)),
-    // Dokument nema svoju stranicu: vodimo na prvi uređaj za koji je vezan.
+    // A document has no page of its own: we link to the first device it is linked to.
     url: document.links[0] ? productPath(document.links[0].productModel) : "/",
     documentVersionId: version.id,
     createdById: actor.id,
@@ -91,7 +91,7 @@ export async function notifyDocumentVersion(documentId: string): Promise<void> {
   await created(notification, actor.id, [`/admin/documents/${documentId}`]);
 }
 
-/** Ponovo šalje mejlove koji čekaju, a sa retryFailed i one koji nisu uspeli. */
+/** Resends emails that are waiting, and with retryFailed also the ones that failed. */
 export async function resendEmails(notificationId: string, retryFailed: boolean, path: string): Promise<void> {
   const actor = await requireContributor();
   const notification = await db.notification.findUnique({ where: { id: notificationId }, select: { createdById: true } });
@@ -116,9 +116,9 @@ const MessageSchema = z.object({
 });
 
 /**
- * Ručno obaveštenje (npr. serviser javlja ostalim serviserima da se motor kvari na traktoru).
- * Objavljuje se odmah: u portalu i mejlom. Serviser bira samo serviseri, ili zaposleni i serviseri;
- * admin može i svima.
+ * Hand-written notification (e.g. a technician tells other technicians that an engine keeps failing on a tractor).
+ * Published right away, in the portal and by email. Technicians choose technicians only, or employees and technicians;
+ * admins can also send to everyone.
  */
 export async function createMessage(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireContributor();
@@ -140,7 +140,7 @@ export async function createMessage(_prev: FormState, formData: FormData): Promi
   redirect("/admin/notifications");
 }
 
-/** Brisanje obaveštenja (i njegovih mejlova koji još nisu poslati). Serviser briše samo svoja. */
+/** Deletes a notification (and its emails that haven't been sent yet). Technicians delete only their own. */
 export async function deleteNotification(id: string): Promise<{ error?: string }> {
   const actor = await requireContributor();
   const notification = await db.notification.findUnique({ where: { id }, select: { title: true, kind: true, createdById: true } });

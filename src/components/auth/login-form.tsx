@@ -1,6 +1,6 @@
 "use client";
-// useActionState šalje formu Server Action-u i čuva ono što vrati (greške, poruku).
-// `pending` je true dok server radi, pa dugme ne može da se pritisne dva puta.
+// useActionState sends the form to the Server Action and keeps what it returns (errors, message).
+// `pending` is true while the server works, so the button can't be pressed twice.
 import { useActionState } from "react";
 import Link from "next/link";
 import { login } from "@/app/[lang]/(auth)/actions";
@@ -43,6 +43,11 @@ export function LoginForm() {
       </p>
       <p className="text-center text-sm text-muted-foreground">
         {t("Forgot your password? Contact an administrator to reset it.")}
+      </p>
+      <p className="text-center text-sm">
+        <Link href="/" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          {t("Browse without signing in")}
+        </Link>
       </p>
     </form>
   );

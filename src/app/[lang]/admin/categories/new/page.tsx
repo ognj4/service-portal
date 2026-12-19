@@ -8,9 +8,9 @@ import { getT, pageMetadata } from "@/lib/i18n/server";
 
 export const generateMetadata = () => pageMetadata("New category", "Admin");
 
-// Nova kategorija na vrhu stabla jednog brenda (npr. Villager → Power tools).
-// "+ Category" kod brenda otvara ?brand=<id>, pa je brend već izabran.
-// Podkategorija ima svoju stranicu: /admin/categories/<roditelj>/new.
+// New top-level category in a brand's tree (e.g. Villager → Power tools).
+// "+ Category" next to a brand opens ?brand=<id>, so the brand is already chosen.
+// A subcategory has its own page: /admin/categories/<parent>/new.
 export default async function NewCategoryPage(props: PageProps<"/[lang]/admin/categories/new">) {
   const t = await getT();
   return (

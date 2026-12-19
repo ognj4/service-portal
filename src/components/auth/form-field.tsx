@@ -1,6 +1,6 @@
 "use client";
-// Jedno polje forme: natpis, unos i greška ispod (ako je server vratio grešku za to polje).
-// Poruke sa servera su engleski tekst iz kataloga, pa se ovde prevode (t.raw).
+// One form field: label, input and the error below (if the server returned one for this field).
+// Server messages are English text from the catalog, so they are translated here (t.raw).
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";

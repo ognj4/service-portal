@@ -1,9 +1,10 @@
-// Zaglavlje za prijavljene korisnike: logo levo, pretraga u sredini, meni, jezik i profil desno.
-// Od širine xl linkovi stoje u zaglavlju, a krug sa inicijalima otvara meni sa profilom i odjavom.
-// Ispod xl (telefon, uži prozor) ostaju samo pretraga, zvonce i dugme ☰ koje otvara bočni panel
-// sa svim linkovima, jezikom, profilom i odjavom (zaglavlje se tako nikad ne skroluje u stranu).
-// Početna i /search imaju veliko polje za pretragu, pa tamo zaglavlje ide bez nje (search={false}).
-// Deo sa korisnikom čita sesiju, pa je u Suspense (ostatak zaglavlja se prikaže odmah).
+// Site header: logo on the left, search in the middle, menu, language and profile on the right.
+// From xl width up the links sit in the header, and the circle with initials opens a menu with
+// profile and sign-out. Below xl (phones, narrow windows) only search, the bell and a ☰ button stay;
+// ☰ opens a side panel with all links, language, profile and sign-out, so the header never scrolls sideways.
+// Visitors (not signed in) get News, the language button and a Sign in button.
+// The home page and /search have a big search box, so there the header has none (search={false}).
+// The user part reads the session, so it is in Suspense (the rest of the header shows right away).
 import { Suspense } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
@@ -43,9 +44,9 @@ export function SiteHeader({ search = true }: { search?: boolean }) {
 
 async function UserMenu() {
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user) return <VisitorMenu />;
   const [unread, t] = await Promise.all([unreadNotificationCount(user), getT()]);
-  // Admin vidi ceo admin panel; serviser samo svoje objave (servisne informacije, dokumenti, obaveštenja).
+  // Admins see the whole admin panel; technicians only their own posts (service info, documents, notifications).
   const panel = canAccessAdmin(user.role)
     ? { href: "/admin", label: t("Admin") }
     : canContribute(user.role)
@@ -94,6 +95,21 @@ async function UserMenu() {
       <Suspense>
         <MobileMenu user={headerUser} panel={panel} unread={unread} />
       </Suspense>
+    </>
+  );
+}
+
+async function VisitorMenu() {
+  const t = await getT();
+  return (
+    <>
+      <Button variant="ghost" size="sm" className={cn(NAV_BUTTON, "hidden sm:inline-flex")} asChild>
+        <Link href="/news">{t("News")}</Link>
+      </Button>
+      <LanguageButton />
+      <Button size="sm" asChild>
+        <Link href="/login">{t("Sign in")}</Link>
+      </Button>
     </>
   );
 }

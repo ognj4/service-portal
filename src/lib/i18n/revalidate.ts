@@ -1,5 +1,5 @@
-// revalidatePath za sve jezike: stranice su stvarno na /sr/..., /en/... i /sl/...
-// (proxy dodaje jezik u adresu), pa "/admin/products" mora da se osveži u sve tri verzije.
+// revalidatePath for all languages: pages really live at /sr/..., /en/... and /sl/...
+// (the proxy adds the language to the URL), so "/admin/products" has to be refreshed in all three.
 import { revalidatePath as nextRevalidatePath } from "next/cache";
 import { LOCALES } from "./config";
 

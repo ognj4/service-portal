@@ -1,4 +1,4 @@
-// Deo admin stranice: obavesti korisnike (u portalu i mejlom) i status slanja mejlova.
+// Part of an admin page: notify users (in the portal and by email) and email sending status.
 import { db } from "@/lib/db";
 import { emailConfigured, emailRecipientsWhere, emailStats } from "@/lib/notifications/notifications";
 import type { NotificationAudience } from "@/generated/prisma/enums";
@@ -17,15 +17,15 @@ export async function NotificationPanel({
   path,
   what,
 }: {
-  /** Postojeće obaveštenje za ovaj događaj, ako ga ima. */
+  /** Existing notification for this event, if there is one. */
   notificationId: string | null;
   published: boolean;
-  /** Kome ide: interna stavka samo zaposlenima i serviserima (audienceForVisibility). */
+  /** Who it goes to: an internal item only to employees and technicians (audienceForVisibility). */
   audience: NotificationAudience;
   notifyAction: () => Promise<void>;
-  /** Admin stranica koju treba osvežiti posle slanja. */
+  /** Admin page to refresh after sending. */
   path: string;
-  /** Šta se najavljuje, npr. "this service info" ili "version 2.0". */
+  /** What is announced, e.g. "this service info" or "version 2.0". */
   what: string;
 }) {
   const t = await getT();

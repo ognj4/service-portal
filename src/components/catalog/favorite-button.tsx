@@ -1,5 +1,5 @@
 "use client";
-// Dugme "Favorite" na stranici uređaja. Menja se odmah, a server se ažurira u pozadini.
+// "Favorite" button on the device page. It changes right away and the server updates in the background.
 import { useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { setFavorite } from "@/app/[lang]/favorites/actions";

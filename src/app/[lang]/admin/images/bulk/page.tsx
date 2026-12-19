@@ -1,4 +1,4 @@
-// Masovni upload slika: stotine slika odjednom, portal ih po šifri iz naziva fajla dodeli uređajima i delovima.
+// Bulk image upload: hundreds of images at once; the portal assigns them to devices and parts by the code in the file name.
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";

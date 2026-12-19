@@ -1,6 +1,6 @@
-// Pregled brenda i njegovih kategorija: /brands/villager, /brands/villager/garden-tools/cultivators.
-// Prikazuju se samo kategorije u kojima ima objavljenih uređaja.
-// Lista uređaja u kategoriji ima filtere po specifikaciji (polja označena "Za filtriranje").
+// Brand and category browsing: /brands/villager, /brands/villager/garden-tools/cultivators.
+// Only categories that have published devices are shown. Open to visitors too.
+// The device list in a category has spec filters (fields marked "Filterable").
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
@@ -11,7 +11,7 @@ import { SearchForm } from "@/components/catalog/search-form";
 import { cn } from "@/lib/utils";
 import { tileGradient } from "@/lib/tile-color";
 import { CategoryTile } from "@/components/catalog/category-tile";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { resolveCategoryPath, visibleChildren } from "@/lib/catalog/browse";
 import { brandCatalog, productsInCategory, specFilterData } from "@/lib/catalog/queries";
 import { ancestorChain } from "@/lib/catalog/attributes";
@@ -38,12 +38,12 @@ export default async function BrowsePage(props: Props) {
 }
 
 async function Browse({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [, t] = await Promise.all([requireUser(), getT()]);
+  const [, t] = await Promise.all([getViewer(), getT()]);
   const { brand: brandSlug, path = [] } = await params;
   const catalog = await brandCatalog(brandSlug);
   if (!catalog) notFound();
   const { brand, categories, visible, productCounts } = catalog;
-  // Brend bez objavljenih uređaja se ne prikazuje (nema ga ni na početnoj).
+  // A brand without published devices is not shown (it isn't on the home page either).
   if (visible.size === 0) notFound();
 
   const slugs = path.map((s) => decodeURIComponent(s));
@@ -54,7 +54,7 @@ async function Browse({ params, searchParams }: Pick<Props, "params" | "searchPa
   const children = visibleChildren(categories, current?.id ?? null, visible);
   const products = current ? await productsInCategory(current.id) : [];
 
-  // Filteri po specifikaciji: tek kad u kategoriji ima bar dva uređaja.
+  // Spec filters: only when the category has at least two devices.
   const filterData =
     current && products.length > 1
       ? await specFilterData(

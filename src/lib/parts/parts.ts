@@ -1,5 +1,5 @@
-// Rezervni delovi: provera unosa iz formi, zamenski delovi i redosled pozicija.
-// Čiste funkcije (bez baze), da bi se lako testirale.
+// Spare parts: form checks, replacement parts and position order.
+// Pure functions (no database), so they are easy to test.
 import * as z from "zod";
 import type { PartStatus } from "@/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -18,7 +18,7 @@ const optionalText = (label: string, max: number) =>
     .max(max, { error: `${label} is too long.` })
     .transform((v) => v || null);
 
-/** Šifra dela: bez razmaka na krajevima, velika slova (pretraga ne zavisi od veličine slova). */
+/** Part number: trimmed, upper case (search doesn't depend on case). */
 export const partNumberSchema = z
   .string()
   .trim()
@@ -32,13 +32,13 @@ export const PartSchema = z.object({
   description: optionalText("Description", 2000),
   oemPartNumber: optionalText("OEM part number", 50),
   oemManufacturer: optionalText("OEM manufacturer", 100),
-  // Uređaji kojima deo odgovara, slobodan tekst (i stare mašine koje nisu u portalu).
+  // Devices the part fits, free text (including old machines that aren't in the portal).
   compatibleWith: optionalText("Compatible with", 2000),
   status: z.enum(["ACTIVE", "DISCONTINUED", "ARCHIVED"], { error: "Select a status." }),
-  // Šifra zamenskog dela; server je pretvara u ID.
+  // Part number of the replacement part; the server turns it into an ID.
   replacementPartNumber: z.string().trim().toUpperCase().max(50, { error: "Part number is too long." }),
   supersessionNote: optionalText("Note", 500),
-  // Kategorija dela (podgrupa) za stranicu "Svi delovi"; prazno = bez kategorije.
+  // Part category (subgroup) for the "All parts" page; empty = no category.
   partCategoryId: z
     .string()
     .trim()
@@ -75,7 +75,7 @@ const quantitySchema = z.coerce
   .min(1, { error: "Quantity must be 1 or more." })
   .max(9999, { error: "Quantity is too large." });
 
-/** Red tabele delova uređaja: pozicija, količina, revizija (prazno = sve) i napomena. */
+/** Device parts table row: position, quantity, revision (empty = all) and note. */
 export const ProductPartRowSchema = z.object({
   position: positionSchema,
   quantity: quantitySchema,
@@ -86,7 +86,7 @@ export const ProductPartRowSchema = z.object({
 
 export const PRODUCT_PART_ROW_FIELDS = ["position", "quantity", "revisionId", "drawingId", "notes"] as const;
 
-/** Novi red: još i šifra dela, a naziv samo ako deo sa tom šifrom još ne postoji. */
+/** New row: also the part number, and a name only if no part with that number exists yet. */
 export const NewProductPartSchema = ProductPartRowSchema.extend({
   partNumber: partNumberSchema,
   name: z.string().trim().max(200, { error: "Name is too long." }),
@@ -95,14 +95,14 @@ export const NewProductPartSchema = ProductPartRowSchema.extend({
 export const NEW_PRODUCT_PART_FIELDS = [...PRODUCT_PART_ROW_FIELDS, "partNumber", "name"] as const;
 
 /**
- * Redovi koji pripadaju crtežu. Ako uređaj ima samo jedan crtež, na njemu su i redovi
- * kojima crtež nije izabran.
+ * Rows that belong to a drawing. If the device has only one drawing, rows with no drawing
+ * selected are on it too.
  */
 export function rowsForDrawing<R extends { drawingId: string | null }>(rows: R[], drawingId: string, drawingCount: number): R[] {
   return rows.filter((row) => row.drawingId === drawingId || (drawingCount === 1 && row.drawingId === null));
 }
 
-/** Redovi koji važe za izabranu reviziju: oni bez revizije i oni baš za nju. Bez izbora: svi. */
+/** Rows for the selected revision: those without a revision and those for exactly that one. Nothing selected: all. */
 export function rowsForRevision<R extends { productRevisionId: string | null }>(rows: R[], revisionId: string | null): R[] {
   if (!revisionId) return rows;
   return rows.filter((row) => row.productRevisionId === null || row.productRevisionId === revisionId);
@@ -111,8 +111,8 @@ export function rowsForRevision<R extends { productRevisionId: string | null }>(
 type Superseded = { id: string; replacedById: string | null };
 
 /**
- * Da li deo sme da dobije ovaj zamenski deo. Ne sme sam sebe, ni deo koji je (preko lanca
- * zamena) već zamenjen njime: to bi napravilo krug A → B → A.
+ * Whether a part can get this replacement part. Not itself, and not a part that is (through a chain
+ * of replacements) already replaced by it: that would make a loop A → B → A.
  */
 export function canReplace(parts: Superseded[], partId: string, replacementId: string): boolean {
   if (partId === replacementId) return false;
@@ -127,7 +127,7 @@ export function canReplace(parts: Superseded[], partId: string, replacementId: s
   return true;
 }
 
-/** Redosled pozicija kao na crtežu: 2, 10, 10a, 11 (brojevi po vrednosti, ne kao tekst). */
+/** Position order as on the drawing: 2, 10, 10a, 11 (numbers by value, not as text). */
 export function comparePositions(a: string, b: string): number {
   return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
 }

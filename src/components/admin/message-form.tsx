@@ -1,5 +1,5 @@
 "use client";
-// Forma ručnog obaveštenja: naslov, tekst i kome ide (serviseri, ili zaposleni i serviseri; admin i svima).
+// Hand-written notification form: title, text and audience (technicians, or employees and technicians; admins also everyone).
 import { useActionState } from "react";
 import { Label } from "@/components/ui/label";
 import { FormField, FormMessage } from "@/components/auth/form-field";
@@ -16,7 +16,7 @@ export function MessageForm({
   audiences,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
-  /** Publike koje ovaj korisnik sme da izabere (sendableAudiences). */
+  /** Audiences this user may choose (sendableAudiences). */
   audiences: NotificationAudience[];
 }) {
   const t = useT();

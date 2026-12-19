@@ -1,6 +1,6 @@
-// Uvoz iz Excela/CSV-a: čitanje fajla, stanje baze, plan i izvršenje.
-// Pregled i uvoz rade isto: fajl se čita i proverava iznova, pa se uvozi tačno ono što je
-// pregledano, prema trenutnom stanju baze. Sve izmene idu u jednoj transakciji (sve ili ništa).
+// Import from Excel/CSV: reading the file, database state, plan and execution.
+// Preview and import work the same way: the file is read and checked again, so exactly what was
+// previewed gets imported, against the current database state. All changes run in one transaction (all or nothing).
 import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
@@ -9,7 +9,7 @@ import { partSlugs, productSlugs } from "@/lib/catalog/link-lookup";
 import { NEW_ID_PREFIX, buildPlan, canApply, collectKeys, parseProductPartsSheet, parseSheets, productWebshopCodes, type Change, type Issue, type Options, type Plan, type SheetSummary, type Snapshot } from "./plan";
 import { ImportFileError, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readImportFile } from "./read-file";
 
-/** Ono što ide u browser: pregled bez internih operacija, sa ograničenim brojem redova. */
+/** What goes to the browser: the preview without internal operations, with a limited number of rows. */
 export type ImportPreview = {
   fileName: string;
   sha256: string;
@@ -23,7 +23,7 @@ export type ImportPreview = {
 
 const PREVIEW_LIMIT = 500;
 
-/** Uvoz sa stranice uređaja: samo lista delova tog uređaja. Bez ovoga: ceo fajl, svi listovi. */
+/** Import from a device page: only that device's parts list. Without it: the whole file, all sheets. */
 export type ImportScope = { articleNumber: string };
 
 async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Promise<Snapshot> {
@@ -113,7 +113,7 @@ async function loadSnapshot(articleNumbers: string[], partNumbers: string[]): Pr
     db.partCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, nameSl: true, sortOrder: true, status: true } }),
   ]);
 
-  // Šifre delova su u portalu velikim slovima, ali stariji unosi možda nisu: poredimo velikim.
+  // Part numbers are upper case in the portal, but older entries may not be: compare in upper case.
   const up = (value: string) => value.toUpperCase();
   return {
     brands,
@@ -148,7 +148,7 @@ async function planFile(file: File, options: Options, scope?: ImportScope): Prom
   }
   const keys = collectKeys(parsed);
   const snapshot = await loadSnapshot(keys.articleNumbers, keys.partNumbers);
-  // Kolone "Code RS"... na listovima Parts i Product parts postaju redovi za webshopove.
+  // "Code RS"... columns on the Parts and Product parts sheets become webshop rows.
   const withCodes = productWebshopCodes(parsed, snapshot.webshops);
   issues.push(...withCodes.issues);
   const plan = buildPlan(withCodes.parsed, snapshot, options);
@@ -157,7 +157,7 @@ async function planFile(file: File, options: Options, scope?: ImportScope): Prom
 }
 
 function toPreview(fileName: string, sha256: string, plan: Plan): ImportPreview {
-  // Greške prve, pa upozorenja.
+  // Errors first, then warnings.
   const issues = [...plan.issues].sort((a, b) => (a.level === b.level ? 0 : a.level === "error" ? -1 : 1));
   return {
     fileName,
@@ -177,8 +177,8 @@ export async function previewImport(file: File, options: Options, scope?: Import
 }
 
 /**
- * Uvoz posle potvrde. expectedSha256 je otisak pregledanog fajla: ako je fajl u međuvremenu
- * zamenjen, ne uvozi se ništa. Vraća pregled (ako ne može) ili kratak izveštaj.
+ * Import after confirmation. expectedSha256 is the hash of the previewed file: if the file was
+ * replaced in the meantime, nothing is imported. Returns the preview (if it can't import) or a short report.
  */
 export async function applyImport(
   file: File,
@@ -215,7 +215,7 @@ async function execute(plan: Plan, actorId: string) {
     async (tx) => {
       const partIds = new Map<string, string>();
       const productIds = new Map<string, string>();
-      // Privremeni ID novog brenda ili kategorije → pravi ID posle upisa.
+      // Temporary ID of a new brand or category → real ID after saving.
       const catalogIds = new Map<string, string>();
       const realId = (id: string) => {
         if (!id.startsWith(NEW_ID_PREFIX)) return id;
@@ -224,11 +224,11 @@ async function execute(plan: Plan, actorId: string) {
         return real;
       };
 
-      // Novi uređaj ide na kraj liste kategorije.
+      // A new device goes to the end of the category list.
       const nextOrder = async (categoryId: string) =>
         ((await tx.productCategoryLink.aggregate({ where: { categoryId }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
 
-      // 0. Brendovi i kategorije (roditelj pre podkategorije).
+      // 0. Brands and categories (parent before subcategory).
       for (const { tempId, ...data } of ops.createBrands) {
         const brand = await tx.brand.create({ data, select: { id: true } });
         catalogIds.set(tempId, brand.id);
@@ -243,7 +243,7 @@ async function execute(plan: Plan, actorId: string) {
       }
       for (const u of ops.updateCategories) await tx.category.update({ where: { id: u.id }, data: u.data });
 
-      // 1. Delovi (novi i izmene), pa zamene kad svi postoje.
+      // 1. Parts (new and changed), then replacements once all of them exist.
       if (ops.createParts.length) {
         const slugs = await partSlugs(tx, ops.createParts.map((p) => p.partNumber));
         const created = await tx.sparePart.createManyAndReturn({
@@ -279,7 +279,7 @@ async function execute(plan: Plan, actorId: string) {
         });
       }
 
-      // 2. Uređaji: novi su nacrti, sa glavnom kategorijom.
+      // 2. Devices: new ones are drafts, with a primary category.
       const productSlugList = await productSlugs(tx, ops.createProducts.map((p) => p.articleNumber));
       for (const [i, { categoryId, brandId, ...data }] of ops.createProducts.entries()) {
         const product = await tx.productModel.create({
@@ -325,7 +325,7 @@ async function execute(plan: Plan, actorId: string) {
         return id;
       };
 
-      // 3. Revizije (nacrti) i liste delova.
+      // 3. Revisions (drafts) and parts lists.
       for (const r of ops.createRevisions) {
         await tx.productRevision.create({ data: { productModelId: productId(r.articleNumber), label: r.label } });
       }
@@ -361,7 +361,7 @@ async function execute(plan: Plan, actorId: string) {
         });
       }
 
-      // 4. Šifre na webshopovima.
+      // 4. Webshop part numbers.
       const newLinks = ops.upsertWebshopLinks.filter((l) => !l.exists);
       if (newLinks.length) {
         await tx.partWebshopLink.createMany({

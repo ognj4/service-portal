@@ -1,5 +1,5 @@
 "use client";
-// Vezivanje dokumenta za uređaj: ceo uređaj (sve revizije) ili jedna revizija.
+// Links a document to a device: the whole device (all revisions) or one revision.
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import type { LinkState } from "@/app/[lang]/admin/documents/actions";

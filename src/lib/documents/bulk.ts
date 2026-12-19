@@ -1,10 +1,10 @@
-// Masovni upload dokumenata: predlog podataka iz naziva fajla ili iz Excel tabele i provera
-// pre upisa. Čiste funkcije (bez baze). Predlog je samo predlog: admin ga vidi i menja pre uploada,
-// a dokumenti se prave kao nacrti, pa ih admin objavljuje tek kad ih pregleda.
+// Bulk document upload: suggested data from the file name or an Excel sheet, and checks
+// before saving. Pure functions (no database). A suggestion is only a suggestion: the admin sees and edits it before upload,
+// and documents are created as drafts, so the admin publishes them only after reviewing.
 import { normalizeHeader } from "@/lib/import/columns";
 import { isLanguageCode, LANGUAGES } from "./documents";
 
-/** Jedan red tabele: jedan fajl i podaci za dokument koji će se napraviti od njega. */
+/** One table row: one file and the data for the document made from it. */
 export type BulkRow = {
   fileName: string;
   sha256: string;
@@ -13,7 +13,7 @@ export type BulkRow = {
   languages: string; // "en, sr"
   products: string; // "VTB-850, VTB-900 @ 2022+"
   versionLabel: string;
-  issueDate: string; // YYYY-MM-DD ili prazno
+  issueDate: string; // YYYY-MM-DD or empty
   market: string;
   description: string;
 };
@@ -25,10 +25,10 @@ export type ProductRef = { articleNumber: string; revisionLabel: string | null }
 export type CatalogProduct = { id: string; articleNumber: string; modelDesignation: string; name: string; revisions: { id: string; label: string }[] };
 
 // ---------------------------------------------------------------------------
-// Predlog iz naziva fajla
+// Suggestion from the file name
 // ---------------------------------------------------------------------------
 
-/** "VTB_850-Manual EN.pdf" → " VTB 850 MANUAL EN " (reči odvojene jednim razmakom). */
+/** "VTB_850-Manual EN.pdf" → " VTB 850 MANUAL EN " (words separated by single spaces). */
 function words(text: string): string {
   return ` ${text
     .normalize("NFD")
@@ -40,20 +40,20 @@ function words(text: string): string {
 
 const withoutExtension = (name: string) => name.replace(/\.[^.]+$/, "");
 
-/** Naslov iz naziva fajla: bez nastavka, "_" i "-" postaju razmaci. */
+/** Title from the file name: no extension, "_" and "-" become spaces. */
 export function titleFromFileName(name: string): string {
   return withoutExtension(name).replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) || name;
 }
 
-/** Oznaka verzije iz naziva ("manual_v1.2.pdf" → "1.2"), inače "1.0". */
+/** Version label from the name ("manual_v1.2.pdf" → "1.2"), otherwise "1.0". */
 export function versionFromFileName(name: string): string {
   const match = withoutExtension(name).match(/(?:^|[^a-z])(?:v|ver|rev)[ ._-]?(\d+(?:\.\d+)*)(?![\d])/i);
   return match ? match[1] : "1.0";
 }
 
-/** Jezici iz naziva: reči od dva slova koje su kodovi jezika ("_EN_SR" → en, sr). */
+/** Languages from the name: two-letter words that are language codes ("_EN_SR" → en, sr). */
 export function languagesFromFileName(name: string, skip: string[] = []): string[] {
-  // Reči iz oznaka modela ("CS 1") nisu jezici, pa ih prvo uklanjamo.
+  // Words from model names ("CS 1") are not languages, so we remove them first.
   let text = words(withoutExtension(name));
   for (const phrase of skip) text = text.replace(` ${words(phrase).trim()} `, " ");
   const found = text
@@ -64,21 +64,21 @@ export function languagesFromFileName(name: string, skip: string[] = []): string
   return [...new Set(found)];
 }
 
-/** Uređaji čija se šifra artikla ili oznaka modela pojavljuje u nazivu fajla (kao cele reči). */
+/** Devices whose item code or model name appears in the file name (as whole words). */
 export function productsFromFileName(name: string, products: CatalogProduct[]): CatalogProduct[] {
   const text = words(withoutExtension(name));
   return products.filter((p) =>
     [p.articleNumber, p.modelDesignation].some((value) => {
       const phrase = words(value).trim();
       const joined = phrase.replace(/ /g, "");
-      if (joined.length < 3) return false; // prekratko: previše lažnih pogodaka
-      // "VTB 850" u nazivu fajla može biti napisano i kao "VTB850".
+      if (joined.length < 3) return false; // too short: too many false matches
+      // "VTB 850" can also be written as "VTB850" in the file name.
       return text.includes(` ${phrase} `) || text.includes(` ${joined} `);
     }),
   );
 }
 
-/** Reči koje upućuju na vrstu dokumenta, i na srpskom. Ključ je reč iz naziva vrste. */
+/** Words that hint at the document type, Serbian ones too. The key is a word from the type name. */
 const TYPE_SYNONYMS: Record<string, string[]> = {
   OWNER: ["OWNER", "USER", "UPOTREBU", "KORISNICKO", "INSTRUCTION", "INSTRUCTIONS", "OPERATING", "UPORABO", "NAVODILA"],
   SERVICE: ["SERVICE", "SERVIS", "SERVISNO", "SERVISNI", "REPAIR", "WORKSHOP"],
@@ -90,7 +90,7 @@ const TYPE_SYNONYMS: Record<string, string[]> = {
   BROCHURE: ["BROCHURE", "LEAFLET", "KATALOG", "CATALOGUE", "CATALOG"],
 };
 
-/** Vrsta dokumenta po rečima iz naziva fajla; null ako ništa ne odgovara. */
+/** Document type from the words in the file name; null if nothing matches. */
 export function typeFromFileName(name: string, types: { id: string; name: string }[]): string | null {
   const text = words(withoutExtension(name));
   let best: { id: string; score: number } | null = null;
@@ -101,14 +101,14 @@ export function typeFromFileName(name: string, types: { id: string; name: string
       const synonyms = TYPE_SYNONYMS[word] ?? [word];
       if (synonyms.some((s) => text.includes(` ${s} `))) score += 2;
     }
-    // "manual" ili "uputstvo" bez drugih reči: najverovatnije uputstvo za upotrebu.
+    // "manual" or "uputstvo" with no other words: most likely a user manual.
     if (score === 0 && (text.includes(" MANUAL ") || text.includes(" UPUTSTVO ")) && /owner|user/i.test(type.name)) score = 1;
     if (score > 0 && (!best || score > best.score)) best = { id: type.id, score };
   }
   return best?.id ?? null;
 }
 
-/** Ceo predlog za jedan fajl. */
+/** The full suggestion for one file. */
 export function suggestRow(
   file: { name: string; sha256: string },
   products: CatalogProduct[],
@@ -133,7 +133,7 @@ export function suggestRow(
 }
 
 // ---------------------------------------------------------------------------
-// Tabela (Excel/CSV) sa podacima za fajlove
+// Table (Excel/CSV) with data for the files
 // ---------------------------------------------------------------------------
 
 type MappingKey = "fileName" | "title" | "type" | "languages" | "products" | "versionLabel" | "issueDate" | "market" | "description";
@@ -152,7 +152,7 @@ const MAPPING_COLUMNS: Record<MappingKey, string[]> = {
 
 export type MappingRow = Partial<Record<MappingKey, string>> & { row: number };
 
-/** Redovi tabele po nazivu fajla (bez obzira na velika/mala slova). Prvi neprazan red je zaglavlje. */
+/** Table rows by file name (case-insensitive). The first non-empty row is the header. */
 export function parseMapping(rows: { row: number; cells: string[] }[]): { byFile: Map<string, MappingRow>; issues: string[] } {
   const issues: string[] = [];
   const byFile = new Map<string, MappingRow>();
@@ -177,7 +177,7 @@ export function parseMapping(rows: { row: number; cells: string[] }[]): { byFile
   return { byFile, issues };
 }
 
-/** Predlog dopunjen podacima iz tabele (tabela ima prednost). */
+/** Suggestion filled in with data from the table (the table wins). */
 export function applyMapping(row: BulkRow, entry: MappingRow | undefined, types: { id: string; name: string }[]): { row: BulkRow; issue?: string } {
   if (!entry) return { row };
   const next = { ...row };
@@ -198,10 +198,10 @@ export function applyMapping(row: BulkRow, entry: MappingRow | undefined, types:
 }
 
 // ---------------------------------------------------------------------------
-// Provera reda
+// Row check
 // ---------------------------------------------------------------------------
 
-/** "VTB-850, VTB-900 @ 2022+" → dva uređaja, drugi samo za reviziju 2022+. Separator: , ; ili novi red. */
+/** "VTB-850, VTB-900 @ 2022+" → two devices, the second only for revision 2022+. Separator: , ; or new line. */
 export function parseProductRefs(text: string): ProductRef[] {
   return text
     .split(/[,;\n]+/)
@@ -213,7 +213,7 @@ export function parseProductRefs(text: string): ProductRef[] {
     });
 }
 
-/** Kodovi jezika iz teksta: "en, SR" → ["en", "sr"]; prihvata i nazive ("English"). */
+/** Language codes from text: "en, SR" → ["en", "sr"]; names ("English") work too. */
 export function parseLanguages(text: string): { codes: string[]; unknown: string[] } {
   const codes: string[] = [];
   const unknown: string[] = [];
@@ -230,13 +230,13 @@ export function parseLanguages(text: string): { codes: string[]; unknown: string
 export type CheckContext = {
   typeIds: Set<string>;
   productsByArticle: Map<string, CatalogProduct>;
-  /** sha256 → naslov dokumenta koji već ima taj fajl. */
+  /** sha256 → title of the document that already has this file. */
   existingFiles: Map<string, string>;
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Greške (red se ne može uploadovati) i upozorenja; targets su uređaji za prikaz. */
+/** Errors (the row can't be uploaded) and warnings; targets are the devices to show. */
 export function checkRow(row: BulkRow, ctx: CheckContext): RowCheck {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -276,7 +276,7 @@ export function checkRow(row: BulkRow, ctx: CheckContext): RowCheck {
   return { errors, warnings, targets };
 }
 
-/** Isti fajl dva puta u istom uploadu. */
+/** The same file twice in one upload. */
 export function duplicateFiles(rows: { fileName: string; sha256: string }[]): Map<string, string> {
   const first = new Map<string, string>();
   const duplicates = new Map<string, string>();

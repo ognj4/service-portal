@@ -1,5 +1,5 @@
-// Početni podaci koji su isti u svakom okruženju (lokalno, Neon, produkcija).
-// Pokreće se sa: pnpm db:seed. Bezbedno je pokrenuti više puta (upsert).
+// Starting data that is the same in every environment (local, Neon, production).
+// Run with: pnpm db:seed. Safe to run more than once (upsert).
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";

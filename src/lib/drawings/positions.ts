@@ -1,20 +1,20 @@
-// Povezivanje brojeva na SVG crtežu sa pozicijama delova (ProductPart.position).
-// Broj na crtežu prepoznajemo ovim redom:
-//   1. atribut data-position="12"
-//   2. id elementa kao "pos-12", "pos_12", "position12" ili "p12"
-//   3. tekst <text> koji je samo broj, npr. "12" ili "12a"
-// Pravila su u positionFromAttributes i positionFromText: browser ih primenjuje na DOM
-// (findPositionElements), a server na SVG dok ga čita pri uploadu (lib/drawings/svg.ts).
+// Linking numbers on an SVG drawing to part positions (ProductPart.position).
+// We recognize a number on the drawing in this order:
+//   1. data-position="12" attribute
+//   2. element id like "pos-12", "pos_12", "position12" or "p12"
+//   3. a <text> that is only a number, e.g. "12" or "12a"
+// The rules are in positionFromAttributes and positionFromText: the browser applies them to the DOM
+// (findPositionElements), and the server to the SVG while reading it on upload (lib/drawings/svg.ts).
 
 const ID_PATTERN = /^(?:position|pos|p)[-_]?([0-9]{1,4}[a-z]?)$/i;
 const TEXT_PATTERN = /^[0-9]{1,4}[a-z]?$/i;
 
-/** Pozicije poredimo bez razmaka i bez razlike velikih i malih slova ("12A" = "12a"). */
+/** Positions are compared without spaces and ignoring case ("12A" = "12a"). */
 export function positionKey(value: string): string {
   return value.trim().toLowerCase();
 }
 
-/** Pozicija iz atributa data-position ili id elementa, ili null. */
+/** Position from the data-position attribute or the element id, or null. */
 export function positionFromAttributes(dataPosition: string | null | undefined, id: string | null | undefined): string | null {
   if (dataPosition && dataPosition.trim()) return positionKey(dataPosition);
   const match = id?.match(ID_PATTERN);
@@ -22,13 +22,13 @@ export function positionFromAttributes(dataPosition: string | null | undefined, 
   return null;
 }
 
-/** Pozicija iz teksta elementa <text> ("12", "12a"), ili null. */
+/** Position from the text of a <text> element ("12", "12a"), or null. */
 export function positionFromText(text: string): string | null {
   const trimmed = text.trim();
   return TEXT_PATTERN.test(trimmed) ? positionKey(trimmed) : null;
 }
 
-/** Pozicija koju element označava na crtežu, ili null. */
+/** The position an element marks on the drawing, or null. */
 export function elementPosition(el: Element): string | null {
   const fromAttributes = positionFromAttributes(el.getAttribute("data-position"), el.getAttribute("id"));
   if (fromAttributes) return fromAttributes;
@@ -36,7 +36,7 @@ export function elementPosition(el: Element): string | null {
   return null;
 }
 
-/** Svi elementi crteža koji označavaju pozicije. Element unutar već pronađenog se preskače. */
+/** All drawing elements that mark positions. An element inside one already found is skipped. */
 export function findPositionElements(root: ParentNode): Map<string, Element[]> {
   const found = new Map<string, Element[]>();
   const matched = new Set<Element>();
@@ -53,8 +53,8 @@ export function findPositionElements(root: ParentNode): Map<string, Element[]> {
 }
 
 /**
- * Šta ne valja u povezivanju: pozicije iz tabele kojih nema na crtežu (missing)
- * i brojevi sa crteža za koje nema dela u tabeli (unused).
+ * What is wrong with the linking: positions from the table missing on the drawing (missing)
+ * and numbers on the drawing with no part in the table (unused).
  */
 export function mappingReport(drawingPositions: Iterable<string>, rowPositions: (string | null)[]) {
   const onDrawing = new Set([...drawingPositions].map(positionKey));

@@ -1,6 +1,6 @@
 "use server";
-// Promena jezika: kolačić (za ovaj browser) i, kad je korisnik prijavljen, nalog
-// (da isti jezik dobije i na drugom uređaju i u mejlovima).
+// Changing the language: a cookie (for this browser) and, when signed in, the account
+// (so the same language is used on other devices and in emails).
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";

@@ -1,5 +1,5 @@
-# Render Blueprint: opis servisa kao kod. Render ga čita pri povezivanju repoa.
-# Svaki push u main = nova verzija na internetu, ali tek kad GitHub provere (CI) prođu.
+# Render Blueprint: the service described as code. Render reads it when the repo is connected.
+# Every push to main = a new live version, but only after the GitHub checks (CI) pass.
 services:
   - type: web
     name: servisni-portal
@@ -8,14 +8,14 @@ services:
     region: frankfurt
     branch: main
     autoDeployTrigger: checksPass
-    # Na besplatnom planu nema "pre-deploy" koraka, zato migracije idu u build.
+    # The free plan has no "pre-deploy" step, so migrations run in the build.
     buildCommand: pnpm install --frozen-lockfile && pnpm db:deploy && pnpm db:seed && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # Tajne se NE upisuju ovde. sync: false znači: Render traži da ih uneseš u panelu.
+      # Secrets are NOT written here. sync: false means Render asks you to enter them in the dashboard.
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL
@@ -28,7 +28,7 @@ services:
         sync: false
       - key: R2_BUCKET
         sync: false
-      # Mejlovi (obaveštenja i povratne informacije). Bez njih portal radi, samo ne šalje mejlove.
+      # Emails (notifications and feedback). The portal works without them, it just doesn't send emails.
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -39,9 +39,9 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-      # Javna adresa portala za linkove u mejlu, npr. https://portal.example.com
+      # Public portal address for links in emails, e.g. https://portal.example.com
       - key: APP_URL
         sync: false
-      # Na koju adresu stiže mejl kad korisnik pošalje povratnu informaciju (opciono).
+      # Where the email goes when a user sends feedback (optional).
       - key: FEEDBACK_EMAIL
         sync: false

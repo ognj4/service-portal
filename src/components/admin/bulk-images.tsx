@@ -1,6 +1,6 @@
 "use client";
-// Masovni upload slika: prevlačenje ili izbor fajlova → plan po šifri iz naziva → upload.
-// Slike istog uređaja idu redom (da redosled ostane kao u planu), a više uređaja paralelno.
+// Bulk image upload: drag or choose files → plan by the code in the name → upload.
+// Images of the same device go in order (so the order stays as in the plan), several devices in parallel.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -39,11 +39,11 @@ export function BulkImages({
   const [dragging, setDragging] = useState(false);
   const [, startTransition] = useTransition();
 
-  // Sličice za pregled (lokalni URL-ovi); stari se oslobađaju kad se izbor promeni.
+  // Preview thumbnails (local URLs); old ones are released when the selection changes.
   const [previews, setPreviews] = useState<Map<string, string>>(new Map());
 
   const choose = (list: FileList | null) => {
-    // Isti naziv dva puta (npr. iz dva foldera): zadržavamo prvi.
+    // The same name twice (e.g. from two folders): we keep the first.
     const byName = new Map<string, File>();
     for (const f of list ?? []) if (!byName.has(f.name)) byName.set(f.name, f);
     previews.forEach((url) => URL.revokeObjectURL(url));
@@ -90,7 +90,7 @@ export function BulkImages({
       : `Upload ${ready.length} images?`;
     if (!window.confirm(text)) return;
 
-    // Jedna grupa = jedan uređaj ili deo; slike u grupi redom po broju iz naziva.
+    // One group = one device or part; images in a group in order of the number in the name.
     const groups = new Map<string, PlanRow[]>();
     for (const row of ready) {
       const k = `${row.kind}:${row.targetId}`;
@@ -266,7 +266,7 @@ export function BulkImages({
                   return (
                     <tr key={row.fileName} className={row.status === "ready" ? "" : "bg-muted/30"}>
                       <td className="px-2 py-1">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- lokalni pregled, fajl još nije na serveru */}
+                        {/* eslint-disable-next-line @next/next/no-img-element -- local preview, the file isn't on the server yet */}
                         <img src={previews.get(row.fileName)} alt="" loading="lazy" className="size-12 rounded border object-cover" />
                       </td>
                       <td className="max-w-56 px-2 py-2 align-top">

@@ -1,20 +1,20 @@
 "use client";
-// Traka sa odeljcima stranice (Documents, Spare parts...). Ostaje na vrhu ekrana dok se skroluje,
-// klik vodi na odeljak, a označen je odeljak koji se trenutno čita. Sadržaj se ne sakriva,
-// pa i dalje rade Ctrl+F, štampa i dugme Nazad.
+// Bar with the page sections (Documents, Spare parts...). It stays at the top of the screen while scrolling,
+// a click goes to the section, and the section being read is highlighted. Content is not hidden,
+// so Ctrl+F, printing and the Back button still work.
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export type SectionNavItem = { id: string; label: string; count?: number };
 
-/** Koliko piksela od vrha se odeljak smatra "trenutnim" (visina trake + malo vazduha). */
+/** How many pixels from the top a section counts as "current" (bar height + a little room). */
 const OFFSET = 96;
 
 export function SectionNav({ items }: { items: SectionNavItem[] }) {
   const t = useT();
   const [active, setActive] = useState(items[0]?.id);
-  // Posle klika na odeljak kratko ne menjamo oznaku dok stranica skroluje do njega.
+  // After a click on a section we briefly don't change the highlight while the page scrolls to it.
   const lockedUntil = useRef(0);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function SectionNav({ items }: { items: SectionNavItem[] }) {
         const el = document.getElementById(item.id);
         if (el && el.getBoundingClientRect().top <= OFFSET) current = item.id;
       }
-      // Na dnu stranice označavamo poslednji odeljak, i kad je kratak.
+      // At the bottom of the page we highlight the last section, even when it is short.
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
         current = items.at(-1)?.id ?? current;
       }
@@ -36,7 +36,7 @@ export function SectionNav({ items }: { items: SectionNavItem[] }) {
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    // Link na odeljak i van trake (npr. dugme "Spare parts" gore) označava taj odeljak.
+    // A link to a section outside the bar (e.g. the "Spare parts" button above) also highlights that section.
     const onClick = (e: MouseEvent) => {
       const link = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
       const id = link?.getAttribute("href")?.slice(1);

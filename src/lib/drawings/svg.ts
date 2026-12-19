@@ -1,10 +1,10 @@
-// Čišćenje SVG crteža pri uploadu. SVG je tekst koji može da sadrži skripte i linkove,
-// a mi ga ubacujemo direktno u stranicu, pa iz njega uklanjamo sve osim samog crteža.
+// Cleaning SVG drawings on upload. SVG is text that can contain scripts and links,
+// and we put it straight into the page, so we strip everything except the drawing itself.
 //
-// SVG čitamo redom, tag po tag (htmlparser2), i odmah pišemo očišćen tekst, bez pravljenja
-// celog DOM-a u memoriji. Ranije je to radio jsdom, koji za crtež od nekoliko MB troši
-// stotine MB memorije, pa je server na Renderu (512 MB) pucao pri uploadu.
-// Pravilo je lista dozvoljenog: samo poznati SVG elementi i atributi ostaju, sve ostalo ispada.
+// We read the SVG tag by tag (htmlparser2) and write the cleaned text right away, without building
+// the whole DOM in memory. This used to be done with jsdom, which uses hundreds of MB of memory
+// for a drawing of a few MB, so the server on Render (512 MB) crashed on upload.
+// It's an allowlist: only known SVG elements and attributes stay, everything else is dropped.
 import { Parser } from "htmlparser2";
 import { positionFromAttributes, positionFromText } from "./positions";
 
@@ -12,7 +12,7 @@ export const MAX_SVG_BYTES = 20 * 1024 * 1024; // 20 MB
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Elementi koji ostaju (mala slova). Bez <a>, <use>, <foreignObject>, animacija i feImage. */
+/** Elements that stay (lower case). No <a>, <use>, <foreignObject>, animations or feImage. */
 const ALLOWED_TAGS = new Set([
   "svg", "circle", "clippath", "defs", "desc", "ellipse", "filter", "g", "image", "line",
   "lineargradient", "marker", "mask", "path", "pattern", "polygon", "polyline", "radialgradient",
@@ -24,13 +24,13 @@ const ALLOWED_TAGS = new Set([
   "feturbulence",
 ]);
 
-/** Elementi koji ispadaju zajedno sa svim što je u njima. Ostali nepoznati ispadaju, a sadržaj ostaje. */
+/** Elements dropped together with everything inside them. Other unknown ones are dropped but their content stays. */
 const DROP_WITH_CONTENT = new Set([
   "script", "foreignobject", "metadata", "iframe", "noscript", "template", "use",
   "animate", "animatecolor", "animatemotion", "animatetransform", "set", "mpath", "feimage",
 ]);
 
-/** Atributi koji ostaju (mala slova), uz data-* i aria-*. Bez href, on* i atributa animacija. */
+/** Attributes that stay (lower case), plus data-* and aria-*. No href, on* or animation attributes. */
 const ALLOWED_ATTRS = new Set([
   "accent-height", "alignment-baseline", "amplitude", "ascent", "azimuth", "basefrequency",
   "baseline-shift", "bias", "class", "clip", "clippathunits", "clip-path", "clip-rule", "color",
@@ -68,8 +68,8 @@ function escapeAttr(value: string): string {
 }
 
 /**
- * Spoljne slike i fontovi se ne učitavaju: dozvoljeni su samo url(#...) i data: linkovi.
- * Kose crte (CSS escape, npr. "\75rl(") uklanjamo da se url( ne bi sakrio.
+ * External images and fonts are not loaded: only url(#...) and data: links are allowed.
+ * We remove backslashes (CSS escapes like "\75rl(") so url( can't be hidden.
  */
 function safeCss(value: string): string {
   return value
@@ -80,24 +80,24 @@ function safeCss(value: string): string {
 }
 
 type Open = {
-  /** Zadržan, izbačen sa sadržajem (drop) ili izbačen a sadržaj ostaje (unwrap). */
+  /** Kept, dropped with content (drop) or dropped while keeping content (unwrap). */
   mode: "keep" | "drop" | "unwrap";
-  /** Ime kako piše u fajlu (npr. linearGradient) i malim slovima. */
+  /** Name as written in the file (e.g. linearGradient) and in lower case. */
   rawName: string;
   name: string;
-  /** Ovaj element (ili roditelj) već označava poziciju, pa se elementi u njemu ne broje. */
+  /** This element (or a parent) already marks a position, so elements inside it aren't counted. */
   inPosition: boolean;
-  /** Za <text> za koji još ne znamo da li je pozicija: njegov tekst i pozicije nađene u njemu. */
+  /** For a <text> not yet known to be a position: its text and the positions found inside it. */
   pendingText?: { text: string; inner: string[] };
-  /** Tekst <style> elementa: čistimo ga ceo odjednom, kad se element zatvori. */
+  /** Text of a <style> element: cleaned all at once when the element closes. */
   css?: string;
 };
 
 export type CleanSvg = { svg: string; positions: string[] };
 
 /**
- * Očisti SVG i nađi pozicije na njemu (pravila u lib/drawings/positions.ts), u jednom prolazu.
- * null ako fajl nije SVG.
+ * Clean the SVG and find positions on it (rules in lib/drawings/positions.ts) in one pass.
+ * null if the file is not an SVG.
  */
 export function cleanSvg(text: string): CleanSvg | null {
   if (!/<svg[\s>]/i.test(text)) return null;
@@ -105,8 +105,8 @@ export function cleanSvg(text: string): CleanSvg | null {
   const out: string[] = [];
   const positions = new Set<string>();
   const stack: Open[] = [];
-  let rootDone = false; // čuvamo samo prvi <svg> u fajlu
-  let dropDepth = 0; // > 0: unutar elementa koji ispada sa sadržajem
+  let rootDone = false; // we keep only the first <svg> in the file
+  let dropDepth = 0; // > 0: inside an element that is dropped with its content
 
   const nearestPendingText = () => {
     for (let i = stack.length - 1; i >= 0; i--) {
@@ -129,7 +129,7 @@ export function cleanSvg(text: string): CleanSvg | null {
     if (open.css !== undefined) out.push(escapeText(safeCss(open.css)));
     out.push(`</${open.rawName}>`);
     if (open.pendingText) {
-      // <text> koji je sam broj je pozicija; inače važe pozicije nađene u njemu.
+      // A <text> that is just a number is a position; otherwise the positions found inside it count.
       const key = positionFromText(open.pendingText.text);
       if (key) addPosition(key);
       else open.pendingText.inner.forEach(addPosition);
@@ -141,7 +141,7 @@ export function cleanSvg(text: string): CleanSvg | null {
       onopentag(rawName, attribs) {
         if (rootDone) return;
         const name = rawName.toLowerCase();
-        if (stack.length === 0 && name !== "svg") return; // sve pre korena se preskače
+        if (stack.length === 0 && name !== "svg") return; // everything before the root is skipped
         if (dropDepth > 0 || DROP_WITH_CONTENT.has(name) || name.includes(":")) {
           dropDepth++;
           stack.push({ mode: "drop", rawName, name, inPosition: true });
@@ -197,18 +197,18 @@ export function cleanSvg(text: string): CleanSvg | null {
   );
   parser.end(text);
 
-  // Fajl koji se prekida pre kraja: zatvaramo ono što je ostalo otvoreno.
+  // A file that ends early: close whatever is still open.
   while (stack.length > 0) closeOpen(stack.pop()!);
   if (out.length === 0) return null;
   return { svg: out.join(""), positions: [...positions] };
 }
 
-/** Očišćen SVG (samo crtež, bez skripti i spoljnih linkova) ili null ako fajl nije SVG. */
+/** Cleaned SVG (just the drawing, no scripts or external links) or null if the file is not an SVG. */
 export function sanitizeSvg(text: string): string | null {
   return cleanSvg(text)?.svg ?? null;
 }
 
-/** Pozicije koje postoje na (očišćenom) SVG crtežu. */
+/** Positions that exist on the (cleaned) SVG drawing. */
 export function svgPositions(svg: string): string[] {
   return cleanSvg(svg)?.positions ?? [];
 }

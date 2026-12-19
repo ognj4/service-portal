@@ -1,5 +1,5 @@
 "use client";
-// Masovni upload: izbor fajlova (i po želji tabele) → predlog → izmene i provera → upload jedan po jedan.
+// Bulk upload: choose files (and optionally a table) → suggestion → edit and check → upload one by one.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";

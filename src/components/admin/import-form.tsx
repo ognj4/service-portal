@@ -1,6 +1,6 @@
 "use client";
-// Forma za uvoz: izbor fajla → "Check file" (pregled) → "Import" (potvrda).
-// Fajl se čuva u stanju komponente i šalje i za pregled i za uvoz; forma se ne resetuje.
+// Import form: choose a file → "Check file" (preview) → "Import" (confirm).
+// The file is kept in component state and sent for both preview and import; the form doesn't reset.
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";

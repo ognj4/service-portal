@@ -9,13 +9,29 @@ import {
   canEditContent,
   canManageUser,
   canSeeInternal,
+  canSeeServiceInfo,
   hasRole,
+  ROLES,
   notificationAudiences,
   sendableAudiences,
   visibleVisibilities,
 } from "./roles";
 
 describe("roles", () => {
+  it("visitor (not signed in) sees only public documents, no service info and nothing internal", () => {
+    expect(hasRole("VISITOR", "USER")).toBe(false);
+    expect(canSeeServiceInfo("VISITOR")).toBe(false);
+    expect(canSeeServiceInfo("USER")).toBe(true);
+    expect(canSeeInternal("VISITOR")).toBe(false);
+    expect(canAccessAdmin("VISITOR")).toBe(false);
+    expect(canContribute("VISITOR")).toBe(false);
+    expect(visibleVisibilities("VISITOR")).toEqual(["PUBLIC"]);
+  });
+
+  it("visitor is not a role that can be assigned", () => {
+    expect(ROLES).toEqual(["USER", "EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
+  });
+
   it("viša uloga ima prava niže", () => {
     expect(hasRole("SUPER_ADMIN", "ADMIN")).toBe(true);
     expect(hasRole("ADMIN", "USER")).toBe(true);

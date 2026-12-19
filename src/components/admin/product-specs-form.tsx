@@ -1,5 +1,5 @@
 "use client";
-// Unos specifikacija uređaja. Polja zavise od kategorija uređaja.
+// Device spec entry. The fields depend on the device's categories.
 import { useActionState } from "react";
 import { FormActions } from "./form-actions";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,7 @@ export function ProductSpecsForm({
   const errors = state.errors ?? {};
   const value = (field: SpecField) => state.values?.[`attr_${field.id}`] ?? field.value;
 
-  // Grupisano po kategoriji iz koje polje dolazi.
+  // Grouped by the category the field comes from.
   const groups = fields.reduce<Record<string, SpecField[]>>((acc, field) => {
     (acc[field.categoryName] ??= []).push(field);
     return acc;

@@ -1,6 +1,6 @@
 "use client";
-// Dugmad za akcije nad korisnikom. Vidi se samo ono što je dozvoljeno,
-// ali server svejedno ponovo proverava svaku akciju (src/app/admin/users/actions.ts).
+// Buttons for actions on a user. Only allowed actions are shown,
+// but the server checks every action again anyway (src/app/[lang]/admin/users/actions.ts).
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { useState, useTransition } from "react";

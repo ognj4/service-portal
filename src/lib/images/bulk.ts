@@ -1,7 +1,7 @@
-// Masovni upload slika: uparivanje fajlova sa uređajima i delovima po šifri iz naziva fajla.
-// "052345.jpg" je prva slika uređaja sa šifrom artikla 052345, "052345_2.jpg" druga, i tako dalje.
-// Ako nema uređaja sa tom šifrom, traži se deo sa tom šifrom dela (deo ima samo jednu sliku).
-// Čiste funkcije (bez baze): server iz baze učita kandidate, a ovde se pravi plan za prikaz.
+// Bulk image upload: matching files to devices and parts by the code in the file name.
+// "052345.jpg" is the first image of the device with item code 052345, "052345_2.jpg" the second, and so on.
+// If no device has that code, we look for a part with that part number (a part has only one image).
+// Pure functions (no database): the server loads candidates from the database, and the plan to show is built here.
 import { MAX_IMAGE_BYTES } from "@/lib/storage/file-type";
 
 export const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp"];
@@ -15,21 +15,21 @@ export type PlanRow = {
   fileName: string;
   sha256: string;
   size: number;
-  /** ready: ide u upload; skip: preskače se (nije greška); error: ne može (pogrešan fajl, nema šifre). */
+  /** ready: goes to upload; skip: skipped (not an error); error: can't be used (wrong file, no code). */
   status: "ready" | "skip" | "error";
   kind?: "product" | "part";
   targetId?: string;
   targetCode?: string;
   targetName?: string;
-  /** Redni broj slike iz naziva fajla (bez broja = 1). */
+  /** Image number from the file name (no number = 1). */
   position: number;
-  /** Poruka uz red: zašto je preskočen ili greška, ili upozorenje za red koji ide u upload. */
+  /** Message for the row: why it was skipped or failed, or a warning for a row that will be uploaded. */
   message?: string;
 };
 
 type Candidate = { code: string; position: number };
 
-/** Ime bez nastavka i nastavak malim slovima: "052345_2.JPG" → ["052345_2", "jpg"]. */
+/** Name without extension, and the extension in lower case: "052345_2.JPG" → ["052345_2", "jpg"]. */
 function splitName(name: string): [string, string] {
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return [name.trim(), ""];
@@ -37,9 +37,9 @@ function splitName(name: string): [string, string] {
 }
 
 /**
- * Moguće šifre iz naziva fajla, redom kojim ih proveravamo. Ceo naziv je uvek prvi
- * (šifra može i sama da se završava na "-2"), pa onda šifra bez rednog broja:
- * "052345_2", "052345-2", "052345 2" i "052345 (2)" su druga slika uređaja 052345.
+ * Possible codes from the file name, in the order we check them. The whole name is always first
+ * (a code can itself end in "-2"), then the code without the image number:
+ * "052345_2", "052345-2", "052345 2" and "052345 (2)" are the second image of device 052345.
  */
 export function codeCandidates(fileName: string): Candidate[] {
   const [base] = splitName(fileName);
@@ -54,14 +54,14 @@ export function codeCandidates(fileName: string): Candidate[] {
   return candidates;
 }
 
-/** Sve šifre koje treba potražiti u bazi za ove fajlove. */
+/** All codes to look up in the database for these files. */
 export function lookupCodes(fileNames: string[]): string[] {
   return [...new Set(fileNames.flatMap((name) => codeCandidates(name).map((c) => c.code)))];
 }
 
 const key = (code: string) => code.trim().toLowerCase();
 
-/** Provera fajla po nazivu i veličini (sadržaj server proverava pri uploadu). */
+/** Check a file by name and size (the server checks the content on upload). */
 export function fileProblem(file: { name: string; size: number }): string | null {
   const [, extension] = splitName(file.name);
   if (!IMAGE_EXTENSIONS.includes(extension)) return "Not a JPG, PNG or WebP image.";
@@ -71,8 +71,8 @@ export function fileProblem(file: { name: string; size: number }): string | null
 }
 
 /**
- * Plan za sve fajlove: koji fajl ide na koji uređaj ili deo, kojim redom, i šta se preskače.
- * replace: postojeće slike uređaja biće zamenjene, pa se ista slika ne preskače.
+ * Plan for all files: which file goes to which device or part, in what order, and what is skipped.
+ * replace: the device's existing images will be replaced, so the same image isn't skipped.
  */
 export function planImages(
   files: ImageFile[],
@@ -118,7 +118,7 @@ export function planImages(
     return { ...row, message: `No product or part with code ${codes.join(" or ")}.` };
   });
 
-  // Isti fajl dva puta u ovom uploadu: drugi se preskače.
+  // The same file twice in this upload: the second one is skipped.
   const firstBySha = new Map<string, string>();
   for (const row of rows) {
     if (row.status !== "ready") continue;
@@ -127,7 +127,7 @@ export function planImages(
     else firstBySha.set(row.sha256, row.fileName);
   }
 
-  // Uređaji: preskačemo slike koje uređaj već ima; upozorenje kad dva fajla imaju isti redni broj.
+  // Devices: skip images the device already has; warn when two files have the same number.
   const productsById = new Map(catalog.products.map((p) => [p.id, p]));
   for (const [targetId, group] of groupByTarget(rows, "product")) {
     const product = productsById.get(targetId)!;
@@ -146,7 +146,7 @@ export function planImages(
     }
   }
 
-  // Delovi: samo jedna slika. Uzima se fajl sa najmanjim rednim brojem, ostali se preskaču.
+  // Parts: only one image. The file with the lowest number is used, the rest are skipped.
   const partsById = new Map(catalog.parts.map((p) => [p.id, p]));
   for (const [targetId, group] of groupByTarget(rows, "part")) {
     const part = partsById.get(targetId)!;
@@ -160,7 +160,7 @@ export function planImages(
   return rows;
 }
 
-/** Redovi po uređaju ili delu, svaka grupa poređana po rednom broju pa po nazivu fajla. */
+/** Rows by device or part, each group sorted by number and then file name. */
 export function groupByTarget(rows: PlanRow[], kind: "product" | "part"): Map<string, PlanRow[]> {
   const groups = new Map<string, PlanRow[]>();
   for (const row of rows) {
@@ -177,7 +177,7 @@ export function byPosition(a: PlanRow, b: PlanRow): number {
   return a.position - b.position || a.fileName.localeCompare(b.fileName, undefined, { numeric: true });
 }
 
-/** Kratak pregled plana za prikaz iznad tabele. */
+/** Short plan summary shown above the table. */
 export function summarize(rows: PlanRow[]) {
   const ready = rows.filter((r) => r.status === "ready");
   return {

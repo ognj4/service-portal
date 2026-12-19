@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za slajdove na početnoj strani: čuvanje (novi ili izmena) i brisanje.
+// Server Actions for home page slides: save (new or edit) and delete.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -10,7 +10,7 @@ import { releaseFile } from "@/lib/storage/files";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { HOME_SLIDE_FIELDS, HomeSlideSchema } from "@/lib/slides/slides";
 
-/** Novi slajd (bez id) ili izmena postojećeg. Novi slajd vodi na svoju stranu, gde se dodaje slika. */
+/** New slide (no id) or edit of an existing one. A new slide goes to its own page, where the image is added. */
 export async function saveHomeSlide(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   const values = formValues(formData, HOME_SLIDE_FIELDS);
@@ -50,7 +50,7 @@ export async function deleteHomeSlide(id: string): Promise<{ error?: string }> {
   });
   if (!slide) redirect("/admin/slides");
 
-  // Slike galerije se brišu zajedno sa novošću (onDelete: Cascade); fajlove oslobađamo posle.
+  // Gallery images are deleted with the news item (onDelete: Cascade); we release the files afterwards.
   await db.homeSlide.delete({ where: { id } });
   for (const fileId of new Set([slide.imageFileId, ...slide.images.map((i) => i.fileId)])) {
     if (fileId) await releaseFile(fileId);

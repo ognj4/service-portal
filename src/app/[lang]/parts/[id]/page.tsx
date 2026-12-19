@@ -1,5 +1,5 @@
-// Stranica rezervnog dela za korisnike: podaci, slika, link ka webshopu, zamenski deo i uređaji u kojima se koristi.
-// Link je čitljiv (/parts/<šifra>-<naziv>); stari linkovi preusmeravaju na trenutni.
+// Spare part page: details, image, webshop link, replacement part and the devices that use it.
+// The link is readable (/parts/<number>-<name>); old links redirect to the current one.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,11 +7,12 @@ import { SiteHeader } from "@/components/site-header";
 import { Breadcrumbs } from "@/components/catalog/breadcrumbs";
 import { FramedImage } from "@/components/framed-image";
 import { PartStatusBadge } from "@/components/admin/part-status-badge";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { canSeeInternal } from "@/lib/auth/roles";
 import { contentDb as db } from "@/lib/db";
 import { comparePositions } from "@/lib/parts/parts";
 import { shopLinksForParts } from "@/lib/webshops/queries";
+import { marketCountry } from "@/lib/i18n/config";
 import { BuyLinks } from "@/components/catalog/buy-links";
 import { findPartByLink, redirectToCurrentLink } from "@/lib/catalog/link-lookup";
 import { partPath, productPath } from "@/lib/catalog/links";
@@ -38,16 +39,19 @@ export default async function PartPage(props: Props) {
 const visiblePart = { status: { not: "ARCHIVED" } } as const;
 
 async function Part({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
+  const [{ user, role }, t] = await Promise.all([getViewer(), getT()]);
+  const showOem = canSeeInternal(role);
   const [{ id: param }, query] = await Promise.all([params, searchParams]);
   const found = await findPartByLink(param);
   if (!found) notFound();
   const part = await db.sparePart.findFirst({
     where: { id: found.id, ...visiblePart },
+    // OEM fields are not even loaded for users and visitors.
+    omit: { oemPartNumber: !showOem, oemManufacturer: !showOem },
     include: {
       replacedBy: { where: visiblePart, select: { id: true, slug: true, partNumber: true, name: true } },
       replaces: { where: visiblePart, select: { id: true, slug: true, partNumber: true, name: true }, orderBy: { partNumber: "asc" } },
-      // Gde se koristi: samo objavljeni uređaji aktivnih brendova.
+      // Where it is used: only published devices of active brands.
       productParts: {
         where: {
           productModel: { publishStatus: "PUBLISHED", brand: { status: "ACTIVE" } },
@@ -67,7 +71,7 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
   });
   if (!part) notFound();
   redirectToCurrentLink("/parts", param, part, query);
-  const shopLinks = (await shopLinksForParts(user.countryId, [part.id]))[part.id] ?? [];
+  const shopLinks = (await shopLinksForParts(marketCountry(user?.countryCode, t.locale), [part.id]))[part.id] ?? [];
 
   const uses = [...part.productParts].sort(
     (a, b) =>
@@ -75,9 +79,9 @@ async function Part({ params, searchParams }: Pick<Props, "params" | "searchPara
   );
 
   const details: [string, React.ReactNode][] = [[t("Part number"), <span key="p" className="font-mono">{part.partNumber}</span>]];
-  if (part.oemPartNumber && canSeeInternal(user.role)) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
-  if (part.oemManufacturer && canSeeInternal(user.role)) details.push([t("OEM manufacturer"), part.oemManufacturer]);
-  // Kompatibilnost je slobodan tekst (i stare mašine koje nisu u portalu); uređaji iz lista delova su u tabeli ispod.
+  if (showOem && part.oemPartNumber) details.push([t("OEM part number"), <span key="o" className="font-mono">{part.oemPartNumber}</span>]);
+  if (showOem && part.oemManufacturer) details.push([t("OEM manufacturer"), part.oemManufacturer]);
+  // Compatibility is free text (also old machines that are not in the portal); devices from parts lists are in the table below.
   if (part.compatibleWith) {
     details.push([t("Compatible with"), <span key="c" className="whitespace-pre-line font-medium">{part.compatibleWith}</span>]);
   }

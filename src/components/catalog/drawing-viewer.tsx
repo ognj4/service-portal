@@ -1,10 +1,10 @@
 "use client";
-// Interaktivni SVG crtež: zum (točkić, dugmad), pomeranje prevlačenjem, a brojevi koji postoje
-// u tabeli delova su klikabilni. Izabrana pozicija se označi na crtežu i u tabeli, a pozicija
-// reda preko kog je miš u tabeli se blago označi (pregled). Crtež može i preko celog ekrana.
-// SVG je očišćen pri uploadu (vidi lib/drawings/svg.ts), pa ga ubacujemo direktno. Učitava se
-// tek kad se crtež prikaže (src = /api/drawings/<id>), a ne u HTML-u stranice: veliki crteži su
-// inače trošili previše memorije na serveru i na telefonu.
+// Interactive SVG drawing: zoom (wheel, buttons), drag to move, and numbers that exist
+// in the parts table are clickable. The chosen position is marked on the drawing and in the table, and the position
+// of the row under the mouse in the table is lightly marked (preview). The drawing can also go full screen.
+// The SVG is cleaned on upload (see lib/drawings/svg.ts), so we insert it directly. It loads
+// only when the drawing is shown (src = /api/drawings/<id>), not in the page HTML: big drawings
+// used too much memory on the server and on phones.
 import { useEffect, useRef, useState } from "react";
 import { Expand, Maximize, Minus, Plus, Shrink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ function applyBox(view: View | null, box: Box) {
   view.root.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
 }
 
-/** Zum oko tačke (u koordinatama crteža); factor < 1 približava. */
+/** Zoom around a point (in drawing coordinates); factor < 1 zooms in. */
 function zoomView(view: View | null, factor: number, cx?: number, cy?: number) {
   if (!view) return;
   const { box, base } = view;
@@ -41,13 +41,13 @@ export function DrawingViewer({
   hovered = null,
   onSelect,
 }: {
-  /** Adresa sa koje se učitava SVG crteža. */
+  /** URL the drawing SVG is loaded from. */
   src: string;
   title: string;
-  /** Pozicija (ključ) → kratak opis za oblačić, npr. "P-100 Spark plug". Samo ove pozicije su klikabilne. */
+  /** Position (key) → short text for the tooltip, e.g. "P-100 Spark plug". Only these positions are clickable. */
   labels: Map<string, string>;
   selected: string | null;
-  /** Pozicija reda preko kog je miš u tabeli (blaže označena). */
+  /** Position of the row under the mouse in the table (marked more lightly). */
   hovered?: string | null;
   onSelect: (key: string) => void;
 }) {
@@ -67,9 +67,9 @@ export function DrawingViewer({
   const apply = (box: Box) => applyBox(viewRef.current, box);
   const zoom = (factor: number, cx?: number, cy?: number) => zoomView(viewRef.current, factor, cx, cy);
 
-  // Učitavanje crteža.
+  // Loading the drawing.
   useEffect(() => {
-    // Novi crtež dobija novu instancu (key u roditelju), pa stanje ne treba resetovati.
+    // A new drawing gets a new instance (key in the parent), so the state doesn't need a reset.
     const controller = new AbortController();
     fetch(src, { signal: controller.signal })
       .then((res) => {
@@ -83,7 +83,7 @@ export function DrawingViewer({
     return () => controller.abort();
   }, [src]);
 
-  // Ubacivanje crteža i priprema klikabilnih pozicija.
+  // Insert the drawing and set up the clickable positions.
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !svg) return;
@@ -115,7 +115,7 @@ export function DrawingViewer({
     viewRef.current = { root, base, box: base };
     applyBox(viewRef.current, base);
 
-    // Iza svakog broja koji postoji u tabeli crtamo okvir koji se označava.
+    // Behind every number that exists in the table we draw a box that gets highlighted.
     for (const [key, elements] of findPositionElements(root)) {
       if (!labels.has(key)) continue;
       for (const el of elements) {
@@ -137,7 +137,7 @@ export function DrawingViewer({
       }
     }
 
-    // Prevlačenje pomera crtež; klik bez pomeranja bira poziciju.
+    // Dragging moves the drawing; a click without moving picks a position.
     let drag: { x: number; y: number; box: Box; moved: boolean } | null = null;
     const scale = () => {
       const view = viewRef.current!;
@@ -197,7 +197,7 @@ export function DrawingViewer({
     };
   }, [svg, title, labels]);
 
-  // Označavanje izabrane pozicije i pozicije reda preko kog je miš.
+  // Highlighting the chosen position and the position of the row under the mouse.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -208,7 +208,7 @@ export function DrawingViewer({
     }
   }, [selected, hovered, svg, labels]);
 
-  // Ceo ekran: prati i izlazak tasterom Esc.
+  // Full screen: also notices leaving with the Esc key.
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current);
     document.addEventListener("fullscreenchange", onChange);

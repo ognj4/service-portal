@@ -1,4 +1,4 @@
-// Čuvanje i brisanje fajlova zajedno sa redom u tabeli StoredFile.
+// Saving and deleting files together with their row in the StoredFile table.
 import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
@@ -6,8 +6,8 @@ import { deleteObject, putObject } from "./storage";
 import { detectDocumentType, detectImageType } from "./file-type";
 
 /**
- * Čuva fajl i vraća njegov StoredFile. Ako je potpuno isti fajl (isti sha256) već ubačen,
- * vraća postojeći zapis umesto da ga čuva dvaput.
+ * Saves a file and returns its StoredFile. If the exact same file (same sha256) was already uploaded,
+ * returns the existing record instead of saving it twice.
  */
 async function storeFile(
   file: File,
@@ -36,7 +36,7 @@ async function storeFile(
   });
 }
 
-/** Čuva sliku. Proveru (checkImage) radi pozivalac. */
+/** Saves an image. The caller does the check (checkImage). */
 export async function storeImage(file: File, uploadedById: string) {
   const body = Buffer.from(await file.arrayBuffer());
   const type = detectImageType(body);
@@ -44,7 +44,7 @@ export async function storeImage(file: File, uploadedById: string) {
   return storeFile(file, body, type, "images", uploadedById);
 }
 
-/** Čuva PDF ili DOCX. Proveru (checkDocument) radi pozivalac. */
+/** Saves a PDF or DOCX. The caller does the check (checkDocument). */
 export async function storeDocument(file: File, uploadedById: string) {
   const body = Buffer.from(await file.arrayBuffer());
   const type = detectDocumentType(body, file.name);
@@ -52,15 +52,15 @@ export async function storeDocument(file: File, uploadedById: string) {
   return storeFile(file, body, type, "documents", uploadedById);
 }
 
-/** Čuva već očišćen SVG crtež (vidi sanitizeSvg). */
+/** Saves an already cleaned SVG drawing (see sanitizeSvg). */
 export async function storeDrawingSvg(file: File, cleanSvg: string, uploadedById: string) {
   const body = Buffer.from(cleanSvg, "utf8");
   return storeFile(file, body, { mimeType: "image/svg+xml", extension: "svg" }, "drawings", uploadedById);
 }
 
 /**
- * Briše fajl ako ga više ništa ne koristi (nijedna slika uređaja, logo, slika kategorije, cover uređaja, slika dela, verzija dokumenta, crtež, slika novosti, pozadina početne ni slika uz prijavu problema).
- * Zovi posle uklanjanja veze. Isti fajl može biti korišćen na više mesta (vidi storeImage).
+ * Deletes the file if nothing uses it any more (no device image, logo, category image, device cover, part image, document version, drawing, news image, home background or problem report image).
+ * Call after removing the link. The same file can be used in several places (see storeImage).
  */
 export async function releaseFile(fileId: string): Promise<void> {
   const file = await db.storedFile.findUnique({

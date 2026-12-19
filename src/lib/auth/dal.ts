@@ -1,16 +1,16 @@
-// Data Access Layer: JEDINO mesto gde aplikacija saznaje ko je prijavljen.
-// Svaka zaštićena stranica i svaki Server Action pozivaju requireUser/requireAdmin
-// na serveru. Sakrivanje dugmića u interfejsu nije zaštita; ovo jeste.
+// Data Access Layer: the ONLY place where the app finds out who is signed in.
+// Every page and Server Action calls getViewer, requireUser or requireAdmin on the server.
+// Hiding buttons in the UI is not protection; this is.
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
-import { canAccessAdmin, canContribute, hasRole } from "./roles";
+import { canAccessAdmin, canContribute, hasRole, type ViewerRole } from "./roles";
 import { SESSION_COOKIE, hashSessionToken } from "./token";
 
-/** Samo ono što stranicama treba; hash lozinke i slično nikad ne izlaze odavde. */
+/** Only what pages need; the password hash and similar never leave this file. */
 export type CurrentUser = {
   id: string;
   username: string;
@@ -18,13 +18,16 @@ export type CurrentUser = {
   lastName: string;
   role: Role;
   mustChangePassword: boolean;
-  countryId: string; // tržište korisnika (npr. za webshop njegove zemlje)
+  countryCode: string | null; // user's market (e.g. which webshop comes first); null for newer accounts
 };
 
+/** Whoever is looking at a page: the signed-in user, or a visitor (user is null, role is VISITOR). */
+export type Viewer = { user: CurrentUser | null; role: ViewerRole };
+
 /**
- * Prijavljeni korisnik ili null. Sesija važi samo ako nije istekla i ako je nalog ACTIVE,
- * pa deaktivacija odmah izbacuje korisnika čak i kad mu kolačić još važi.
- * `cache` znači: u jednom renderovanju stranice baza se pita samo jednom.
+ * The signed-in user or null. A session is valid only if it hasn't expired and the account is ACTIVE,
+ * so deactivation signs the user out right away even if their cookie is still valid.
+ * `cache` means the database is asked only once per page render.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -43,7 +46,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
           role: true,
           status: true,
           mustChangePassword: true,
-          countryId: true,
+          country: { select: { code: true } },
         },
       },
     },
@@ -53,13 +56,26 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     return null;
   }
 
-  const { id, username, firstName, lastName, role, mustChangePassword, countryId } = session.user;
-  return { id, username, firstName, lastName, role, mustChangePassword, countryId };
+  const { id, username, firstName, lastName, role, mustChangePassword, country } = session.user;
+  return { id, username, firstName, lastName, role, mustChangePassword, countryCode: country?.code ?? null };
 });
 
 /**
- * Traži prijavljenog korisnika; ako ga nema, šalje na /login.
- * Ako mora da promeni privremenu lozinku, šalje ga na /change-password.
+ * For pages that visitors may open without signing in (home, catalog, parts, search).
+ * Returns the signed-in user, or a visitor. What a visitor may see is decided by the role
+ * (see roles.ts), so every query on such a page must filter by `role`.
+ * A signed-in user with a temporary password still has to change it first.
+ */
+export async function getViewer(): Promise<Viewer> {
+  const user = await getCurrentUser();
+  if (!user) return { user: null, role: "VISITOR" };
+  if (user.mustChangePassword) redirect("/change-password");
+  return { user, role: user.role };
+}
+
+/**
+ * Requires a signed-in user; without one, sends them to /login.
+ * If they must change a temporary password, sends them to /change-password.
  */
 export async function requireUser(options?: { allowPasswordChange?: boolean }) {
   const user = await getCurrentUser();
@@ -68,7 +84,7 @@ export async function requireUser(options?: { allowPasswordChange?: boolean }) {
   return user;
 }
 
-/** Admin ili Super Admin. Ostali se vraćaju na početnu stranu. */
+/** Admin or Super Admin. Everyone else goes back to the home page. */
 export async function requireAdmin() {
   const user = await requireUser();
   if (!canAccessAdmin(user.role)) redirect("/");
@@ -76,8 +92,8 @@ export async function requireAdmin() {
 }
 
 /**
- * Serviser ili admin: objavljuje servisne informacije, dokumente i obaveštenja.
- * Serviser dobija samo te delove admin panela i menja samo svoje stavke (canEditContent).
+ * Technician or admin: posts service info, documents and notifications.
+ * Technicians get only those parts of the admin panel and edit only their own items (canEditContent).
  */
 export async function requireContributor() {
   const user = await requireUser();
@@ -85,7 +101,7 @@ export async function requireContributor() {
   return user;
 }
 
-/** Samo Super Admin. */
+/** Super Admin only. */
 export async function requireSuperAdmin() {
   const user = await requireUser();
   if (!hasRole(user.role, "SUPER_ADMIN")) redirect("/");

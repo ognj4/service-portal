@@ -1,5 +1,5 @@
-// Niska kartica podkategorije: mala ikonica, naziv i broj uređaja. Bez slike, da sve
-// podkategorije stanu na jedan ekran i da se lako pregledaju.
+// Low subcategory card: small icon, name and number of devices. No image, so all
+// subcategories fit on one screen and are easy to scan.
 import Link from "next/link";
 import { ChevronRight, Folder } from "lucide-react";
 import { getT } from "@/lib/i18n/server";

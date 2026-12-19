@@ -1,5 +1,5 @@
-// Linkovi ka webshopovima: veliko dugme "Buy" za zemlju korisnika, a pored mali linkovi
-// za druge zemlje sa oznakom zemlje (npr. BA, SI). Sve se otvara u novom tabu.
+// Webshop links: a big "Buy" button for the viewer's country, and next to it small links
+// for other countries with a country label (e.g. BA, SI). Everything opens in a new tab.
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ShopLink } from "@/lib/webshops/queries";

@@ -1,6 +1,6 @@
 "use client";
-// Forma novosti: naslov, oznaka, kratak tekst (kartica na početnoj), pun tekst (post na blogu),
-// link, status i redosled u kartici. Glavna slika i galerija se dodaju posebno (desno).
+// News form: title, tag, short text (home page card), full text (news post),
+// link, status and order in the card. The main image and gallery are added separately (on the right).
 import { useActionState, useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

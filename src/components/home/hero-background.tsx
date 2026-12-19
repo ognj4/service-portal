@@ -1,6 +1,6 @@
-// Stalna pozadina uvodnog dela početne strane: slika koju admin postavi na /admin/slides,
-// sa tamnim prelazom da se naslov i pretraga levo dobro čitaju. Bez slike ostaje tamni prelaz sekcije.
-// Ide preko cele sekcije (absolute, z-0); sadržaj sekcije je iznad (z-30).
+// Fixed background of the home page intro: an image the admin sets on /admin/slides,
+// with a dark gradient so the title and search on the left are easy to read. Without an image the section's dark gradient stays.
+// Covers the whole section (absolute, z-0); the section content is above it (z-30).
 import Image from "next/image";
 
 export function HeroBackground({ fileId }: { fileId: string | null }) {

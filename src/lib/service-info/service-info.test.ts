@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dateInputValue } from "@/lib/documents/documents";
-import { ServiceInfoSchema } from "./service-info";
+import { ServiceInfoSchema, serviceInfoVisibleTo } from "./service-info";
 
 const base = { number: " sb-2026-001 ", title: "Oil leak", type: "SERVICE_BULLETIN", summary: "", serialApplicability: "", issueDate: "", brandId: "", languages: "en,sr" };
 
@@ -21,5 +21,16 @@ describe("ServiceInfoSchema", () => {
   it("round-trips a date", () => {
     const parsed = ServiceInfoSchema.parse({ ...base, issueDate: "2026-12-13" });
     expect(dateInputValue(parsed.issueDate)).toBe("2026-12-13");
+  });
+});
+
+describe("serviceInfoVisibleTo", () => {
+  it("matches nothing for visitors", () => {
+    expect(serviceInfoVisibleTo("VISITOR")).toEqual({ id: { in: [] } });
+  });
+
+  it("shows only public items to users and internal ones to staff", () => {
+    expect(serviceInfoVisibleTo("USER")).toMatchObject({ publishStatus: "PUBLISHED", visibility: { in: ["PUBLIC"] } });
+    expect(serviceInfoVisibleTo("EMPLOYEE")).toMatchObject({ visibility: { in: ["PUBLIC", "INTERNAL"] } });
   });
 });

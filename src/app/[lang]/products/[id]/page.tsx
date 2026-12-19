@@ -1,7 +1,7 @@
-// Stranica uređaja za korisnike: gore slike, osnovni podaci, specifikacije i glavna dugmad,
-// a ispod traka sa odeljcima (dokumenti, servisne informacije, crteži i delovi, kompatibilni delovi).
-// Revizija je samo oznaka: izborom revizije (?rev=...) filtriraju se delovi, crteži i dokumenti.
-// Link je čitljiv (/products/<brend>-<šifra>-<naziv>); stari linkovi preusmeravaju na trenutni.
+// Device page: images, basic details, specs and the main buttons at the top,
+// and below a bar with sections (documents, service info, drawings and parts, compatible parts).
+// A revision is just a label: choosing one (?rev=...) filters parts, drawings and documents.
+// The link is readable (/products/<brand>-<code>-<name>); old links redirect to the current one.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,7 +25,7 @@ import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { RecentlyViewedSidebar } from "@/components/catalog/recently-viewed-sidebar";
 import { isFavorite, recordView } from "@/lib/catalog/personal";
 import { shopLinksForParts } from "@/lib/webshops/queries";
-import { requireUser } from "@/lib/auth/dal";
+import { getViewer } from "@/lib/auth/dal";
 import { ancestorChain, applicableDefinitions, formatAttributeValue } from "@/lib/catalog/attributes";
 import { categorySlugPath, visibleCategoryIds } from "@/lib/catalog/browse";
 import { LIFECYCLE_LABELS, yearRange } from "@/lib/catalog/product";
@@ -36,11 +36,11 @@ import { linksForRevision } from "@/lib/documents/documents";
 import { countryLanguage, fileMeta, pickMainDocument } from "@/lib/documents/main-document";
 import { rowsForRevision } from "@/lib/parts/parts";
 import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
-import { canSeeInternal, visibleVisibilities } from "@/lib/auth/roles";
+import { canSeeInternal, canSeeServiceInfo, visibleVisibilities } from "@/lib/auth/roles";
 import { contentDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { getT, pageMetadata } from "@/lib/i18n/server";
-import type { Locale } from "@/lib/i18n/config";
+import { marketCountry, type Locale } from "@/lib/i18n/config";
 
 export const generateMetadata = () => pageMetadata("Device");
 
@@ -65,7 +65,7 @@ export default async function ProductPage(props: Props) {
   );
 }
 
-// Bočni panel sa nedavno gledanim uređajima (samo širok ekran); trenutni uređaj je označen.
+// Side panel with recently viewed devices (wide screens only); the current device is marked.
 async function ProductSidebar({ params }: Pick<Props, "params">) {
   const { id } = await params;
   const product = await findProductByLink(id);
@@ -73,7 +73,7 @@ async function ProductSidebar({ params }: Pick<Props, "params">) {
 }
 
 async function Product({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
+  const [{ user, role }, t] = await Promise.all([getViewer(), getT()]);
   const [{ id: param }, query] = await Promise.all([params, searchParams]);
   const { rev } = query;
   const found = await findProductByLink(param);
@@ -94,9 +94,9 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
   if (!product) notFound();
   redirectToCurrentLink("/products", param, product, query);
   const path = productPath(product);
-  // Istorija gledanja se beleži posle slanja stranice, da ne usporava prikaz.
-  after(() => recordView(user.id, product.id));
-  const favorite = await isFavorite(user.id, product.id);
+  // View history is saved after the page is sent, so it doesn't slow it down. Visitors have no history.
+  if (user) after(() => recordView(user.id, product.id));
+  const favorite = user ? await isFavorite(user.id, product.id) : false;
 
   const revision = product.revisions.find((r) => r.id === rev) ?? null;
   const categoryIds = [...product.categoryLinks]
@@ -104,7 +104,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     .map((l) => l.categoryId);
 
   const publishedRevision = { OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" as const } }] };
-  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks, country] = await Promise.all([
+  const [categories, images, values, documentLinks, partRows, drawingRows, serviceInfoLinks] = await Promise.all([
     contentDb.category.findMany({
       where: { brandId: product.brandId },
       select: { id: true, parentId: true, slug: true, name: true, sortOrder: true, status: true },
@@ -118,11 +118,11 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       where: { productModelId: product.id },
       select: { attributeDefinitionId: true, valueText: true, valueNumber: true, valueBoolean: true },
     }),
-    // Dokumenti: samo objavljeni, sa svim verzijama (prva je trenutna).
+    // Documents: published only, with all versions (the first is the current one).
     contentDb.documentLink.findMany({
       where: {
         productModelId: product.id,
-        document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(user.role) } },
+        document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(role) } },
         OR: [{ productRevisionId: null }, { productRevision: { publishStatus: "PUBLISHED" } }],
       },
       select: {
@@ -148,7 +148,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         },
       },
     }),
-    // Rezervni delovi: redovi za sve revizije i redovi objavljenih revizija.
+    // Spare parts: rows for all revisions and rows of published revisions.
     contentDb.productPart.findMany({
       where: {
         productModelId: product.id,
@@ -187,33 +187,35 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
         productRevision: { select: { label: true } },
       },
     }),
-    // Servisne informacije: objavljene, za ceo uređaj ili za izabranu (objavljenu) reviziju.
-    contentDb.serviceInfoLink.findMany({
-      where: {
-        productModelId: product.id,
-        serviceInfo: serviceInfoVisibleTo(user.role),
-        ...(revision ? { OR: [{ productRevisionId: null }, { productRevisionId: revision.id }] } : publishedRevision),
-      },
-      orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
-      select: { serviceInfo: { select: SERVICE_INFO_ITEM_SELECT } },
-    }),
-    // Zemlja korisnika: za izbor jezika glavnog dokumenta.
-    contentDb.country.findUnique({ where: { id: user.countryId }, select: { code: true } }),
+    // Service info: published, for the whole device or the selected (published) revision.
+    // Visitors never see service info, so the query is skipped for them.
+    canSeeServiceInfo(role)
+      ? contentDb.serviceInfoLink.findMany({
+          where: {
+            productModelId: product.id,
+            serviceInfo: serviceInfoVisibleTo(role),
+            ...(revision ? { OR: [{ productRevisionId: null }, { productRevisionId: revision.id }] } : publishedRevision),
+          },
+          orderBy: [{ serviceInfo: { issueDate: { sort: "desc", nulls: "last" } } }, { serviceInfo: { publishedAt: "desc" } }],
+          select: { serviceInfo: { select: SERVICE_INFO_ITEM_SELECT } },
+        })
+      : [],
   ]);
-  // Ista servisna informacija može biti vezana i za uređaj i za reviziju: prikazujemo je jednom.
+  // The same service info can be linked to both the device and a revision: we show it once.
   const serviceInfos = [...new Map(serviceInfoLinks.map((l) => [l.serviceInfo.id, l.serviceInfo])).values()];
 
-  const shopLinks = await shopLinksForParts(user.countryId, [...new Set(partRows.map((r) => r.part.id))]);
+  const market = marketCountry(user?.countryCode, t.locale);
+  const shopLinks = await shopLinksForParts(market, [...new Set(partRows.map((r) => r.part.id))]);
 
-  // SVG crteže browser učitava tek kad se crtež prikaže (/api/drawings/<id>), a ne u HTML-u
-  // stranice: veliki crteži su inače trošili previše memorije na serveru i na telefonu.
+  // The browser loads SVG drawings only when a drawing is shown (/api/drawings/<id>), not in the page
+  // HTML: big drawings used too much memory on the server and on phones.
   const drawings = drawingRows.map((d) => ({
     id: d.id,
     title: d.title,
     revisionLabel: revision ? null : (d.productRevision?.label ?? null),
   }));
 
-  // Cover slika uređaja ide prva, pa ostale slike uređaja (bez ponavljanja iste slike).
+  // The device cover image comes first, then the other device images (no repeats).
   const gallery = product.coverFileId
     ? [
         { id: "cover", fileId: product.coverFileId, alt: null },
@@ -221,7 +223,7 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
       ]
     : images;
 
-  // Polja specifikacije: iz kategorija uređaja i svih kategorija iznad njih.
+  // Spec fields: from the device's categories and all categories above them.
   const chainIds = [...new Set(categoryIds.flatMap((cid) => ancestorChain(categories, cid)))];
   const definitions = applicableDefinitions(
     categoryIds,
@@ -229,12 +231,12 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     await contentDb.attributeDefinition.findMany({ where: { categoryId: { in: chainIds } } }),
   );
   const valueByDefinition = new Map(values.map((v) => [v.attributeDefinitionId, v]));
-  // Prikazujemo samo popunjena polja.
+  // We show only filled-in fields.
   const specs = definitions
     .map((d) => ({ id: d.id, label: d.label, value: formatAttributeValue(d, valueByDefinition.get(d.id), { yes: t("Yes"), no: t("No") }) }))
     .filter((s) => s.value !== "—");
 
-  // Putanja: glavna kategorija, ako se vidi korisniku.
+  // Breadcrumb: the main category, if the viewer can see it.
   const visible = visibleCategoryIds(categories, categoryIds);
   const primaryId = categoryIds.find((cid) => visible.has(cid));
   const byId = new Map(categories.map((c) => [c.id, c]));
@@ -255,18 +257,18 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
     { label: t("Article number"), value: product.articleNumber, mono: true },
   ];
   if (product.ean) details.push({ label: "EAN", value: product.ean, mono: true });
-  if (product.oemDesignation && canSeeInternal(user.role)) details.push({ label: t("OEM designation"), value: product.oemDesignation });
+  if (product.oemDesignation && canSeeInternal(role)) details.push({ label: t("OEM designation"), value: product.oemDesignation });
 
   const documents = linksForRevision(documentLinks, revision?.id).flatMap(({ document }) => {
     const [version, ...previous] = document.versions;
     return version ? [{ ...document, version, previous }] : [];
   });
-  const preferredLanguage = documentLanguage(t.locale, country?.code);
+  const preferredLanguage = documentLanguage(t.locale, user?.countryCode);
   const mainDocument = pickMainDocument(documents, preferredLanguage);
   const parts = rowsForRevision(partRows, revision?.id ?? null);
   const hasParts = parts.length > 0 || drawings.length > 0;
 
-  // Traka sa odeljcima: samo odeljci koji postoje na stranici.
+  // Section bar: only sections that exist on the page.
   const sections: SectionNavItem[] = [{ id: "documents", label: t("Documents"), count: documents.length }];
   if (serviceInfos.length > 0) sections.push({ id: "service-info", label: t("Service info"), count: serviceInfos.length });
   if (hasParts) {
@@ -341,12 +343,17 @@ async function Product({ params, searchParams }: Pick<Props, "params" | "searchP
               </a>
             </Button>
           )}
-          <FavoriteButton productId={product.id} initial={favorite} size="default" />
-          <Button variant="ghost" asChild>
-            <Link href={`/feedback?from=${encodeURIComponent(path)}`} prefetch={false}>
-              <MessageSquareWarning /> {t("Report a problem")}
-            </Link>
-          </Button>
+          {/* Favorites and problem reports need an account. */}
+          {user && (
+            <>
+              <FavoriteButton productId={product.id} initial={favorite} size="default" />
+              <Button variant="ghost" asChild>
+                <Link href={`/feedback?from=${encodeURIComponent(path)}`} prefetch={false}>
+                  <MessageSquareWarning /> {t("Report a problem")}
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
       </DetailHero>
 
@@ -393,8 +400,8 @@ function RevisionChip({ href, active, children }: { href: string; active: boolea
 }
 
 /**
- * Jezik glavnog dokumenta: jezik sajta (EN/SI), a na srpskom sajtu jezik zemlje korisnika
- * (npr. hrvatski za HR), pa srpski.
+ * Language of the main document: the site language (EN/SI), and on the Serbian site the language of the
+ * user's country (e.g. Croatian for HR), then Serbian.
  */
 function documentLanguage(locale: Locale, countryCode: string | null | undefined): string {
   if (locale !== "sr") return locale;

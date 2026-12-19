@@ -118,7 +118,7 @@ async function EditCategory({ params }: { params: PageProps<"/[lang]/admin/categ
   );
 }
 
-/** Uređaji direktno u kategoriji, redom kojim ih korisnici vide; strelice menjaju redosled. */
+/** Devices directly in this category, in the order users see them; the arrows change the order. */
 async function ProductOrder({ categoryId }: { categoryId: string }) {
   const t = await getT();
   const links = await db.productCategoryLink.findMany({

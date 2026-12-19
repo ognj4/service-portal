@@ -1,5 +1,5 @@
-// Utisci i predlozi: prijava problema za uređaj (podrazumevano) ili predlog za unapređenje.
-// Kad korisnik dolazi sa stranice uređaja (?from=/products/...), uređaj je već izabran.
+// Feedback: a device problem report (default) or a suggestion.
+// When the user comes from a device page (?from=/products/...), the device is already chosen.
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { FeedbackForm } from "@/components/feedback/feedback-form";

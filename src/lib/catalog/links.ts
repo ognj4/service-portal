@@ -1,9 +1,9 @@
-// Čitljivi linkovi za uređaje i delove:
-//   uređaj: /products/<brend>-<šifra artikla>-<naziv>, npr. /products/villager-vgb-2500-benzinski-generator
-//   deo:    /parts/<šifra dela>-<naziv>, npr. /parts/12345-filter-ulja
-// Zapis se nalazi po šifri (polje "slug", jedinstveno). Brend i naziv su tu samo da se link lakše
-// pročita: kad se promene, stari link i dalje nađe isti zapis, a stranica preusmeri na novi link.
-// Deo nema brend u linku jer isti deo odgovara uređajima više brendova.
+// Readable links for devices and parts:
+//   device: /products/<brand>-<article number>-<name>, e.g. /products/villager-vgb-2500-benzinski-generator
+//   part:   /parts/<part number>-<name>, e.g. /parts/12345-filter-ulja
+// A record is found by its code (the "slug" field, unique). Brand and name are there only to make the link
+// easier to read: when they change, the old link still finds the same record and the page redirects to the new link.
+// A part has no brand in its link because the same part can fit devices from several brands.
 import { slugify, SLUG_PATTERN } from "./slug";
 
 export type PartLinkData = { slug: string; name: string };
@@ -12,12 +12,12 @@ type LinkData = PartLinkData & { brand?: { slug: string } };
 
 const join = (...parts: string[]) => parts.filter(Boolean).join("-");
 
-/** Deo linka po kom se zapis nalazi: brend i šifra za uređaj, samo šifra za deo. */
+/** The part of the link used to find the record: brand and code for a device, only the code for a part. */
 function linkKey(item: LinkData): string {
   return join(item.brand?.slug ?? "", item.slug);
 }
 
-/** Ceo poslednji deo adrese, sa nazivom. */
+/** The whole last segment of the URL, including the name. */
 export function linkName(item: LinkData): string {
   return join(linkKey(item), slugify(item.name));
 }
@@ -30,12 +30,12 @@ export function partPath(part: PartLinkData): string {
   return `/parts/${linkName(part)}`;
 }
 
-/** Slug iz šifre: "VGB 2500/E" → "vgb-2500-e". Šifra bez slova i brojeva dobija "item". */
+/** Slug from a code: "VGB 2500/E" → "vgb-2500-e". A code with no letters or digits becomes "item". */
 export function slugBase(code: string): string {
   return slugify(code) || "item";
 }
 
-/** Slobodni slugovi za nove šifre: kad je slug zauzet, dodaje se -2, -3... */
+/** Free slugs for new codes: if a slug is taken, add -2, -3... */
 export function assignSlugs(bases: string[], taken: Set<string>): string[] {
   const used = new Set(taken);
   return bases.map((base) => {
@@ -46,13 +46,13 @@ export function assignSlugs(bases: string[], taken: Set<string>): string[] {
   });
 }
 
-// Slug je najviše 80 znakova plus dodati broj; duži delovi linka ne mogu biti šifra.
+// A slug is at most 80 characters plus the added number, so longer link parts can't be a code.
 const MAX_KEY_LENGTH = 90;
 const MAX_SEGMENTS = 40;
 
 /**
- * Mogući slugovi u linku: svaki niz uzastopnih reči. Ne znamo gde se završava brend
- * i počinje naziv, pa bazu pitamo za sve i biramo najbolji pogodak (pickLinkMatch).
+ * Possible slugs in the link: every run of consecutive words. We don't know where the brand ends
+ * and the name starts, so we ask the database for all of them and pick the best match (pickLinkMatch).
  */
 export function linkKeyCandidates(param: string): string[] {
   const value = param.toLowerCase();
@@ -70,8 +70,8 @@ export function linkKeyCandidates(param: string): string[] {
 }
 
 /**
- * Najbolji zapis za link: prvo onaj čiji je link tačno ovaj, pa onaj čiji brend i šifra
- * počinju link (promenjen naziv), pa šifra najbliža početku (promenjen brend).
+ * Best record for a link: first the one whose link is exactly this one, then one whose brand and code
+ * start the link (name changed), then the code closest to the start (brand changed).
  */
 export function pickLinkMatch<T extends LinkData>(param: string, items: T[]): T | null {
   const value = param.toLowerCase();
@@ -92,7 +92,7 @@ export function pickLinkMatch<T extends LinkData>(param: string, items: T[]): T 
   return found[0]?.item ?? null;
 }
 
-/** Query string iz searchParams stranice, da preusmerenje zadrži npr. ?rev=. */
+/** Query string from the page searchParams, so a redirect keeps things like ?rev=. */
 export function queryString(searchParams: Record<string, string | string[] | undefined>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(searchParams)) {

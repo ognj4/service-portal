@@ -1,5 +1,5 @@
-// Mala oznaka statusa (npr. Active / Discontinued) u tonu portala: aktivno je narandžasto
-// sa tačkom, ostalo sivo. Koristi se na stranici uređaja i dela.
+// Small status label (e.g. Active / Discontinued) in the portal's colors: active is orange
+// with a dot, the rest gray. Used on the device and part pages.
 import { cn } from "@/lib/utils";
 
 export function StatusPill({ active, children }: { active: boolean; children: React.ReactNode }) {

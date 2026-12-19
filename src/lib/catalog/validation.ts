@@ -1,4 +1,4 @@
-// Pravila za forme brenda i kategorije (Zod). Ista pravila važe na serveru bez obzira šta browser pošalje.
+// Rules for the brand and category forms (Zod). The server applies them no matter what the browser sends.
 import * as z from "zod";
 import { SLUG_PATTERN, slugify } from "./slug";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
@@ -16,7 +16,7 @@ const CatalogItemFields = z.object({
     .trim()
     .min(1, { error: "Name is required." })
     .max(100, { error: "Name is too long." }),
-  // Prazan slug znači: napravi ga od naziva.
+  // An empty slug means: build it from the name.
   slug: z.string().trim().toLowerCase(),
   description: optionalText(2000),
   sortOrder: z.coerce
@@ -35,7 +35,7 @@ const validSlug: [(data: { slug: string }) => boolean, { error: string; path: st
   { error: "Use only lowercase letters, numbers and dashes (for example: cordless-drills).", path: ["slug"] },
 ];
 
-// Naziv brenda se ne prevodi (ime firme), samo opis.
+// The brand name isn't translated (it's a company name), only the description.
 export const BRAND_TRANSLATED = ["description"] as const;
 export const CATEGORY_TRANSLATED = ["name", "description"] as const;
 
@@ -45,7 +45,7 @@ export const BrandSchema = CatalogItemFields.extend(translationShape({ descripti
 
 export const CategorySchema = z
   .object({
-    // Na vrhu stabla (bez roditelja) brend je obavezan; podkategorija uzima brend od roditelja.
+    // At the top of the tree (no parent) the brand is required; a subcategory takes the brand from its parent.
     brandId: z
       .string()
       .trim()

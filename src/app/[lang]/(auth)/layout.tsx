@@ -1,8 +1,8 @@
-// Zajednički izgled za stranice bez prijave: logo gore, kartica sa formom u sredini.
+// Shared layout for the sign-in pages: logo at the top, a card with the form in the middle.
 import { LanguageButton } from "@/components/language-button";
 import { Logo } from "@/components/logo";
 
-// Folder "(auth)" u zagradama ne ulazi u URL: /login, a ne /auth/login.
+// The "(auth)" folder in brackets is not part of the URL: /login, not /auth/login.
 export default function AuthLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-12">

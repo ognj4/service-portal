@@ -1,6 +1,6 @@
 "use client";
-// Prevodi u browseru. Root layout šalje prevode trenutnog jezika (samo jednog),
-// a komponente ih čitaju sa const t = useT().
+// Translations in the browser. The root layout sends the translations for the current language only,
+// and components read them with const t = useT().
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Locale } from "./config";
 import { createTranslator, type Translator } from "./translate";

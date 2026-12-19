@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { flattenTree } from "@/lib/catalog/category-tree";
 import type { CategoryOption } from "@/components/admin/product-form";
 
-/** Brendovi i sve kategorije (po brendu, redom kao u stablu) za formu uređaja. */
+/** Brands and all categories (by brand, in tree order) for the device form. */
 export async function productFormOptions() {
   const [brands, categories] = await Promise.all([
     db.brand.findMany({
@@ -28,7 +28,7 @@ export async function productFormOptions() {
   };
 }
 
-/** Putanja kategorije sa brendom: "Villager › Garden tools › Cultivators". */
+/** Category path with brand: "Villager › Garden tools › Cultivators". */
 export async function categoryPaths(): Promise<Map<string, string>> {
   const categories = await db.category.findMany({
     select: { id: true, parentId: true, name: true, sortOrder: true, brand: { select: { name: true } } },

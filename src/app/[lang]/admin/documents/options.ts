@@ -1,4 +1,4 @@
-// Podaci za forme dokumenata. Nije Server Action (nema "use server").
+// Data for the document forms. Not a Server Action (no "use server").
 import "server-only";
 import { db } from "@/lib/db";
 

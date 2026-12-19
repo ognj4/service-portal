@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za crteže uređaja (samo SVG): novi crtež, izmena (naziv, revizija, novi SVG)
-// i brisanje. SVG se čisti pre čuvanja. PDF crteži idu u dokumente (vrsta Exploded view).
+// Server Actions for device drawings (SVG only): new drawing, edit (title, revision, new SVG)
+// and delete. The SVG is cleaned before saving. PDF drawings go to documents (type Exploded view).
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -13,7 +13,7 @@ import { releaseFile, storeDrawingSvg } from "@/lib/storage/files";
 
 type SvgUpload = { file: File; clean: string; positions: string[] };
 
-/** SVG iz forme, očišćen. null ako fajl nije izabran. */
+/** SVG from the form, cleaned. null if no file was chosen. */
 async function readSvg(formData: FormData): Promise<SvgUpload | null | { error: string }> {
   const svg = formData.get("svg");
   if (!(svg instanceof File) || svg.size === 0) return null;
@@ -49,8 +49,8 @@ export async function createDrawing(productId: string, _prev: FormState, formDat
   if (!svg) return { errors: { svg: ["Choose an SVG file."] }, values };
   if ("error" in svg) return { errors: { svg: [svg.error] }, values };
 
-  // Dok je crtež bio jedan, svi delovi su bili na njemu. Kad dodajemo drugi, to i zapisujemo,
-  // da delovi ne "nestanu" sa prvog crteža.
+  // While there was one drawing, all parts were on it. When we add a second one, we write that down,
+  // so the parts don't "disappear" from the first drawing.
   if (product._count.drawings === 1) {
     const first = await db.drawing.findFirst({ where: { productModelId: productId }, select: { id: true } });
     if (first) await db.productPart.updateMany({ where: { productModelId: productId, drawingId: null }, data: { drawingId: first.id } });
@@ -105,7 +105,7 @@ export async function updateDrawing(drawingId: string, _prev: FormState, formDat
       ...(stored && svg ? { svgFileId: stored.id, svgPositions: svg.positions } : {}),
     },
   });
-  // Stari fajl brišemo tek kad je novi sačuvan.
+  // We delete the old file only after the new one is saved.
   if (stored && before.svgFileId !== stored.id) await releaseFile(before.svgFileId);
 
   await writeAudit({
@@ -125,7 +125,7 @@ export async function deleteDrawing(drawingId: string): Promise<void> {
   const actor = await requireAdmin();
   const drawing = await db.drawing.findUnique({ where: { id: drawingId } });
   if (!drawing) return;
-  // Delovi ostaju u tabeli, samo više nisu vezani za ovaj crtež.
+  // The parts stay in the table, they are just no longer linked to this drawing.
   await db.drawing.delete({ where: { id: drawingId } });
   await releaseFile(drawing.svgFileId);
   await writeAudit({

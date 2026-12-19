@@ -1,5 +1,5 @@
-// Uvoz iz Excela/CSV-a: uređaji, rezervni delovi, liste delova uređaja i šifre na webshopovima.
-// Tok: šablon → upload → pregled izmena, grešaka i upozorenja → potvrda → uvoz → zapis u audit log.
+// Import from Excel/CSV: devices, spare parts, device parts lists and webshop codes.
+// Flow: template → upload → preview of changes, errors and warnings → confirm → import → audit log entry.
 import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";

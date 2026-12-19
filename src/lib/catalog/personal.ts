@@ -1,19 +1,19 @@
-// Omiljeni i nedavno gledani uređaji prijavljenog korisnika.
+// Favorites and recently viewed devices of the signed-in user.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
 import { PRODUCT_CARD, PUBLIC_PRODUCT } from "./queries";
 
-/** Koliko poslednjih gledanih uređaja čuvamo po korisniku. */
+/** How many recently viewed devices we keep per user. */
 export const RECENT_KEEP = 50;
 
-/** Beleži da je korisnik otvorio uređaj. Ponovno gledanje samo pomera vreme. */
+/** Record that the user opened a device. Viewing it again only updates the time. */
 export async function recordView(userId: string, productModelId: string): Promise<void> {
   await db.recentlyViewed.upsert({
     where: { userId_productModelId: { userId, productModelId } },
     create: { userId, productModelId },
     update: { viewedAt: new Date() },
   });
-  // Starije od poslednjih RECENT_KEEP brišemo, da istorija ne raste bez kraja.
+  // Delete anything older than the last RECENT_KEEP so the history doesn't grow forever.
   const old = await db.recentlyViewed.findMany({
     where: { userId },
     orderBy: { viewedAt: "desc" },
@@ -25,7 +25,7 @@ export async function recordView(userId: string, productModelId: string): Promis
   }
 }
 
-/** Nedavno gledani uređaji (samo oni koji se i dalje vide korisnicima), najnoviji prvi. */
+/** Recently viewed devices (only ones that are still visible), newest first. */
 export async function recentProducts(userId: string, take: number) {
   const rows = await db.recentlyViewed.findMany({
     where: { userId, productModel: PUBLIC_PRODUCT },
@@ -36,7 +36,7 @@ export async function recentProducts(userId: string, take: number) {
   return rows.map((r) => r.productModel);
 }
 
-/** Omiljeni uređaji korisnika, poslednje dodati prvi. */
+/** The user's favorite devices, most recently added first. */
 export async function favoriteProducts(userId: string) {
   const rows = await db.favorite.findMany({
     where: { userId, productModel: PUBLIC_PRODUCT },

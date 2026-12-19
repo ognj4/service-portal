@@ -1,16 +1,19 @@
-// GET /api/files/<id>: jedini put do fajla (slike i dokumenti). ?download traži preuzimanje.
-// Fajlovi nemaju javne linkove. Ovde proveravamo da je korisnik prijavljen i da sme da vidi fajl,
-// pa ga za R2 šaljemo na potpisan link koji važi 5 minuta (lokalno vraćamo sam fajl).
+// GET /api/files/<id>: the only way to get a file (images and documents). ?download asks for a download.
+// Files have no public links. Here we check that the viewer (signed-in user or visitor) may see
+// the file, then send R2 files to a signed link that is valid for 5 minutes (locally we return the file).
+// Visitors get only files that are used somewhere public: images of published devices, parts and
+// brands, drawings, public documents and news. Never service info files or internal documents.
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { canAccessAdmin, visibleVisibilities } from "@/lib/auth/roles";
+import { canAccessAdmin, visibleVisibilities, type ViewerRole } from "@/lib/auth/roles";
 import { readObject } from "@/lib/storage/storage";
 import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
   const user = await getCurrentUser();
-  if (!user) return new Response("Sign in to view this file.", { status: 401 });
+  // A user who still has to change a temporary password gets only what a visitor gets.
+  const role: ViewerRole = user && !user.mustChangePassword ? user.role : "VISITOR";
 
   const { id } = await ctx.params;
   const file = await db.storedFile.findUnique({
@@ -19,7 +22,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       storageKey: true,
       originalName: true,
       mimeType: true,
-      // Za obične korisnike: da li se fajl koristi negde gde je objavljen.
+      // For everyone but admins: is the file used somewhere that is published?
       productImages: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       brandLogos: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       productCovers: { where: { publishStatus: "PUBLISHED" }, select: { id: true }, take: 1 },
@@ -27,21 +30,22 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       categoryImages: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       drawingSvgs: { where: { productModel: { publishStatus: "PUBLISHED" } }, select: { id: true }, take: 1 },
       documentVersions: {
-        where: { document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(user.role) } } },
+        where: { document: { publishStatus: "PUBLISHED", visibility: { in: visibleVisibilities(role) } } },
         select: { id: true },
         take: 1,
       },
-      serviceInfos: { where: serviceInfoVisibleTo(user.role), select: { id: true }, take: 1 },
-      // Početna strana i novosti: slika slajda, galerija novosti i stalna pozadina.
+      // Matches nothing for visitors (see serviceInfoVisibleTo).
+      serviceInfos: { where: serviceInfoVisibleTo(role), select: { id: true }, take: 1 },
+      // Home page and news: slide image, news gallery and the fixed background.
       homeSlides: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
       homeSlideImages: { where: { homeSlide: { status: "ACTIVE" } }, select: { id: true }, take: 1 },
       homeHeroes: { select: { id: true }, take: 1 },
     },
   });
-  // Isti odgovor kad fajl ne postoji i kad korisnik ne sme da ga vidi: ne otkrivamo šta postoji.
+  // Same answer when the file doesn't exist and when the viewer may not see it: we don't reveal what exists.
   const visible =
     file &&
-    (canAccessAdmin(user.role) ||
+    (canAccessAdmin(role) ||
       [
         file.productImages,
         file.brandLogos,
@@ -79,7 +83,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
-      // SVG crtež je očišćen pri uploadu; ovo je dodatna zaštita kad se otvori direktno.
+      // SVG drawings are cleaned on upload; this is extra protection when one is opened directly.
       ...(file.mimeType === "image/svg+xml"
         ? { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:" }
         : {}),

@@ -1,6 +1,6 @@
 "use client";
-// Posle otvaranja stranice Notifications beleži da su obaveštenja pročitana.
-// Radi se iz browsera, jer Next.js stranicu renderuje i unapred (prefetch), kad je korisnik još nije otvorio.
+// After the Notifications page opens, marks the notifications as read.
+// Done from the browser, because Next.js also renders the page ahead of time (prefetch) before the user opens it.
 import { useEffect } from "react";
 import { markNotificationsSeen } from "./actions";
 

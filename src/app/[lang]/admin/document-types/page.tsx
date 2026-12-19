@@ -1,4 +1,4 @@
-// Vrste dokumenata: dodavanje, preimenovanje, redosled i brisanje nekorišćenih.
+// Document types: add, rename, reorder and delete unused ones.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";

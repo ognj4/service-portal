@@ -2,13 +2,13 @@
 @import "tw-animate-css";
 
 /*
-  Boje su CSS promenljive, pa ceo izgled menjaš na jednom mestu.
-  shadcn/ui komponente koriste ova imena (primary, muted, border...).
-  Glavna boja portala: narandžasta rgb(244, 128, 33).
+  Colors are CSS variables, so the whole look is changed in one place.
+  shadcn/ui components use these names (primary, muted, border...).
+  Main portal color: orange rgb(244, 128, 33).
 */
 :root {
   --radius: 0.5rem;
-  --background: #f5f5f4; /* topla svetlosiva podloga; kartice i tabele su bele (--card) */
+  --background: #f5f5f4; /* warm light gray background; cards and tables are white (--card) */
   --foreground: #1f2328;
   --card: #ffffff;
   --card-foreground: #1f2328;
@@ -62,21 +62,21 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Uokvireni blokovi (liste, tabele, kartice) su beli na sivoj podlozi,
-     osim ako komponenta sama zada boju (utility klase imaju prednost nad base slojem). */
+  /* Framed blocks (lists, tables, cards) are white on a gray background,
+     unless the component sets its own color (utility classes win over the base layer). */
   .rounded-xl.border,
   .rounded-lg.border {
     background-color: var(--card);
   }
 }
 
-/* Tamna površina: zaglavlje i uvodni deo početne strane. */
+/* Dark surface: the header and the home page intro. */
 @utility surface-dark {
   background-color: #1c1917;
   color: #f5f5f4;
 }
 
-/* Traka napretka u hero slideru na početnoj (kad se napuni, ide sledeći slajd). */
+/* Progress bar in the home page hero slider (when it fills up, the next slide comes). */
 @keyframes hero-progress {
   from {
     transform: scaleX(0);
@@ -86,7 +86,7 @@
   }
 }
 
-/* Pozadina uvodnog dela početne se blago pojavi kad se učita. */
+/* The home page intro background fades in gently once it loads. */
 @keyframes hero-fade-in {
   from {
     opacity: 0;

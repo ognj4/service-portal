@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za kategorije: čuvanje (nova ili izmena) i arhiviranje.
+// Server Actions for categories: save (new or edit) and archive.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -23,14 +23,14 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
   const { parentId, brandId: chosenBrandId, ...fields } = parsed.data;
 
-  // Cela tabela kategorija je mala (najviše nekoliko stotina redova), pa je čitamo odjednom.
+  // The whole category table is small (a few hundred rows at most), so we read it at once.
   const all = await db.category.findMany({
     select: { id: true, parentId: true, brandId: true, name: true, slug: true, sortOrder: true },
   });
   const before = id ? all.find((c) => c.id === id) : undefined;
   if (id && !before) return { message: "This category no longer exists.", values };
 
-  // Podkategorija uvek pripada brendu svog roditelja; kategorija na vrhu brendu iz forme.
+  // A subcategory always belongs to its parent's brand; a top-level category to the brand from the form.
   let brandId: string;
   if (parentId) {
     const parent = all.find((c) => c.id === parentId);
@@ -50,8 +50,8 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     brandId = brand.id;
   }
 
-  // Adresa (slug) mora biti jedinstvena unutar brenda. Kad cela grana prelazi u drugi brend,
-  // proveravamo i sve njene podkategorije.
+  // The slug must be unique within the brand. When a whole branch moves to another brand,
+  // we check all its subcategories too.
   const subtree = id ? descendantIds(all, id) : new Set<string>();
   const moving = [{ id: id ?? "", slug: fields.slug }, ...all.filter((c) => c.id !== id && subtree.has(c.id))];
   const movesBrand = !before || before.brandId !== brandId;
@@ -72,7 +72,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     };
   }
 
-  // Uređaj može biti samo u kategorijama svog brenda, pa grana sa uređajima ne može u drugi brend.
+  // A device can only be in categories of its own brand, so a branch with devices can't move to another brand.
   if (id && before && before.brandId !== brandId) {
     const links = await db.productCategoryLink.findMany({
       where: { categoryId: { in: [...subtree] } },
@@ -125,8 +125,8 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
 }
 
 /**
- * Arhiviranje i vraćanje. Arhivirana kategorija se (kasnije, u pregledu za korisnike)
- * ne prikazuje, zajedno sa svim podkategorijama ispod nje.
+ * Archive and restore. An archived category is hidden from users,
+ * together with all subcategories below it.
  */
 export async function setCategoryStatus(id: string, status: RecordStatus): Promise<void> {
   const actor = await requireAdmin();
@@ -150,8 +150,8 @@ export async function setCategoryStatus(id: string, status: RecordStatus): Promi
 export type DeleteState = { error?: string };
 
 /**
- * Pravo brisanje, samo za kategoriju bez podkategorija i bez uređaja.
- * Za kategoriju koja se koristi, umesto brisanja služi arhiviranje.
+ * Real delete, only for a category with no subcategories and no devices.
+ * A category that is in use is archived instead.
  */
 export async function deleteCategory(id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
@@ -200,7 +200,7 @@ export async function deleteCategory(id: string): Promise<DeleteState> {
   redirect("/admin/categories");
 }
 
-/** Pomera kategoriju za jedno mesto gore ili dole među kategorijama sa istim roditeljem. */
+/** Moves a category one place up or down among categories with the same parent. */
 export async function moveCategory(id: string, direction: MoveDirection): Promise<void> {
   const actor = await requireAdmin();
   const category = await db.category.findUnique({ where: { id }, select: { brandId: true, parentId: true } });
@@ -219,7 +219,7 @@ export async function moveCategory(id: string, direction: MoveDirection): Promis
   revalidatePath("/", "layout");
 }
 
-/** Pomera uređaj za jedno mesto gore ili dole u listi uređaja jedne kategorije. */
+/** Moves a device one place up or down in the device list of one category. */
 export async function moveProductInCategory(categoryId: string, productId: string, direction: MoveDirection): Promise<void> {
   const actor = await requireAdmin();
   const links = (

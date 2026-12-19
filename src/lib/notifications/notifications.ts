@@ -1,5 +1,5 @@
-// Obaveštenja: pravljenje (u portalu) i slanje mejlova korisnicima preko SMTP-a.
-// Mejlovi se šalju posle odgovora (after), jedan po jedan, a status svakog se čuva u EmailDelivery.
+// Notifications: creating them (in the portal) and sending emails to users over SMTP.
+// Emails are sent after the response (after), one by one, and each status is saved in EmailDelivery.
 import "server-only";
 import { headers } from "next/headers";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -12,7 +12,7 @@ import { isLocale, localeForCountry, type Locale } from "@/lib/i18n/config";
 import { translatorFor } from "@/lib/i18n/server";
 import { NOTIFICATION_SOURCE_SELECT, absoluteUrl, notificationEmail, notificationText, unreadSince, type EmailContent } from "./content";
 
-/** SMTP podešavanja iz .env. Bez njih mejlovi čekaju (PENDING) dok se ne podese. */
+/** SMTP settings from .env. Without them emails wait (PENDING) until they are set. */
 function smtpConfig() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM } = process.env;
   if (!SMTP_HOST || !EMAIL_FROM) return null;
@@ -32,7 +32,7 @@ export function emailConfigured(): boolean {
   return smtpConfig() !== null;
 }
 
-/** Jedan običan mejl (npr. adminu za novu povratnu informaciju). Bez SMTP-a ne radi ništa. */
+/** A single plain email (e.g. to the admin about new feedback). Does nothing without SMTP. */
 export async function sendPlainEmail(
   to: string,
   subject: string,
@@ -53,7 +53,7 @@ export async function sendPlainEmail(
   }
 }
 
-/** Adresa portala za linkove u mejlu: APP_URL iz .env, a bez nje adresa iz trenutnog zahteva. */
+/** Portal URL for links in emails: APP_URL from .env, or the current request's URL without it. */
 export async function portalBaseUrl(): Promise<string> {
   if (process.env.APP_URL) return process.env.APP_URL;
   const h = await headers();
@@ -62,15 +62,15 @@ export async function portalBaseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/** Aktivni korisnici kojima ide mejl za obaveštenje ove publike (prima mejlove i pripada publici). */
+/** Active users who get the email for this audience (receive emails and belong to the audience). */
 export function emailRecipientsWhere(audience: NotificationAudience): Prisma.UserWhereInput {
   return { status: "ACTIVE", emailNotifications: true, role: { in: audienceRoles(audience) } };
 }
 
 /**
- * Pravi obaveštenje i red za mejl svakom aktivnom korisniku iz publike koji prima mejlove.
- * Ako obaveštenje za isti događaj (servisna informacija, verzija dokumenta) već postoji,
- * ne pravi novo (vraća null). Ručno obaveštenje (MESSAGE) nije vezano ni za šta.
+ * Creates a notification and an email row for every active user in the audience who receives emails.
+ * If a notification for the same event (service info, document version) already exists,
+ * it doesn't create a new one (returns null). A manual notification (MESSAGE) isn't linked to anything.
  */
 export async function createNotification(input: {
   kind: NotificationKind;
@@ -102,12 +102,12 @@ export async function createNotification(input: {
   return { id: notification.id, recipients: users.length };
 }
 
-// Jedno slanje po obaveštenju u isto vreme (u ovom procesu).
+// One send per notification at a time (in this process).
 const running = new Set<string>();
-const PAUSE_MS = 200; // najviše oko 5 mejlova u sekundi, da SMTP server ne odbije
+const PAUSE_MS = 200; // at most about 5 emails per second, so the SMTP server doesn't reject them
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Šalje sve mejlove koji čekaju za ovo obaveštenje. Neuspeli se pokušaju još jednom, pa ostaju FAILED. */
+/** Sends all pending emails for this notification. Failed ones are retried once, then stay FAILED. */
 export async function sendPendingEmails(notificationId: string, baseUrl: string): Promise<void> {
   const config = smtpConfig();
   if (!config || running.has(notificationId)) return;
@@ -119,7 +119,7 @@ export async function sendPendingEmails(notificationId: string, baseUrl: string)
       select: { url: true, ...NOTIFICATION_SOURCE_SELECT },
     });
     if (!notification) return;
-    // Mejl je na jeziku primaoca (izabran jezik naloga, inače po zemlji); sadržaj se pravi jednom po jeziku.
+    // The email is in the recipient's language (account language, otherwise by country); content is built once per language.
     const contents = new Map<Locale, EmailContent>();
     const contentFor = (locale: Locale) => {
       let content = contents.get(locale);
@@ -146,7 +146,7 @@ export async function sendPendingEmails(notificationId: string, baseUrl: string)
       if (batch.length === 0) break;
       for (const delivery of batch) {
         const content = contentFor(
-          isLocale(delivery.user.language) ? delivery.user.language : localeForCountry(delivery.user.country.code),
+          isLocale(delivery.user.language) ? delivery.user.language : localeForCountry(delivery.user.country?.code),
         );
         let error: string | null = null;
         for (let attempt = 1; attempt <= 2; attempt++) {
@@ -176,7 +176,7 @@ export async function sendPendingEmails(notificationId: string, baseUrl: string)
   }
 }
 
-/** Broj mejlova po statusu, za admin panel. */
+/** Number of emails per status, for the admin panel. */
 export async function emailStats(notificationId: string) {
   const rows = await db.emailDelivery.groupBy({
     by: ["status"],
@@ -188,8 +188,8 @@ export async function emailStats(notificationId: string) {
 }
 
 /**
- * Obaveštenja koja korisnik sa ovom ulogom vidi: namenjena su njegovoj publici (korisnik ne vidi
- * obaveštenja za zaposlene i servisere), a stavka na koju vode je i dalje objavljena i vidljiva njemu.
+ * Notifications a user with this role sees: meant for their audience (a regular user doesn't see
+ * notifications for employees and technicians), and the item they link to is still published and visible to them.
  */
 export function notificationsVisibleTo(role: Role): Prisma.NotificationWhereInput {
   return {
@@ -202,7 +202,7 @@ export function notificationsVisibleTo(role: Role): Prisma.NotificationWhereInpu
   };
 }
 
-/** Broj novih obaveštenja (posle poslednjeg otvaranja stranice Notifications). */
+/** Number of new notifications (since the Notifications page was last opened). */
 export async function unreadNotificationCount(current: { id: string; role: Role }): Promise<number> {
   const user = await db.user.findUnique({ where: { id: current.id }, select: { notificationsSeenAt: true, createdAt: true } });
   if (!user) return 0;

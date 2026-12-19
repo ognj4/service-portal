@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za masovni upload dokumenata: predlog podataka, provera i upload jednog po jednog fajla.
-// Svaki fajl je poseban zahtev (fajlovi su do 50 MB); server svaki red proverava iznova pre upisa.
+// Server Actions for bulk document upload: suggested data, checks and uploading files one by one.
+// Each file is a separate request (files are up to 50 MB); the server checks every row again before saving.
 import { createHash } from "node:crypto";
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
@@ -52,7 +52,7 @@ async function checkContext(rows: BulkRow[]): Promise<CheckContext> {
   };
 }
 
-/** Predlog za svaki fajl (iz naziva fajla), dopunjen tabelom ako je poslata. */
+/** Suggestion for each file (from the file name), filled in from the table if one was sent. */
 export async function prepareBulk(formData: FormData): Promise<{ rows?: BulkRow[]; issues?: string[]; error?: string }> {
   await requireAdmin();
   let files: { name: string; sha256: string }[];
@@ -95,7 +95,7 @@ export async function prepareBulk(formData: FormData): Promise<{ rows?: BulkRow[
   return { rows, issues };
 }
 
-/** Provera svih redova pre uploada. */
+/** Checks all rows before upload. */
 export async function checkBulk(rows: BulkRow[]): Promise<RowCheck[]> {
   await requireAdmin();
   const ctx = await checkContext(rows);
@@ -108,7 +108,7 @@ export async function checkBulk(rows: BulkRow[]): Promise<RowCheck[]> {
   });
 }
 
-/** Upload jednog fajla: dokument (nacrt) sa prvom verzijom i vezama sa uređajima. */
+/** Uploads one file: a document (draft) with its first version and device links. */
 export async function uploadBulkDocument(formData: FormData): Promise<{ documentId?: string; error?: string }> {
   const actor = await requireAdmin();
   const file = formData.get("file");

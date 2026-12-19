@@ -1,5 +1,5 @@
 "use client";
-// Duži tekst skraćen na nekoliko redova, sa "More" / "Less" kad ne staje.
+// Longer text cut to a few lines, with "More" / "Less" when it doesn't fit.
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";

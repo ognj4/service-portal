@@ -1,5 +1,5 @@
 "use client";
-// Oznaka vidljivosti: "Javno" ili "Interno" (samo zaposleni, serviseri i admini).
+// Visibility label: "Public" or "Internal" (employees, technicians and admins only).
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { Visibility } from "@/generated/prisma/enums";

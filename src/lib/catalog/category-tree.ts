@@ -1,5 +1,5 @@
-// Rad sa stablom kategorija u memoriji. Iz baze čitamo sve kategorije jednim upitom
-// (ima ih najviše nekoliko stotina), pa stablo slažemo ovde. Čiste funkcije, lako se testiraju.
+// Working with the category tree in memory. We read all categories in one query
+// (a few hundred at most) and build the tree here. Plain functions, easy to test.
 
 export type FlatCategory = {
   id: string;
@@ -11,15 +11,15 @@ export type FlatCategory = {
 export type TreeRow<T extends FlatCategory> = T & { depth: number; path: string[] };
 
 /**
- * Pretvara ravnu listu u redove stabla, redom kako se prikazuju:
- * roditelj, pa njegova deca (po sortOrder, pa po nazivu), pa sledeći roditelj.
- * `path` su nazivi od vrha do same kategorije, npr. ["Akumulatorski", "Bušilica"].
+ * Turns a flat list into tree rows, in display order:
+ * parent, then its children (by sortOrder, then name), then the next parent.
+ * `path` is the names from the top to the category itself, e.g. ["Cordless", "Drill"].
  */
 export function flattenTree<T extends FlatCategory>(categories: T[]): TreeRow<T>[] {
   const byParent = new Map<string | null, T[]>();
   const ids = new Set(categories.map((c) => c.id));
   for (const category of categories) {
-    // Ako roditelj ne postoji u listi, kategoriju prikazujemo na vrhu da ne nestane.
+    // If the parent isn't in the list, we show the category at the top so it doesn't disappear.
     const key = category.parentId && ids.has(category.parentId) ? category.parentId : null;
     byParent.set(key, [...(byParent.get(key) ?? []), category]);
   }
@@ -31,7 +31,7 @@ export function flattenTree<T extends FlatCategory>(categories: T[]): TreeRow<T>
   const visited = new Set<string>();
   const walk = (parentId: string | null, depth: number, path: string[]) => {
     for (const category of byParent.get(parentId) ?? []) {
-      if (visited.has(category.id)) continue; // zaštita od petlje u lošim podacima
+      if (visited.has(category.id)) continue; // guard against loops in bad data
       visited.add(category.id);
       const ownPath = [...path, category.name];
       rows.push({ ...category, depth, path: ownPath });
@@ -42,7 +42,7 @@ export function flattenTree<T extends FlatCategory>(categories: T[]): TreeRow<T>
   return rows;
 }
 
-/** ID kategorije i svih njenih potomaka (dece, unuka...). */
+/** ID of a category and all its descendants (children, grandchildren...). */
 export function descendantIds(categories: FlatCategory[], rootId: string): Set<string> {
   const result = new Set<string>([rootId]);
   let added = true;
@@ -59,8 +59,8 @@ export function descendantIds(categories: FlatCategory[], rootId: string): Set<s
 }
 
 /**
- * Da li kategorija sme da dobije novog roditelja. Ne sme sama sebi, ni nekom svom potomku:
- * to bi napravilo krug i kategorija bi nestala iz stabla.
+ * Whether a category may get a new parent. Not itself, and not one of its descendants:
+ * that would make a loop and the category would disappear from the tree.
  */
 export function canMoveCategory(
   categories: FlatCategory[],

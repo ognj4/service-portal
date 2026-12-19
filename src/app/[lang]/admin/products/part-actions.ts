@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za tabelu rezervnih delova uređaja: dodavanje reda (deo se pravi sam ako
-// ne postoji), izmena reda, kopija reda, uklanjanje, i čuvanje/uklanjanje više redova odjednom.
+// Server Actions for a device's spare parts table: add a row (the part is created if it
+// doesn't exist), edit a row, copy a row, remove, and save/remove several rows at once.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -15,13 +15,13 @@ import {
   ProductPartRowSchema,
 } from "@/lib/parts/parts";
 
-/** Revizija mora pripadati istom uređaju (ili je prazna = sve revizije). */
+/** The revision must belong to the same device (or be empty = all revisions). */
 async function checkRevision(productId: string, revisionId: string | null): Promise<boolean> {
   if (!revisionId) return true;
   return !!(await db.productRevision.findFirst({ where: { id: revisionId, productModelId: productId }, select: { id: true } }));
 }
 
-/** Crtež mora pripadati istom uređaju (ili je prazan). */
+/** The drawing must belong to the same device (or be empty). */
 async function checkDrawing(productId: string, drawingId: string | null): Promise<boolean> {
   if (!drawingId) return true;
   return !!(await db.drawing.findFirst({ where: { id: drawingId, productModelId: productId }, select: { id: true } }));
@@ -42,7 +42,7 @@ export async function addProductPart(productId: string, _prev: FormState, formDa
   if (!(await checkRevision(productId, revisionId))) return { errors: { revisionId: ["Select a revision of this product."] }, values };
   if (!(await checkDrawing(productId, row.drawingId))) return { errors: { drawingId: ["Select a drawing of this product."] }, values };
 
-  // Postojeći deo po šifri, a ako ga nema, pravimo ga odmah (potreban je naziv).
+  // Existing part by number; if there is none, we create it right away (a name is needed).
   let part = await db.sparePart.findFirst({
     where: { partNumber: { equals: partNumber, mode: "insensitive" } },
     select: { id: true, partNumber: true, name: true },
@@ -131,7 +131,7 @@ export async function removeProductPart(rowId: string): Promise<void> {
   revalidatePath(`/admin/products/${row.productModelId}`);
 }
 
-/** Kopija reda (isti deo, pozicija, količina, revizija, crtež, napomena), npr. za drugi crtež. */
+/** Copy of a row (same part, position, quantity, revision, drawing, note), e.g. for another drawing. */
 export async function duplicateProductPart(rowId: string): Promise<void> {
   const actor = await requireAdmin();
   const row = await db.productPart.findUnique({ where: { id: rowId } });
@@ -162,7 +162,7 @@ export async function duplicateProductPart(rowId: string): Promise<void> {
 
 export type BulkPartRowsResult = { saved: number; failed: { rowId: string; error: string }[] };
 
-/** Čuva više redova odjednom. Svaki red se proverava posebno; neispravni se preskaču i vraćaju kao greška. */
+/** Saves several rows at once. Each row is checked on its own; bad rows are skipped and returned as errors. */
 export async function saveProductParts(
   productId: string,
   rows: { rowId: string; values: Record<string, string> }[],
@@ -217,7 +217,7 @@ export async function saveProductParts(
   return result;
 }
 
-/** Uklanja više redova odjednom (samo sa ovog uređaja; delovi ostaju u katalogu). */
+/** Removes several rows at once (only from this device; the parts stay in the catalog). */
 export async function removeProductParts(productId: string, rowIds: string[]): Promise<number> {
   const actor = await requireAdmin();
   const rows = await db.productPart.findMany({ where: { productModelId: productId, id: { in: rowIds } } });

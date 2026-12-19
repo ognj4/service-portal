@@ -1,4 +1,4 @@
-// Putanja na vrhu stranice: Home / Villager / Garden tools / Cultivators.
+// Breadcrumb at the top of the page: Home / Villager / Garden tools / Cultivators.
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 

@@ -1,5 +1,5 @@
-// Naslov odeljka sa ikonicom (u narandžastom tonu portala), da se delovi stranice (dokumenti, delovi...) lako razlikuju.
-// Opciono broj stavki pored naslova, npr. "Documents (4)".
+// Section title with an icon (in the portal's orange), so the parts of the page (documents, parts...) are easy to tell apart.
+// Optional item count next to the title, e.g. "Documents (4)".
 import type { LucideIcon } from "lucide-react";
 
 export function SectionTitle({

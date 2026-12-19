@@ -150,7 +150,7 @@ describe("buildPlan", () => {
       { name: "Hedge trimmers", nameEn: "Hedge trimmers", nameSl: "Škarje za živo mejo", descriptionEn: "For hedges", descriptionSl: null },
     ]);
     expect(result.operations.updateCategories).toEqual([{ id: "c2", data: { nameEn: "Cultivators" } }]);
-    // "-" briše prevod koji ne postoji: nema izmene.
+    // "-" clears a translation that doesn't exist: no change.
     expect(result.operations.updateParts).toEqual([{ id: "s1", data: { nameEn: "Screw" } }]);
     expect(result.operations.createParts).toMatchObject([{ partNumber: "B-1", nameEn: "Spring", nameSl: null }]);
   });

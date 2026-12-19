@@ -1,5 +1,5 @@
-// Pregled kataloga za korisnike: koje kategorije se vide i kako se putanja iz adrese
-// (/brands/villager/garden-tools/cultivators) pretvara u kategorije. Čiste funkcije, lako se testiraju.
+// Catalog browsing: which categories are visible and how the path from the URL
+// (/brands/villager/garden-tools/cultivators) turns into categories. Plain functions, easy to test.
 import type { RecordStatus } from "@/generated/prisma/enums";
 
 export type BrowseCategory = {
@@ -12,8 +12,8 @@ export type BrowseCategory = {
 };
 
 /**
- * Kategorije koje se prikazuju korisniku: one u kojima (ili ispod kojih) ima bar jedan
- * objavljen uređaj. Kategorija se ne vidi ako je ona ili neka iznad nje arhivirana.
+ * Categories shown to the viewer: those with at least one published device in them (or below them).
+ * A category is hidden if it or any category above it is archived.
  */
 export function visibleCategoryIds(categories: BrowseCategory[], linkedCategoryIds: string[]): Set<string> {
   const byId = new Map(categories.map((c) => [c.id, c]));
@@ -30,14 +30,14 @@ export function visibleCategoryIds(categories: BrowseCategory[], linkedCategoryI
       chain.push(current.id);
       if (!current.parentId) break;
       current = byId.get(current.parentId);
-      if (!current) ok = false; // roditelj ne postoji: ne prikazujemo
+      if (!current) ok = false; // parent doesn't exist: not shown
     }
     if (ok) chain.forEach((c) => visible.add(c));
   }
   return visible;
 }
 
-/** Deca kategorije (ili vrh stabla za null) koja se vide, po sortOrder pa po nazivu. */
+/** Visible children of a category (or the top of the tree for null), by sortOrder then name. */
 export function visibleChildren<T extends BrowseCategory>(
   categories: T[],
   parentId: string | null,
@@ -49,8 +49,8 @@ export function visibleChildren<T extends BrowseCategory>(
 }
 
 /**
- * Broj različitih objavljenih uređaja u svakoj kategoriji, računajući i sve kategorije ispod nje.
- * Uređaj koji je u dve podkategorije iste grane broji se jednom.
+ * Number of different published devices in each category, including all categories below it.
+ * A device in two subcategories of the same branch is counted once.
  */
 export function productCountByCategory(
   categories: Pick<BrowseCategory, "id" | "parentId">[],
@@ -73,8 +73,8 @@ export function productCountByCategory(
 }
 
 /**
- * Putanja slugova u lanac kategorija, od vrha nadole. Vraća null ako neki deo ne postoji
- * ili se ne vidi (pogrešna ili zastarela adresa).
+ * Slug path to a chain of categories, from the top down. Returns null if a part doesn't exist
+ * or isn't visible (wrong or outdated URL).
  */
 export function resolveCategoryPath<T extends BrowseCategory>(
   categories: T[],
@@ -92,7 +92,7 @@ export function resolveCategoryPath<T extends BrowseCategory>(
   return chain;
 }
 
-/** Slugovi od vrha do kategorije, za link: ["garden-tools", "cultivators"]. */
+/** Slugs from the top to the category, for a link: ["garden-tools", "cultivators"]. */
 export function categorySlugPath(categories: BrowseCategory[], categoryId: string): string[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const slugs: string[] = [];
@@ -114,14 +114,14 @@ export type SearchCandidate = {
 };
 
 /**
- * Redosled rezultata pretrage (manji broj je bolji): tačna šifra, model ili EAN prvo,
- * pa oni koji počinju upitom, pa ostali. Velika i mala slova se ne razlikuju.
+ * Order of search results (lower is better): exact code, model or EAN first,
+ * then those that start with the query, then the rest. Letter case doesn't matter.
  */
 export function searchRank(candidate: SearchCandidate, query: string): number {
   return codeSearchRank([candidate.articleNumber, candidate.modelDesignation, candidate.ean], candidate.name, query);
 }
 
-/** Isto pravilo za bilo šta što ima šifre i naziv (npr. rezervni deo: šifra i OEM šifra). */
+/** Same rule for anything with codes and a name (e.g. a spare part: part number and OEM number). */
 export function codeSearchRank(codeValues: (string | null)[], nameValue: string, query: string): number {
   const q = query.trim().toLowerCase();
   const codes = codeValues.map((v) => (v ?? "").toLowerCase()).filter(Boolean);

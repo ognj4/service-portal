@@ -1,5 +1,5 @@
-// Filter liste uređaja u adminu (brend, status, pretraga). Isti filter koriste stranica i
-// masovne akcije, da "svi koji odgovaraju filteru" budu tačno oni koje admin vidi u listi.
+// Filter for the admin device list (brand, status, search). The page and the bulk actions use
+// the same filter, so "all matching the filter" is exactly what the admin sees in the list.
 import type { Prisma } from "@/generated/prisma/client";
 import type { PublishStatus } from "@/generated/prisma/enums";
 
@@ -11,7 +11,7 @@ export function isPublishStatus(value: unknown): value is PublishStatus {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);
 }
 
-/** Očisti filter koji stiže iz URL-a ili od klijenta: nepoznat status se ignoriše, pretraga do 100 znakova. */
+/** Clean up a filter from the URL or the client: unknown status is ignored, search up to 100 characters. */
 export function normalizeProductFilter(input: { brandId?: unknown; status?: unknown; q?: unknown }): ProductListFilter {
   const brandId = typeof input.brandId === "string" ? input.brandId.trim() : "";
   const q = typeof input.q === "string" ? input.q.trim().slice(0, 100) : "";

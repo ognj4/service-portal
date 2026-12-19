@@ -1,7 +1,7 @@
 "use client";
-// Pretraga u zaglavlju (sve strane osim početne i /search, koje imaju veliko polje).
-// Na širokom ekranu (xl) polje je u sredini zaglavlja; na užem je ikonica lupe koja ispod
-// zaglavlja otvori red sa poljem. Predlozi dok se kuca rade isto kao na početnoj.
+// Search in the header (every page except home and /search, which have a big search box).
+// On wide screens (xl) the field is in the middle of the header; on narrower ones a magnifier icon opens
+// a row with the field below the header. Suggestions while typing work the same as on the home page.
 import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { SearchSuggest } from "@/components/catalog/search-suggest";
@@ -25,7 +25,7 @@ function SearchField({ id, autoFocus, className }: { id: string; autoFocus?: boo
   );
 }
 
-/** Polje u sredini zaglavlja, vidljivo od širine xl (ispod toga meni zauzme mesto). */
+/** Field in the middle of the header, visible from xl width up (below that the menu takes the space). */
 export function HeaderSearch() {
   return (
     <div className="hidden min-w-64 flex-1 justify-center xl:flex">
@@ -34,7 +34,7 @@ export function HeaderSearch() {
   );
 }
 
-/** Ikonica za uži ekran: otvara red sa poljem ispod zaglavlja. */
+/** Icon for narrower screens: opens a row with the field below the header. */
 export function HeaderSearchToggle() {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -55,7 +55,7 @@ export function HeaderSearchToggle() {
         <div
           className="surface-dark absolute inset-x-0 top-full z-40 border-b border-black/40 px-4 py-3"
           onKeyDown={(event) => {
-            // Esc u praznom polju (ili posle zatvaranja predloga) zatvara ceo red.
+            // Esc in an empty field (or after closing the suggestions) closes the whole row.
             if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
           }}
         >

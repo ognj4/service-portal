@@ -1,10 +1,10 @@
-// Dokumenti: jezici, provera unosa iz formi i pomoćne funkcije. Čiste funkcije, lako se testiraju.
+// Documents: languages, form checks and helpers. Pure functions, easy to test.
 import * as z from "zod";
 import { INTL_LOCALES, type Locale } from "@/lib/i18n/config";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 
-/** Jezici koje admin može da označi na dokumentu (jedan PDF može imati više jezika). */
+/** Languages the admin can mark on a document (one PDF can have several languages). */
 export const LANGUAGES = {
   en: "English",
   sr: "Serbian",
@@ -33,7 +33,7 @@ export function isLanguageCode(code: string): code is LanguageCode {
   return Object.hasOwn(LANGUAGES, code);
 }
 
-/** "English, Serbian" iz ["en", "sr"], redom kao u listi LANGUAGES. */
+/** "English, Serbian" from ["en", "sr"], in the order of LANGUAGES. */
 export function languageNames(codes: string[], translate: (key: MessageKey) => string = (key) => key): string {
   return (Object.keys(LANGUAGES) as LanguageCode[])
     .filter((code) => codes.includes(code))
@@ -49,8 +49,8 @@ const optionalText = (label: string, max: number) =>
     .transform((v) => v || null);
 
 /**
- * Vidljivost iz forme: "PUBLIC" (svi) ili "INTERNAL" (zaposleni, serviseri i admini).
- * Forma servisera nema ovo polje: tada je undefined i vidljivost se ne menja.
+ * Visibility from the form: "PUBLIC" (everyone, visitors too) or "INTERNAL" (employees, technicians and admins).
+ * The technician form has no such field: then it's undefined and visibility doesn't change.
  */
 export const visibilityField = z
   .string()
@@ -64,7 +64,7 @@ export const DocumentSchema = z.object({
   ...translationShape({ title: 200, description: 2000 }),
   market: optionalText("Market", 100),
   visibility: visibilityField,
-  // Iz forme stiže kao "en,sr" (vidi documentFormValues).
+  // Comes from the form as "en,sr" (see documentFormValues).
   languages: z
     .string()
     .transform((v) => [...new Set(v.split(",").filter(Boolean))])
@@ -94,7 +94,7 @@ export const VersionSchema = z.object({
 
 export const VERSION_FIELDS = ["versionLabel", "issueDate", "notes"] as const;
 
-/** Vrednosti forme dokumenta kao stringovi; jezici (više checkbox-ova) spojeni zarezom. */
+/** Document form values as strings; languages (several checkboxes) joined with commas. */
 export function documentFormValues(formData: FormData, fields: readonly string[]): Record<string, string> {
   const values = Object.fromEntries(fields.map((f) => [f, String(formData.get(f) ?? "")]));
   values.languages = formData.getAll("languages").map(String).join(",");
@@ -111,14 +111,14 @@ export const DocumentTypeSchema = z.object({
     .max(100000, { error: "Number is too large." }),
 });
 
-/** Trenutna verzija dokumenta: poslednja ubačena. */
+/** Current version of a document: the last one uploaded. */
 export function currentVersion<V extends { createdAt: Date }>(versions: V[]): V | undefined {
   return versions.reduce<V | undefined>((latest, v) => (!latest || v.createdAt > latest.createdAt ? v : latest), undefined);
 }
 
 /**
- * Dokumenti koji važe za izabranu reviziju: oni vezani za ceo uređaj (bez revizije)
- * i oni vezani baš za tu reviziju. Bez izabrane revizije: svi. Svaki dokument samo jednom.
+ * Documents for the selected revision: the ones linked to the whole device (no revision)
+ * and the ones linked to that revision. No revision selected: all of them. Each document only once.
  */
 export function linksForRevision<L extends { documentId: string; productRevisionId: string | null }>(
   links: L[],
@@ -133,12 +133,12 @@ export function linksForRevision<L extends { documentId: string; productRevision
   });
 }
 
-/** Datum izdanja za prikaz, po jeziku: "12 Mar 2024", "12. mar 2024.". */
+/** Release date for display, per language: "12 Mar 2024", "12. mar 2024.". */
 export function formatIssueDate(date: Date | null, locale: Locale = "en"): string {
   return date ? new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: "medium", timeZone: "UTC" }).format(date) : "—";
 }
 
-/** Datum za polje <input type="date">: "2024-03-12". */
+/** Date for an <input type="date"> field: "2024-03-12". */
 export function dateInputValue(date: Date | null): string {
   return date ? date.toISOString().slice(0, 10) : "";
 }

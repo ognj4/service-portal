@@ -1,8 +1,8 @@
-// Raspored admin panela: zaglavlje, meni levo, sadržaj desno.
-// Na telefonu (ispod md) meni je dugme "Admin meni" iznad sadržaja koje otvara bočni panel.
-// Meni se prikazuje tek kad requireContributor potvrdi ulogu. Serviser vidi samo svoje objave
-// (servisne informacije, dokumenti, obaveštenja). Ipak, svaka admin stranica i akcija i same
-// proveravaju ulogu (requireAdmin ili requireContributor), jer raspored (layout) ne štiti stranice ispod sebe.
+// Admin panel layout: header, menu on the left, content on the right.
+// On phones (below md) the menu is an "Admin menu" button above the content that opens a side panel.
+// The menu shows only after requireContributor confirms the role. Technicians see only their own posts
+// (service info, documents, notifications). Still, every admin page and action checks the role
+// itself (requireAdmin or requireContributor), because a layout doesn't protect the pages below it.
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { requireContributor } from "@/lib/auth/dal";

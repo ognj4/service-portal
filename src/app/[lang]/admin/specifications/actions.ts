@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za specifikacije: polja po kategoriji i vrednosti na uređaju.
+// Server Actions for specifications: fields per category and values on a device.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -13,7 +13,7 @@ import { productSpecContext } from "./context";
 export type DeleteState = { error?: string };
 
 // ---------------------------------------------------------------------------
-// Polja specifikacije (po kategoriji)
+// Specification fields (per category)
 // ---------------------------------------------------------------------------
 
 export async function saveAttributeDefinition(
@@ -46,7 +46,7 @@ export async function saveAttributeDefinition(
   });
   if (taken) return { errors: { key: ["This category already has a field with this key."] }, values };
 
-  // Kad polje već ima unete vrednosti, ne sme da promeni tip niti da izgubi opciju koja se koristi.
+  // When a field already has values, it can't change its type or lose an option that is in use.
   if (before && before._count.values > 0) {
     if (before.dataType !== data.dataType) {
       return {
@@ -97,7 +97,7 @@ export async function saveAttributeDefinition(
   redirect(`/admin/categories/${categoryId}`);
 }
 
-/** Brisanje polja, samo dok nijedan uređaj nema vrednost za njega. */
+/** Deletes a field, only while no device has a value for it. */
 export async function deleteAttributeDefinition(categoryId: string, id: string): Promise<DeleteState> {
   const actor = await requireAdmin();
   const definition = await db.attributeDefinition.findFirst({
@@ -123,7 +123,7 @@ export async function deleteAttributeDefinition(categoryId: string, id: string):
 }
 
 // ---------------------------------------------------------------------------
-// Vrednosti na uređaju
+// Values on a device
 // ---------------------------------------------------------------------------
 
 export type SpecState = FormState;

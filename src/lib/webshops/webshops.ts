@@ -1,4 +1,4 @@
-// Webshopovi i linkovi delova: provera unosa i pravljenje adrese. Čiste funkcije (bez baze).
+// Webshops and part links: form checks and building the URL. Pure functions (no database).
 import * as z from "zod";
 
 export const CODE_PLACEHOLDER = "{code}";
@@ -31,7 +31,7 @@ export const WebshopSchema = z.object({
 
 export const WEBSHOP_FIELDS = ["name", "urlTemplate", "status", "sortOrder"] as const;
 
-/** Link dela na jednom webshopu: šifra je obavezna, tačna adresa i ID nisu. */
+/** A part link on one webshop: the part number is required, the exact URL and ID are not. */
 export const PartWebshopLinkSchema = z.object({
   articleCode: z.string().trim().min(1, { error: "Enter the code." }).max(100, { error: "Code is too long." }),
   url: z.union([z.literal(""), httpUrl("Link")]).transform((v) => v || null),
@@ -44,7 +44,7 @@ export const PartWebshopLinkSchema = z.object({
 
 export const PART_WEBSHOP_LINK_FIELDS = ["articleCode", "url", "externalId"] as const;
 
-/** Adresa dela na webshopu: tačna adresa ako je upisana, inače šablon sa šifrom. */
+/** Part URL on a webshop: the exact URL if set, otherwise the template with the part number. */
 export function webshopUrl(urlTemplate: string, link: { articleCode: string; url: string | null }): string {
   return link.url ?? urlTemplate.replaceAll(CODE_PLACEHOLDER, encodeURIComponent(link.articleCode));
 }

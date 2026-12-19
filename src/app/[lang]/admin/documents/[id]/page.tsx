@@ -1,5 +1,5 @@
-// Stranica jednog dokumenta u admin panelu: objava, verzije fajla, veze sa uređajima,
-// izmena podataka i brisanje.
+// Admin page of one document: publishing, file versions, device links,
+// editing details and deleting.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -81,7 +81,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
     }),
     documentTypes(),
     db.productModel.findMany({
-      // Serviser vezuje samo za uređaje koje svi vide (ne za nacrte).
+      // Technicians link only to devices everyone can see (not drafts).
       where: isAdmin ? {} : PUBLIC_PRODUCT,
       orderBy: [{ brand: { name: "asc" } }, { name: "asc" }],
       select: {
@@ -93,7 +93,7 @@ async function DocumentDetails({ params }: { params: Props["params"] }) {
       },
     }),
   ]);
-  // Serviser otvara samo svoje dokumente; tuđi za njega ne postoje ovde.
+  // Technicians open only their own documents; for them, others don't exist here.
   if (!document || !canEditContent(user, document.createdById)) notFound();
   const current = currentVersion(document.versions);
 

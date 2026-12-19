@@ -1,5 +1,5 @@
-// Prisma šema: jedini izvor istine za strukturu baze.
-// Svaka izmena ovde postaje nova SQL migracija u prisma/migrations (komanda: pnpm db:migrate).
+// Prisma schema: the single source of truth for the database structure.
+// Every change here becomes a new SQL migration in prisma/migrations (command: pnpm db:migrate).
 
 generator client {
   provider = "prisma-client"
@@ -10,11 +10,11 @@ datasource db {
   provider = "postgresql"
 }
 
-// Zemlja korisnika. Korisnik bira zemlju pri registraciji (faza 1),
-// a zemlja kasnije određuje na koji webshop vode linkovi (faza 5 dodaje webshopId).
+// User's country. Older accounts picked it at registration; new ones don't.
+// The country decides which webshop comes first in part links.
 model Country {
   id        String   @id @default(cuid())
-  code      String   @unique // ISO kod: RS, BA, ME...
+  code      String   @unique // ISO code: RS, BA, ME...
   name      String
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -24,12 +24,12 @@ model Country {
   webshops Webshop[]
 }
 
-// Uloge su obično polje (enum), ne posebna tabela: ima ih malo i ne menjaju se.
-// Redosled je bitan: svaka uloga ima sva prava uloge ispod sebe (vidi src/lib/auth/roles.ts).
-// USER: krajnji korisnik, vidi samo javni sadržaj (bez OEM šifara, internih biltena i obaveštenja).
-// EMPLOYEE: zaposleni, vidi i interni sadržaj, ali ništa ne piše.
-// TECHNICIAN: serviser, vidi sve interno i objavljuje svoje servisne informacije, dokumente i obaveštenja.
-// Svako se registruje kao USER; ulogu dodeljuje Super Admin.
+// Roles are a plain field (enum), not a separate table: there are few and they don't change.
+// Order matters: each role has every right of the roles below it (see src/lib/auth/roles.ts).
+// USER: end user, sees only public content (no OEM numbers, internal bulletins or notifications).
+// EMPLOYEE: staff, also sees internal content but can't edit anything.
+// TECHNICIAN: sees everything internal and posts their own service info, documents and notifications.
+// Everyone registers as USER; a Super Admin assigns other roles.
 enum Role {
   USER
   EMPLOYEE
@@ -38,15 +38,15 @@ enum Role {
   SUPER_ADMIN
 }
 
-// Ko vidi dokument ili servisnu informaciju: svi prijavljeni (PUBLIC) ili samo zaposleni,
-// serviseri i admini (INTERNAL).
+// Who sees a document or service info: everyone (PUBLIC) or only employees,
+// technicians and admins (INTERNAL). Visitors who are not signed in see public documents but never service info.
 enum Visibility {
   PUBLIC
   INTERNAL
 }
 
-// PENDING: registrovao se, čeka da ga admin odobri. Ne može da se prijavi.
-// ACTIVE: može da se prijavi. DEACTIVATED: admin ga je isključio, ne može da se prijavi.
+// PENDING: registered and waiting for an admin to approve. Can't sign in.
+// ACTIVE: can sign in. DEACTIVATED: turned off by an admin, can't sign in.
 enum UserStatus {
   PENDING
   ACTIVE
@@ -55,25 +55,26 @@ enum UserStatus {
 
 model User {
   id                  String     @id @default(cuid())
-  username            String     @unique // čuva se malim slovima, prijava ne zavisi od velikih/malih slova
-  email               String     @unique // čuva se malim slovima; služi samo za obaveštenja
-  passwordHash        String // nikad sama lozinka, samo njen hash (src/lib/auth/password.ts)
+  username            String     @unique // stored in lower case, so sign-in doesn't depend on letter case
+  email               String     @unique // stored in lower case; used only for notifications
+  passwordHash        String // never the password itself, only its hash (src/lib/auth/password.ts)
   firstName           String
   lastName            String
-  companyName         String
+  companyName         String? // optional: end users don't need to enter a company
   role                Role       @default(USER)
   status              UserStatus @default(PENDING)
-  mustChangePassword  Boolean    @default(false) // true posle privremene lozinke koju je dao admin
+  mustChangePassword  Boolean    @default(false) // true after an admin gave a temporary password
   emailNotifications  Boolean    @default(true)
-  language            String? // izabrani jezik sajta: sr, en, sl (prazno = po zemlji)
-  notificationsSeenAt DateTime? // kada je korisnik poslednji put otvorio Notifications (sve starije su pročitane)
+  language            String? // site language the user picked: sr, en, sl (empty = by country, for older accounts)
+  notificationsSeenAt DateTime? // when the user last opened Notifications (everything older counts as read)
   approvedAt          DateTime?
   lastLoginAt         DateTime?
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  countryId    String
-  country      Country    @relation(fields: [countryId], references: [id])
+  // Country is no longer asked at registration; older accounts still have it (used to pick their webshop).
+  countryId    String?
+  country      Country?   @relation(fields: [countryId], references: [id])
   approvedById String?
   approvedBy   User?      @relation("ApprovedUsers", fields: [approvedById], references: [id])
   approved     User[]     @relation("ApprovedUsers")
@@ -98,8 +99,8 @@ model User {
   feedbackResolved     Feedback[]        @relation("FeedbackResolvedBy")
 }
 
-// Jedna aktivna prijava (jedan browser). Browser u kolačiću ima nasumičan token,
-// a ovde čuvamo samo SHA-256 hash tog tokena: ako neko pročita bazu, ne može da se prijavi.
+// One active sign-in (one browser). The browser keeps a random token in a cookie,
+// and here we keep only its SHA-256 hash: someone who reads the database still can't sign in.
 model Session {
   id        String   @id @default(cuid())
   tokenHash String   @unique
@@ -114,11 +115,11 @@ model Session {
   @@index([userId])
 }
 
-// Ko je šta uradio i kada. Aplikacija ovde samo dodaje redove; nema izmene ni brisanja.
+// Who did what and when. The app only adds rows here; nothing is changed or deleted.
 model AuditLog {
   id         String   @id @default(cuid())
-  action     String // LOGIN, LOGOUT, REGISTER, PASSWORD_CHANGE... (spisak u src/lib/audit.ts)
-  entityType String // npr. "User"
+  action     String // LOGIN, LOGOUT, REGISTER, PASSWORD_CHANGE... (list in src/lib/audit.ts)
+  entityType String // e.g. "User"
   entityId   String?
   before     Json?
   after      Json?
@@ -130,31 +131,31 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
-  @@index([action, entityId, createdAt]) // ograničenje pokušaja prijave po nalogu
-  @@index([action, ipAddress, createdAt]) // ograničenje po IP adresi
+  @@index([action, entityId, createdAt]) // limits sign-in attempts per account
+  @@index([action, ipAddress, createdAt]) // limits per IP address
 }
 
 // ---------------------------------------------------------------------------
-// Katalog (faza 2)
+// Catalog
 // ---------------------------------------------------------------------------
 
-// Brendovi i kategorije se ne brišu nego arhiviraju: na njih kasnije pokazuju modeli,
-// dokumenti i linkovi, pa bi brisanje pokidalo veze. Arhivirano se ne prikazuje korisnicima.
+// Brands and categories are archived, not deleted: models, documents and links point to them
+// later, so deleting would break those links. Archived items are hidden from users.
 enum RecordStatus {
   ACTIVE
   ARCHIVED
 }
 
-// Brend je prvi korak pregleda (Brend → Program → Vrsta proizvoda → Modeli).
+// The brand is the first step when browsing (Brand → Program → Product type → Models).
 model Brand {
   id            String       @id @default(cuid())
   name          String
-  slug          String       @unique // deo adrese: /brands/<slug>
+  slug          String       @unique // part of the URL: /brands/<slug>
   description   String?
-  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
+  descriptionEn String? // English translation; empty = Serbian is shown
+  descriptionSl String? // Slovenian translation; empty = Serbian is shown
   status        RecordStatus @default(ACTIVE)
-  sortOrder     Int          @default(0) // manji broj = prikazuje se ranije
+  sortOrder     Int          @default(0) // lower number = shown earlier
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -166,20 +167,20 @@ model Brand {
   serviceInfos ServiceInfo[]
 }
 
-// Stablo kategorija, posebno za svaki brend (Og je tako odlučio: brendovi mogu da imaju
-// različite kategorije). Prvi nivo su programi (npr. "Garden tools"), drugi vrste proizvoda
-// (npr. "Kultivator"); admin može da doda i dublje nivoe.
-// parentId pokazuje na drugu kategoriju u istoj tabeli; null znači da je kategorija na vrhu.
-// Podkategorija uvek pripada istom brendu kao njen roditelj (to proverava saveCategory).
+// Category tree, one per brand (brands can have different categories).
+// The first level is programs (e.g. "Garden tools"), the second is product types
+// (e.g. "Cultivator"); an admin can add deeper levels.
+// parentId points to another category in the same table; null means a top-level category.
+// A subcategory always belongs to the same brand as its parent (saveCategory checks this).
 model Category {
   id            String       @id @default(cuid())
   name          String
-  nameEn        String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl        String? // prevod na slovenački; prazno = prikazuje se srpski
-  slug          String // jedinstven unutar brenda: /brands/villager/power-tools
+  nameEn        String? // English translation; empty = Serbian is shown
+  nameSl        String? // Slovenian translation; empty = Serbian is shown
+  slug          String // unique within the brand: /brands/villager/power-tools
   description   String?
-  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
+  descriptionEn String? // English translation; empty = Serbian is shown
+  descriptionSl String? // Slovenian translation; empty = Serbian is shown
   status        RecordStatus @default(ACTIVE)
   sortOrder     Int          @default(0)
   createdAt     DateTime     @default(now())
@@ -202,33 +203,33 @@ model Category {
   @@index([parentId])
 }
 
-// Sadržaj koji admin objavljuje. Korisnik vidi samo PUBLISHED.
+// Content the admin publishes. Users see only PUBLISHED.
 enum PublishStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
 }
 
-// Da li se uređaj (ili revizija) još prodaje. DISCONTINUED ostaje vidljiv, zbog servisa i delova.
+// Whether the device (or revision) is still sold. DISCONTINUED stays visible for service and parts.
 enum LifecycleStatus {
   ACTIVE
   DISCONTINUED
 }
 
-// Uređaj (model), npr. Villager kultivator. Pripada jednom brendu i stoji u jednoj ili više
-// kategorija tog brenda. Tehničke razlike po godinama su u revizijama (ProductRevision).
+// Device (model), e.g. a Villager cultivator. Belongs to one brand and sits in one or more
+// categories of that brand. Technical differences over the years are in revisions (ProductRevision).
 model ProductModel {
   id               String          @id @default(cuid())
-  name             String // komercijalni naziv
-  nameEn           String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl           String? // prevod na slovenački; prazno = prikazuje se srpski
-  modelDesignation String // oznaka modela
-  articleNumber    String          @unique // šifra artikla, jedinstvena u celom portalu
-  slug             String          @unique // šifra artikla u adresi: /products/<brend>-<slug>-<naziv>
+  name             String // commercial name
+  nameEn           String? // English translation; empty = Serbian is shown
+  nameSl           String? // Slovenian translation; empty = Serbian is shown
+  modelDesignation String // model designation
+  articleNumber    String          @unique // article number, unique across the portal
+  slug             String          @unique // article number in the URL: /products/<brand>-<slug>-<name>
   description      String?
-  descriptionEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl    String? // prevod na slovenački; prazno = prikazuje se srpski
-  oemDesignation   String? // fabrička oznaka proizvođača
+  descriptionEn    String? // English translation; empty = Serbian is shown
+  descriptionSl    String? // Slovenian translation; empty = Serbian is shown
+  oemDesignation   String? // manufacturer's factory designation
   oemManufacturer  String?
   ean              String?
   lifecycleStatus  LifecycleStatus @default(ACTIVE)
@@ -239,8 +240,8 @@ model ProductModel {
   brandId String
   brand   Brand  @relation(fields: [brandId], references: [id])
 
-  // Cover slika uređaja: prikazuje se u listama i prva na stranici uređaja.
-  // Ako je nema, koristi se glavna slika prve objavljene revizije.
+  // Cover image of the device: shown in lists and first on the device page.
+  // Without it, the main image of the first published revision is used.
   coverFileId String?
   coverFile   StoredFile? @relation("ProductCover", fields: [coverFileId], references: [id])
 
@@ -264,9 +265,9 @@ model ProductModel {
   @@index([brandId])
 }
 
-// Veza uređaja i kategorije. Uređaj može biti u više kategorija; tačno jedna veza je glavna
-// (isPrimary) i određuje putanju na stranici uređaja. To pravilo čuva saveProduct.
-// sortOrder je redosled uređaja u toj kategoriji (admin ga menja strelicama na stranici kategorije).
+// Link between a device and a category. A device can be in several categories; exactly one link
+// is the main one (isPrimary) and sets the path on the device page. saveProduct keeps this rule.
+// sortOrder is the order of devices in that category (the admin changes it with arrows on the category page).
 model ProductCategoryLink {
   id        String  @id @default(cuid())
   isPrimary Boolean @default(false)
@@ -281,9 +282,9 @@ model ProductCategoryLink {
   @@index([categoryId, sortOrder])
 }
 
-// Revizija uređaja: oznaka tehničke verzije, npr. "A", "2022+" ili "do 2022".
-// Slike, specifikacije, delovi i dokumenti su na uređaju; deo ili dokument može da se
-// označi da važi samo za jednu reviziju.
+// Device revision: a label for a technical version, e.g. "A", "2022+" or "until 2022".
+// Images, specs, parts and documents are on the device; a part or document can be
+// marked as valid for one revision only.
 model ProductRevision {
   id              String          @id @default(cuid())
   label           String
@@ -308,19 +309,19 @@ model ProductRevision {
 }
 
 // ---------------------------------------------------------------------------
-// Fajlovi
+// Files
 // ---------------------------------------------------------------------------
 
-// Jedan red za svaki fajl (slika, PDF, SVG). Sam fajl je u object storage-u (Cloudflare R2),
-// a ovde su samo podaci o njemu. Fajl se nikad ne otvara javnim linkom: /api/files/<id>
-// proveri da li je korisnik prijavljen i tek onda ga pusti (src/app/api/files/[id]/route.ts).
+// One row per file (image, PDF, SVG). The file itself is in object storage (Cloudflare R2),
+// and only its details are here. A file is never opened through a public link: /api/files/<id>
+// checks that the viewer may see it first (src/app/api/files/[id]/route.ts).
 model StoredFile {
   id           String   @id @default(cuid())
-  storageKey   String   @unique // putanja u bucketu, npr. images/2026/12/<id>.jpg
+  storageKey   String   @unique // path in the bucket, e.g. images/2026/12/<id>.jpg
   originalName String
   mimeType     String
   sizeBytes    Int
-  sha256       String // isti sadržaj = isti hash; tako prepoznajemo već ubačen fajl
+  sha256       String // same content = same hash; this is how we spot a file that was already uploaded
   createdAt    DateTime @default(now())
 
   uploadedById String?
@@ -342,10 +343,10 @@ model StoredFile {
   @@index([sha256])
 }
 
-// Slika uređaja. Tačno jedna slika je glavna (isPrimary); u listama se prikazuje ako uređaj nema cover.
+// Device image. Exactly one image is the main one (isPrimary); lists show it when the device has no cover.
 model ProductImage {
   id        String   @id @default(cuid())
-  alt       String? // kratak opis slike (za čitače ekrana i kad se slika ne učita)
+  alt       String? // short image description (for screen readers and when the image doesn't load)
   sortOrder Int      @default(0)
   isPrimary Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -359,29 +360,29 @@ model ProductImage {
 }
 
 // ---------------------------------------------------------------------------
-// Specifikacije
+// Specifications
 // ---------------------------------------------------------------------------
 
 enum AttributeDataType {
-  TEXT // slobodan tekst, npr. "Briggs & Stratton"
-  NUMBER // broj, sa jedinicom ili bez, npr. snaga 2.2 kW (filtrira se opsegom od–do)
-  BOOLEAN // da/ne, npr. "Električni start"
-  SELECT // izbor iz liste koju admin zada, npr. "2-takt", "4-takt"
+  TEXT // free text, e.g. "Briggs & Stratton"
+  NUMBER // number, with or without a unit, e.g. power 2.2 kW (filtered by a from–to range)
+  BOOLEAN // yes/no, e.g. "Electric start"
+  SELECT // a choice from a list the admin sets, e.g. "2-stroke", "4-stroke"
 }
 
-// Polje specifikacije koje admin definiše za kategoriju, npr. za "Kultivator": snaga, radna širina.
-// Podkategorija nasleđuje polja svih kategorija iznad sebe (src/lib/catalog/attributes.ts).
+// Spec field the admin defines for a category, e.g. for "Cultivator": power, working width.
+// A subcategory inherits the fields of all categories above it (src/lib/catalog/attributes.ts).
 model AttributeDefinition {
   id         String            @id @default(cuid())
-  key        String // interni naziv, npr. "power"; jedinstven u kategoriji
-  label      String // naziv koji korisnik vidi, npr. "Power"
-  labelEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  labelSl    String? // prevod na slovenački; prazno = prikazuje se srpski
+  key        String // internal name, e.g. "power"; unique within the category
+  label      String // name the user sees, e.g. "Power"
+  labelEn    String? // English translation; empty = Serbian is shown
+  labelSl    String? // Slovenian translation; empty = Serbian is shown
   dataType   AttributeDataType
-  unit       String? // npr. "kW", "cm", "kg"
-  options    String[] // samo za SELECT: ponuđene vrednosti
+  unit       String? // e.g. "kW", "cm", "kg"
+  options    String[] // SELECT only: the offered values
   required   Boolean           @default(false)
-  filterable Boolean           @default(false) // filter na stranici kategorije (src/lib/catalog/spec-filter.ts)
+  filterable Boolean           @default(false) // filter on the category page (src/lib/catalog/spec-filter.ts)
   sortOrder  Int               @default(0)
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
@@ -393,11 +394,11 @@ model AttributeDefinition {
   @@unique([categoryId, key])
 }
 
-// Vrednost jednog polja za jedan uređaj. Popunjena je tačno jedna od tri kolone,
-// zavisno od tipa polja; brojevi se čuvaju kao brojevi da bi kasnije moglo filtriranje.
+// Value of one field for one device. Exactly one of the three columns is filled,
+// depending on the field type; numbers are stored as numbers so they can be filtered.
 model AttributeValue {
   id           String   @id @default(cuid())
-  valueText    String? // TEXT i SELECT
+  valueText    String? // TEXT and SELECT
   valueNumber  Float? // NUMBER
   valueBoolean Boolean? // BOOLEAN
   updatedAt    DateTime @updatedAt
@@ -412,35 +413,35 @@ model AttributeValue {
 }
 
 // ---------------------------------------------------------------------------
-// Tehnička dokumentacija
+// Technical documentation
 // ---------------------------------------------------------------------------
 
-// Vrsta dokumenta: Owner manual, Service manual, Spare parts list... Listu održava admin.
+// Document type: Owner manual, Service manual, Spare parts list... The admin keeps this list.
 model DocumentType {
   id        String     @id @default(cuid())
   name      String     @unique
-  nameEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl    String? // prevod na slovenački; prazno = prikazuje se srpski
+  nameEn    String? // English translation; empty = Serbian is shown
+  nameSl    String? // Slovenian translation; empty = Serbian is shown
   sortOrder Int        @default(0)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   documents Document[]
 }
 
-// Dokument (npr. uputstvo za upotrebu). Sam fajl je u verzijama: nova verzija nikad ne briše staru,
-// a korisnici vide samo poslednju (trenutnu) verziju objavljenog dokumenta.
+// Document (e.g. an owner manual). The file itself lives in versions: a new version never deletes the old one,
+// and users see only the latest (current) version of a published document.
 model Document {
   id            String        @id @default(cuid())
   title         String
-  titleEn       String? // prevod na engleski; prazno = prikazuje se srpski
-  titleSl       String? // prevod na slovenački; prazno = prikazuje se srpski
+  titleEn       String? // English translation; empty = Serbian is shown
+  titleSl       String? // Slovenian translation; empty = Serbian is shown
   description   String?
-  descriptionEn String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl String? // prevod na slovenački; prazno = prikazuje se srpski
-  languages     String[] // kodovi jezika u fajlu: en, sr, sl, hu... Jedan PDF može imati više jezika.
-  market        String? // tržište, ako je dokument samo za neko (npr. "Serbia")
+  descriptionEn String? // English translation; empty = Serbian is shown
+  descriptionSl String? // Slovenian translation; empty = Serbian is shown
+  languages     String[] // language codes in the file: en, sr, sl, hu... One PDF can have several languages.
+  market        String? // market, if the document is only for one (e.g. "Serbia")
   publishStatus PublishStatus @default(DRAFT)
-  visibility    Visibility    @default(PUBLIC) // uputstva su javna; interni dokumenti samo za zaposlene i servisere
+  visibility    Visibility    @default(PUBLIC) // manuals are public; internal documents only for employees and technicians
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -458,10 +459,10 @@ model Document {
   @@index([typeId])
 }
 
-// Jedna verzija fajla dokumenta. Trenutna verzija je poslednja ubačena.
+// One version of a document file. The current version is the last one added.
 model DocumentVersion {
   id           String    @id @default(cuid())
-  versionLabel String // oznaka verzije sa dokumenta, npr. "1.0" ili "2024-03"
+  versionLabel String // version label from the document, e.g. "1.0" or "2024-03"
   issueDate    DateTime? @db.Date
   notes        String?
   createdAt    DateTime  @default(now())
@@ -479,8 +480,8 @@ model DocumentVersion {
   @@index([documentId, createdAt])
 }
 
-// Veza dokumenta i uređaja. Bez revizije: važi za sve revizije uređaja.
-// Sa revizijom: važi samo za tu reviziju. Jedan dokument može biti vezan za više uređaja.
+// Link between a document and a device. Without a revision: valid for all revisions of the device.
+// With a revision: only for that revision. One document can be linked to many devices.
 model DocumentLink {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -497,30 +498,30 @@ model DocumentLink {
 }
 
 // ---------------------------------------------------------------------------
-// Rezervni delovi
+// Spare parts
 // ---------------------------------------------------------------------------
 
 enum PartStatus {
   ACTIVE
-  DISCONTINUED // više se ne proizvodi; obično ima zamenski deo
-  ARCHIVED // sakriven od korisnika
+  DISCONTINUED // no longer made; usually has a replacement part
+  ARCHIVED // hidden from users
 }
 
-// Rezervni deo. Jedan zapis za deo, bez obzira u koliko uređaja se koristi:
-// uređaji ga koriste preko pozicija u sklopovima (AssemblyPosition).
+// Spare part. One row per part, no matter how many devices use it:
+// devices use it through rows of their parts list (ProductPart).
 model SparePart {
   id              String     @id @default(cuid())
-  partNumber      String     @unique // šifra dela
-  slug            String     @unique // šifra dela u adresi: /parts/<slug>-<naziv>
+  partNumber      String     @unique // part number
+  slug            String     @unique // part number in the URL: /parts/<slug>-<name>
   name            String
-  nameEn          String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl          String? // prevod na slovenački; prazno = prikazuje se srpski
+  nameEn          String? // English translation; empty = Serbian is shown
+  nameSl          String? // Slovenian translation; empty = Serbian is shown
   description     String?
-  descriptionEn   String? // prevod na engleski; prazno = prikazuje se srpski
-  descriptionSl   String? // prevod na slovenački; prazno = prikazuje se srpski
-  oemPartNumber   String? // fabrička šifra proizvođača
-  oemManufacturer String? // proizvođač (fabrika) dela
-  compatibleWith  String? // uređaji kojima deo odgovara, slobodan tekst (i mašine koje nisu u portalu)
+  descriptionEn   String? // English translation; empty = Serbian is shown
+  descriptionSl   String? // Slovenian translation; empty = Serbian is shown
+  oemPartNumber   String? // manufacturer's factory part number (confidential: staff only)
+  oemManufacturer String? // manufacturer (factory) of the part (confidential: staff only)
+  compatibleWith  String? // devices the part fits, free text (also machines that are not in the portal)
   status          PartStatus @default(ACTIVE)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
@@ -528,8 +529,8 @@ model SparePart {
   imageFileId String?
   imageFile   StoredFile? @relation("SparePartImage", fields: [imageFileId], references: [id])
 
-  // Zamenski deo: stari deo pokazuje na novi. Pozicije u sklopovima i dalje pokazuju na stari deo
-  // (istorija ostaje), a korisnik vidi oznaku "zamenjen sa".
+  // Replacement part: the old part points to the new one. Parts list rows still point to the old part
+  // (history stays), and users see a "replaced by" label.
   replacedById     String?
   replacedBy       SparePart?  @relation("PartSupersession", fields: [replacedById], references: [id], onDelete: SetNull)
   replaces         SparePart[] @relation("PartSupersession")
@@ -540,7 +541,7 @@ model SparePart {
   updatedById String?
   updatedBy   User?   @relation("SparePartUpdatedBy", fields: [updatedById], references: [id])
 
-  // Kategorija dela (podgrupa iz stabla PartCategory), samo za pretragu na stranici "Svi delovi".
+  // Part category (a group from the PartCategory tree), only for searching on the "All parts" page.
   partCategoryId String?
   partCategory   PartCategory? @relation(fields: [partCategoryId], references: [id], onDelete: SetNull)
 
@@ -552,17 +553,17 @@ model SparePart {
   @@index([partCategoryId])
 }
 
-// Kategorije rezervnih delova: posebno stablo, nezavisno od brendova i kategorija uređaja
-// (npr. Motorni > Filteri > Filteri vazduha). Vidi se samo na stranici "Svi delovi"; na uređaju
-// su delovi i dalje po crtežu. Iste grupe pod različitim pogonima su posebne kategorije.
-// parentId: null = prvi nivo (pogon). Admin može da doda, preimenuje, premesti i arhivira kategorije.
+// Spare part categories: a separate tree, not tied to brands or device categories
+// (e.g. Engine > Filters > Air filters). Used only on the "All parts" page; on a device page
+// parts are still grouped by drawing. The same group under different drive types is a separate category.
+// parentId: null = first level (drive type). Admins can add, rename, move and archive categories.
 model PartCategory {
   id        String       @id @default(cuid())
   name      String
-  nameEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  nameSl    String? // prevod na slovenački; prazno = prikazuje se srpski
+  nameEn    String? // English translation; empty = Serbian is shown
+  nameSl    String? // Slovenian translation; empty = Serbian is shown
   status    RecordStatus @default(ACTIVE)
-  sortOrder Int          @default(0) // manji broj = prikazuje se ranije
+  sortOrder Int          @default(0) // lower number = shown earlier
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -575,12 +576,12 @@ model PartCategory {
   @@index([parentId])
 }
 
-// Deo u listi rezervnih delova uređaja (red tabele): pozicija sa crteža, deo i količina.
-// Bez revizije: važi za sve revizije. Sa revizijom: samo za tu reviziju.
-// Broj pozicije se može ponavljati, zato je jedinstveni ključ id, a ne pozicija.
+// A part in a device's spare parts list (a table row): position from the drawing, part and quantity.
+// Without a revision: valid for all revisions. With a revision: only for that revision.
+// A position number can repeat, so the unique key is id, not position.
 model ProductPart {
   id        String   @id @default(cuid())
-  position  String? // broj sa crteža, npr. "12" ili "12a"
+  position  String? // number from the drawing, e.g. "12" or "12a"
   quantity  Int      @default(1)
   notes     String?
   sortOrder Int      @default(0)
@@ -592,38 +593,38 @@ model ProductPart {
   part              SparePart        @relation(fields: [partId], references: [id])
   productRevisionId String?
   productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: Cascade)
-  drawingId         String? // crtež na kome se deo nalazi (nije obavezno)
+  drawingId         String? // drawing the part is on (optional)
   drawing           Drawing?         @relation(fields: [drawingId], references: [id], onDelete: SetNull)
 
   @@index([productModelId])
   @@index([partId])
 }
 
-// Interaktivni crtež (exploded view) uređaja u SVG-u, očišćen pri uploadu. PDF crteži idu u
-// dokumente (vrsta Exploded view).
-// Brojevi na SVG crtežu se povezuju sa pozicijama delova (ProductPart.position).
+// Interactive SVG drawing (exploded view) of a device, cleaned on upload. PDF drawings go to
+// documents (type Exploded view).
+// Numbers on the SVG drawing are matched to part positions (ProductPart.position).
 model Drawing {
   id        String   @id @default(cuid())
   title     String
-  titleEn   String? // prevod na engleski; prazno = prikazuje se srpski
-  titleSl   String? // prevod na slovenački; prazno = prikazuje se srpski
+  titleEn   String? // English translation; empty = Serbian is shown
+  titleSl   String? // Slovenian translation; empty = Serbian is shown
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   productModelId    String
   productModel      ProductModel     @relation(fields: [productModelId], references: [id], onDelete: Cascade)
-  productRevisionId String? // samo za jednu reviziju; prazno = sve revizije (i kad se revizija obriše)
+  productRevisionId String? // only for one revision; empty = all revisions (also when the revision is deleted)
   productRevision   ProductRevision? @relation(fields: [productRevisionId], references: [id], onDelete: SetNull)
   svgFileId         String
   svgFile           StoredFile       @relation("DrawingSvg", fields: [svgFileId], references: [id])
-  svgPositions      String[]         @default([]) // brojevi pronađeni na SVG crtežu (pri uploadu)
+  svgPositions      String[]         @default([]) // numbers found on the SVG drawing (on upload)
   parts             ProductPart[]
 
   @@index([productModelId])
 }
 
-// Omiljeni uređaji korisnika. Jedan uređaj je kod korisnika omiljen najviše jednom.
+// User's favorite devices. A device is a favorite of a user at most once.
 model Favorite {
   createdAt DateTime @default(now())
 
@@ -635,7 +636,7 @@ model Favorite {
   @@id([userId, productModelId])
 }
 
-// Nedavno gledani uređaji. Ponovno gledanje samo pomera vreme; čuvamo poslednjih 50 po korisniku.
+// Recently viewed devices. Viewing again only updates the time; we keep the last 50 per user.
 model RecentlyViewed {
   viewedAt DateTime @default(now())
 
@@ -648,12 +649,12 @@ model RecentlyViewed {
   @@index([userId, viewedAt])
 }
 
-// Webshop jednog tržišta. Adresa dela se pravi iz šablona: {code} se menja šifrom dela na tom webshopu.
-// Korisnik vidi webshopove svoje zemlje.
+// Webshop of one market. The part URL is built from a template: {code} is replaced with the part's code on that webshop.
+// The viewer's own country comes first.
 model Webshop {
   id          String       @id @default(cuid())
   name        String
-  urlTemplate String // npr. https://shop.example.rs/search?q={code}
+  urlTemplate String // e.g. https://shop.example.rs/search?q={code}
   status      RecordStatus @default(ACTIVE)
   sortOrder   Int          @default(0)
   createdAt   DateTime     @default(now())
@@ -663,12 +664,12 @@ model Webshop {
   links     PartWebshopLink[]
 }
 
-// Deo na jednom webshopu: šifra na tom webshopu i, ako postoji, tačna adresa proizvoda.
-// Link postoji samo kad ga admin upiše; portal ne pogađa adrese.
+// A part on one webshop: the code on that webshop and, if known, the exact product URL.
+// A link exists only when the admin enters it; the portal doesn't guess URLs.
 model PartWebshopLink {
-  articleCode String // šifra dela na webshopu (često ista kao naša)
-  url         String? // tačna adresa proizvoda; ako je prazna, koristi se šablon webshopa
-  externalId  String? // ID proizvoda na webshopu, ako je poznat
+  articleCode String // part code on the webshop (often the same as ours)
+  url         String? // exact product URL; if empty, the webshop template is used
+  externalId  String? // product ID on the webshop, if known
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -681,7 +682,7 @@ model PartWebshopLink {
   @@index([webshopId])
 }
 
-// Vrste servisnih informacija (poglavlje 13 specifikacije).
+// Service info types (chapter 13 of the spec).
 enum ServiceInfoType {
   SERVICE_BULLETIN
   TECHNICAL_BULLETIN
@@ -693,24 +694,24 @@ enum ServiceInfoType {
   REPLACEMENT_INSTRUCTIONS
 }
 
-// Servisna informacija ili bilten: broj, vrsta, brend, uređaji na koje se odnosi i (po želji) PDF/DOCX fajl.
-// Korisnici vide samo objavljene.
+// Service info or bulletin: number, type, brand, devices it applies to and (optionally) a PDF/DOCX file.
+// Users see only published ones. Visitors never see service info.
 model ServiceInfo {
   id                  String          @id @default(cuid())
-  number              String          @unique // npr. SB-2026-001
+  number              String          @unique // e.g. SB-2026-001
   title               String
-  titleEn             String? // prevod na engleski; prazno = prikazuje se srpski
-  titleSl             String? // prevod na slovenački; prazno = prikazuje se srpski
+  titleEn             String? // English translation; empty = Serbian is shown
+  titleSl             String? // Slovenian translation; empty = Serbian is shown
   summary             String?
-  summaryEn           String? // prevod na engleski; prazno = prikazuje se srpski
-  summarySl           String? // prevod na slovenački; prazno = prikazuje se srpski
+  summaryEn           String? // English translation; empty = Serbian is shown
+  summarySl           String? // Slovenian translation; empty = Serbian is shown
   type                ServiceInfoType
-  serialApplicability String? // za koje serijske brojeve važi (samo tekst, ne služi za pretragu)
+  serialApplicability String? // which serial numbers it applies to (text only, not used for search)
   issueDate           DateTime?       @db.Date
-  languages           String[] // jezici u fajlu, kao kod dokumenata
+  languages           String[] // languages in the file, same as for documents
   publishStatus       PublishStatus   @default(DRAFT)
-  visibility          Visibility      @default(INTERNAL) // bilteni su interni; javno samo ono što admin odluči
-  publishedAt         DateTime? // prva objava (za obaveštenja)
+  visibility          Visibility      @default(INTERNAL) // bulletins are internal; public only when an admin decides so
+  publishedAt         DateTime? // first publish (for notifications)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -729,7 +730,7 @@ model ServiceInfo {
   @@index([publishStatus, issueDate])
 }
 
-// Veza servisne informacije i uređaja. Bez revizije: važi za sve revizije uređaja.
+// Link between service info and a device. Without a revision: valid for all revisions of the device.
 model ServiceInfoLink {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -748,11 +749,11 @@ model ServiceInfoLink {
 enum NotificationKind {
   SERVICE_INFO
   DOCUMENT_VERSION
-  MESSAGE // obaveštenje napisano ručno (npr. serviser javlja ostalim serviserima)
+  MESSAGE // notification written by hand (e.g. a technician tells other technicians)
 }
 
-// Kome je obaveštenje namenjeno. EVERYONE: svi; STAFF: zaposleni, serviseri i admini;
-// TECHNICIANS: serviseri i admini. Korisnici (USER) vide samo EVERYONE.
+// Who the notification is for. EVERYONE: everyone; STAFF: employees, technicians and admins;
+// TECHNICIANS: technicians and admins. Users (USER) see only EVERYONE.
 enum NotificationAudience {
   EVERYONE
   STAFF
@@ -765,16 +766,16 @@ enum EmailStatus {
   FAILED
 }
 
-// Obaveštenje u portalu i mejlom. Najviše jedno po servisnoj informaciji
-// i po verziji dokumenta (@unique), pa nema duplih obaveštenja za isti događaj.
-// Ručna obaveštenja (MESSAGE) nisu vezana ni za šta i idu samo izabranoj publici.
+// Notification in the portal and by email. At most one per service info
+// and per document version (@unique), so the same event never gets two notifications.
+// Hand-written notifications (MESSAGE) are not tied to anything and go only to the chosen audience.
 model Notification {
   id        String               @id @default(cuid())
   kind      NotificationKind
   audience  NotificationAudience @default(EVERYONE)
   title     String
   message   String?
-  url       String // putanja u portalu, npr. /service-info/<id>
+  url       String // path in the portal, e.g. /service-info/<id>
   createdAt DateTime             @default(now())
 
   serviceInfoId     String?          @unique
@@ -790,7 +791,7 @@ model Notification {
   @@index([audience, createdAt])
 }
 
-// Jedan mejl jednom korisniku za jedno obaveštenje: status, broj pokušaja i poslednja greška.
+// One email to one user for one notification: status, number of attempts and the last error.
 model EmailDelivery {
   id        String      @id @default(cuid())
   email     String
@@ -811,8 +812,8 @@ model EmailDelivery {
 }
 
 enum FeedbackKind {
-  DEVICE_ISSUE // prijava problema za uređaj (kvar, mana, greška u radu)
-  SUGGESTION // predlog za unapređenje (sajt, podaci, opšte)
+  DEVICE_ISSUE // problem report for a device (fault, defect, malfunction)
+  SUGGESTION // suggestion for improvement (site, data, general)
 }
 
 enum FeedbackStatus {
@@ -820,15 +821,15 @@ enum FeedbackStatus {
   DONE
 }
 
-// Utisci i predlozi: prijava problema za uređaj (sa uređajem i slikama) ili predlog za unapređenje.
-// Admin ih vidi u /admin/feedback i označava kao rešene.
+// Feedback: a problem report for a device (with device and photos) or a suggestion.
+// Admins see it in /admin/feedback and mark it as resolved.
 model Feedback {
   id           String         @id @default(cuid())
   kind         FeedbackKind
   message      String
-  pageUrl      String? // putanja u portalu sa koje je poslato, npr. /products/abc
-  purchaseDate String? // prijava problema: kada je uređaj kupljen (slobodan tekst, kako korisnik upiše)
-  serialNumber String? // prijava problema: serijski broj sa pločice na mašini
+  pageUrl      String? // portal path it was sent from, e.g. /products/abc
+  purchaseDate String? // problem report: when the device was bought (free text, as the user typed it)
+  serialNumber String? // problem report: serial number from the machine's label
   status       FeedbackStatus @default(NEW)
   createdAt    DateTime       @default(now())
   resolvedAt   DateTime?
@@ -837,7 +838,7 @@ model Feedback {
   user           User          @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
   resolvedById   String?
   resolvedBy     User?         @relation("FeedbackResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
-  productModelId String? // uređaj na koji se prijava problema odnosi
+  productModelId String? // device the problem report is about
   productModel   ProductModel? @relation(fields: [productModelId], references: [id], onDelete: SetNull)
 
   images FeedbackImage[]
@@ -848,7 +849,7 @@ model Feedback {
   @@index([productModelId])
 }
 
-// Slika uz prijavu problema (vidi je samo admin).
+// Photo attached to a problem report (only admins see it).
 model FeedbackImage {
   id        String @id @default(cuid())
   sortOrder Int    @default(0)
@@ -861,38 +862,38 @@ model FeedbackImage {
   @@index([feedbackId, sortOrder])
 }
 
-// Novosti i obaveštenja: vrte se u kartici na početnoj strani (desna strana uvodnog dela),
-// a sve su na blog stranici /news. Pravi ih admin.
-// Kad nema nijednog aktivnog slajda, kartica prikazuje poslednje objavljene servisne informacije.
+// News and announcements: they rotate in the card on the home page (right side of the intro),
+// and all of them are on the /news page. Admins create them.
+// When there are no active slides, the card shows the latest published service info.
 model HomeSlide {
   id        String       @id @default(cuid())
   title     String
-  titleEn   String? // prevod na engleski; prazno = prikazuje se srpski
-  titleSl   String? // prevod na slovenački; prazno = prikazuje se srpski
-  text      String? // kratak tekst ispod naslova
-  textEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  textSl    String? // prevod na slovenački; prazno = prikazuje se srpski
-  tag       String? // mala oznaka iznad naslova, npr. NEW
-  tagEn     String? // prevod na engleski; prazno = prikazuje se srpski
-  tagSl     String? // prevod na slovenački; prazno = prikazuje se srpski
-  body      String? // pun tekst na stranici novosti (/news/[id]); prazno = samo naslov i kratak tekst
-  bodyEn    String? // prevod na engleski; prazno = prikazuje se srpski
-  bodySl    String? // prevod na slovenački; prazno = prikazuje se srpski
-  linkUrl   String? // dugme na slajdu i stranici novosti: adresa na portalu (/products/...) ili spolja (https://...)
-  status    RecordStatus @default(ACTIVE) // ARCHIVED = ne prikazuje se
-  sortOrder Int          @default(0) // manji broj = prikazuje se ranije
+  titleEn   String? // English translation; empty = Serbian is shown
+  titleSl   String? // Slovenian translation; empty = Serbian is shown
+  text      String? // short text under the title
+  textEn    String? // English translation; empty = Serbian is shown
+  textSl    String? // Slovenian translation; empty = Serbian is shown
+  tag       String? // small label above the title, e.g. NEW
+  tagEn     String? // English translation; empty = Serbian is shown
+  tagSl     String? // Slovenian translation; empty = Serbian is shown
+  body      String? // full text on the news page (/news/[id]); empty = only the title and short text
+  bodyEn    String? // English translation; empty = Serbian is shown
+  bodySl    String? // Slovenian translation; empty = Serbian is shown
+  linkUrl   String? // button on the slide and news page: a portal path (/products/...) or an outside link (https://...)
+  status    RecordStatus @default(ACTIVE) // ARCHIVED = not shown
+  sortOrder Int          @default(0) // lower number = shown earlier
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  imageFileId String? // glavna slika: sličica u kartici, naslovna slika na blogu
+  imageFileId String? // main image: thumbnail in the card, cover image on the news page
   image       StoredFile?      @relation("HomeSlideImage", fields: [imageFileId], references: [id])
-  images      HomeSlideImage[] // dodatne slike (galerija na stranici novosti)
+  images      HomeSlideImage[] // extra images (gallery on the news page)
 
   @@index([status, sortOrder])
   @@index([status, createdAt])
 }
 
-// Dodatna slika novosti, prikazuje se u galeriji na stranici novosti (/news/[id]).
+// Extra news image, shown in the gallery on the news page (/news/[id]).
 model HomeSlideImage {
   id        String   @id @default(cuid())
   sortOrder Int      @default(0)
@@ -906,11 +907,11 @@ model HomeSlideImage {
   @@index([homeSlideId, sortOrder])
 }
 
-// Podešavanja početne strane. Uvek jedan red (id "home").
+// Home page settings. Always one row (id "home").
 model HomeSettings {
   id        String   @id @default("home")
   updatedAt DateTime @updatedAt
 
-  heroImageFileId String? // stalna pozadinska slika uvodnog dela; prazno = tamni prelaz
+  heroImageFileId String? // fixed background image of the intro; empty = dark gradient
   heroImage       StoredFile? @relation("HomeHeroImage", fields: [heroImageFileId], references: [id])
 }

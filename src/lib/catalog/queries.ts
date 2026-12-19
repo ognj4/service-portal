@@ -1,32 +1,31 @@
-// Upiti za korisnički deo kataloga. Korisnik vidi samo objavljene uređaje aktivnih brendova
-// i samo objavljene revizije. Svaka stranica pre ovih upita proverava prijavu (requireUser).
+// Queries for the public catalog. Only published devices of active brands and only
+// published revisions are shown. Pages get the viewer (getViewer) first and pass the role in.
 import "server-only";
 import { contentDb as db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { codeSearchRank, productCountByCategory, searchRank, visibleCategoryIds } from "./browse";
 import { serviceInfoVisibleTo } from "@/lib/service-info/service-info";
-import { canSeeInternal, visibleVisibilities } from "@/lib/auth/roles";
-import type { Role } from "@/generated/prisma/enums";
+import { canSeeInternal, canSeeServiceInfo, visibleVisibilities, type ViewerRole } from "@/lib/auth/roles";
 
-/** Uslov "uređaj se vidi korisniku". */
+/** Condition for "device is visible". */
 export const PUBLIC_PRODUCT: Prisma.ProductModelWhereInput = {
   publishStatus: "PUBLISHED",
   brand: { status: "ACTIVE" },
 };
 
-/** Uslov "dokument se vidi korisniku": objavljen, ima bar jednu verziju i vezan je za uređaj koji se vidi. */
+/** Condition for "document is visible": published, has at least one version and is linked to a visible device. */
 export const PUBLIC_DOCUMENT: Prisma.DocumentWhereInput = {
   publishStatus: "PUBLISHED",
   versions: { some: {} },
   links: { some: { productModel: PUBLIC_PRODUCT } },
 };
 
-/** Dokument koji vidi korisnik sa ovom ulogom: PUBLIC_DOCUMENT, a interni samo zaposleni, serviseri i admini. */
-export function documentVisibleTo(role: Role): Prisma.DocumentWhereInput {
+/** Documents a viewer with this role can see: PUBLIC for everyone, INTERNAL only for employees, technicians and admins. */
+export function documentVisibleTo(role: ViewerRole): Prisma.DocumentWhereInput {
   return { ...PUBLIC_DOCUMENT, visibility: { in: visibleVisibilities(role) } };
 }
 
-/** Podaci za karticu uređaja u listama: cover slika, a bez nje glavna slika iz galerije. */
+/** Data for a device card in lists: the cover image, or the main gallery image if there is none. */
 export const PRODUCT_CARD = {
   id: true,
   slug: true,
@@ -42,7 +41,7 @@ export const PRODUCT_CARD = {
 
 export type ProductCardData = Prisma.ProductModelGetPayload<{ select: typeof PRODUCT_CARD }>;
 
-/** Brendovi za početnu: aktivni, sa bar jednim objavljenim uređajem. */
+/** Brands for the home page: active, with at least one published device. */
 export function publicBrands() {
   return db.brand.findMany({
     where: { status: "ACTIVE", products: { some: { publishStatus: "PUBLISHED" } } },
@@ -51,7 +50,7 @@ export function publicBrands() {
   });
 }
 
-/** Brend sa kategorijama i skupom kategorija koje se vide (imaju objavljene uređaje). */
+/** A brand with its categories and the set of visible categories (ones with published devices). */
 export async function brandCatalog(slug: string) {
   const brand = await db.brand.findFirst({
     where: { slug, status: "ACTIVE" },
@@ -85,7 +84,7 @@ export async function brandCatalog(slug: string) {
   return { brand, categories, visible, productCounts };
 }
 
-/** Objavljeni uređaji direktno u kategoriji, redom koji je admin zadao (pa po nazivu). */
+/** Published devices directly in a category, in the order the admin set (then by name). */
 export async function productsInCategory(categoryId: string) {
   const links = await db.productCategoryLink.findMany({
     where: { categoryId, productModel: PUBLIC_PRODUCT },
@@ -95,7 +94,7 @@ export async function productsInCategory(categoryId: string) {
   return links.map((l) => l.productModel);
 }
 
-/** Pretraga po nazivu, oznaci modela, šifri artikla i EAN kodu. Tačna šifra prva. */
+/** Search by name, model, item code and EAN. Exact code first. */
 export async function searchProducts(query: string, limit = 50) {
   const q = query.trim();
   if (!q) return [];
@@ -116,10 +115,10 @@ export async function searchProducts(query: string, limit = 50) {
 }
 
 /**
- * Pretraga rezervnih delova po šifri, OEM šifri i nazivu (bez arhiviranih). Tačna šifra prva.
- * Običan korisnik ne vidi OEM šifre: ne traži se po njima i ne vraćaju se.
+ * Search spare parts by part number, OEM number and name (not archived). Exact part number first.
+ * Regular users and visitors don't see OEM numbers: we don't search by them or return them.
  */
-export async function searchParts(query: string, role: Role, limit = 50) {
+export async function searchParts(query: string, role: ViewerRole, limit = 50) {
   const q = query.trim();
   if (!q) return [];
   const showOem = canSeeInternal(role);
@@ -149,8 +148,8 @@ export async function searchParts(query: string, role: Role, limit = 50) {
     .map((r) => r.part);
 }
 
-/** Pretraga dokumenata po naslovu: uz svaki dokument prvi uređaji na koje se odnosi. */
-export async function searchDocuments(query: string, role: Role, limit = 50) {
+/** Search documents by title, with the first few devices each document belongs to. */
+export async function searchDocuments(query: string, role: ViewerRole, limit = 50) {
   const q = query.trim();
   if (!q) return [];
   const documents = await db.document.findMany({
@@ -177,10 +176,10 @@ export async function searchDocuments(query: string, role: Role, limit = 50) {
     .map((r) => r.document);
 }
 
-/** Pretraga servisnih informacija po broju i naslovu, novije prve. */
-export function searchServiceInfo(query: string, role: Role, limit = 50) {
+/** Search service info by number and title, newest first. */
+export function searchServiceInfo(query: string, role: ViewerRole, limit = 50) {
   const q = query.trim();
-  if (!q) return Promise.resolve([]);
+  if (!q || !canSeeServiceInfo(role)) return Promise.resolve([]);
   const contains = { contains: q, mode: "insensitive" } as const;
   return db.serviceInfo.findMany({
     where: { AND: [serviceInfoVisibleTo(role), { OR: [{ number: contains }, { title: contains }, { titleEn: contains }, { titleSl: contains }] }] },
@@ -199,8 +198,8 @@ export function searchServiceInfo(query: string, role: Role, limit = 50) {
 }
 
 /**
- * Podaci za filtere po specifikaciji: polja označena "Za filtriranje" iz kategorije
- * i kategorija iznad nje (redom od vrha), i vrednosti tih polja za date uređaje.
+ * Data for spec filters: fields marked "Use for filtering" from the category
+ * and its parent categories (top first), and the values of those fields for the given devices.
  */
 export async function specFilterData(categoryChain: string[], productIds: string[]) {
   const definitions = await db.attributeDefinition.findMany({

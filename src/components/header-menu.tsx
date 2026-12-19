@@ -1,9 +1,9 @@
 "use client";
-// Meniji u zaglavlju za prijavljenog korisnika.
-// AccountMenu: krug sa inicijalima (od širine xl) otvara padajući meni sa profilom i odjavom.
-// Meni se crta u <body> (portal), da bi uvek bio ispred hero sekcije i ostatka stranice.
-// MobileMenu: dugme ☰ (ispod xl) otvara bočni panel sa svim linkovima, jezikom, profilom i odjavom,
-// pa zaglavlje na telefonu i u užem prozoru nikad ne treba da se skroluje u stranu.
+// Header menus for a signed-in user.
+// AccountMenu: the circle with initials (from xl width up) opens a dropdown with profile and sign-out.
+// The menu is drawn in <body> (portal), so it is always in front of the hero section and the rest of the page.
+// MobileMenu: the ☰ button (below xl) opens a side panel with all links, language, profile and sign-out,
+// so on phones and narrow windows the header never has to scroll sideways.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 export type HeaderUser = {
   name: string;
-  /** Uloga za prikaz (već prevedena); null za običnog korisnika. */
+  /** Role to show (already translated); null for a regular user. */
   role: string | null;
   initials: string;
 };
@@ -27,7 +27,7 @@ const AVATAR_CLASS =
   "flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground";
 
 /* ------------------------------------------------------------------ */
-/* Padajući meni ispod avatara (širok ekran)                           */
+/* Dropdown under the avatar (wide screen)                           */
 /* ------------------------------------------------------------------ */
 
 export function AccountMenu({ user }: { user: HeaderUser }) {
@@ -43,14 +43,14 @@ export function AccountMenu({ user }: { user: HeaderUser }) {
     if (focusTrigger) triggerRef.current?.focus();
   }, []);
 
-  // Meni stoji ispod avatara, poravnat po njegovoj desnoj ivici.
+  // The menu sits under the avatar, aligned to its right edge.
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     setPosition({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
   }, [open]);
 
-  // Klik van menija, skrol ili promena veličine prozora zatvaraju meni.
+  // A click outside the menu, scrolling or resizing the window closes the menu.
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -73,7 +73,7 @@ export function AccountMenu({ user }: { user: HeaderUser }) {
     };
   }, [open, close]);
 
-  // Kad se meni otvori, fokus ide na prvu stavku.
+  // When the menu opens, focus goes to the first item.
   useEffect(() => {
     if (open && position) menuItems(menuRef.current)[0]?.focus();
   }, [open, position]);
@@ -188,7 +188,7 @@ function UserCard({ user, className }: { user: HeaderUser; className?: string })
 }
 
 /* ------------------------------------------------------------------ */
-/* Bočni panel (telefon i uži prozor)                                  */
+/* Side panel (phones and narrow windows)                                  */
 /* ------------------------------------------------------------------ */
 
 const DESKTOP_QUERY = "(min-width: 80rem)"; // Tailwind xl
@@ -199,7 +199,7 @@ export function MobileMenu({
   unread,
 }: {
   user: HeaderUser;
-  /** Admin panel (admin) ili Moje objave (serviser); null za ostale. */
+  /** Admin panel (admin) or My posts (technician); null for everyone else. */
   panel: { href: string; label: string } | null;
   unread: number;
 }) {
@@ -221,11 +221,11 @@ export function MobileMenu({
     if (!open) return;
     closeRef.current?.focus();
 
-    // Stranica ispod panela se ne skroluje dok je panel otvoren.
+    // The page under the panel doesn't scroll while the panel is open.
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    // Esc zatvara panel (osim ako ga je već iskoristio meni za jezik), Tab ostaje u panelu.
+    // Esc closes the panel (unless the language menu already used it), Tab stays inside the panel.
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
@@ -247,7 +247,7 @@ export function MobileMenu({
       }
     };
 
-    // Ako prozor postane dovoljno širok, panel se zatvara (sve je opet u zaglavlju).
+    // If the window gets wide enough, the panel closes (everything is back in the header).
     const media = window.matchMedia(DESKTOP_QUERY);
     const onMedia = () => media.matches && close(false);
 

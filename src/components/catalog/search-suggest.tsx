@@ -1,8 +1,8 @@
 "use client";
-// Polje za pretragu sa predlozima dok se kuca. Posle dva slova pita /api/suggest i ispod polja
-// otvori prozor sa prvih nekoliko rezultata (sličica, naziv, šifra), grupisanih po vrsti:
-// uređaji, dokumenti, servisne informacije, delovi. Klik ili strelice + Enter vode na tu stranicu; Enter bez izbora šalje formu kao i do sada (pun spisak).
-// Bez JavaScripta ostaje obično polje u formi.
+// Search box with suggestions while typing. After two letters it asks /api/suggest and opens
+// a box with the first few results (thumbnail, name, code), grouped by kind:
+// devices, documents, service info, parts. A click or arrows + Enter open that page; Enter with nothing chosen submits the form as before (full list).
+// Without JavaScript it stays a plain field in the form.
 import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,7 +24,7 @@ const DEBOUNCE_MS = 200;
 
 type Props = Omit<ComponentProps<"input">, "type" | "onChange" | "value"> & {
   scope: SuggestScope;
-  /** Klase omotača (širina u formi). */
+  /** Wrapper classes (width in the form). */
   wrapperClassName?: string;
 };
 
@@ -40,7 +40,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
 
   const query = value.trim();
   const ready = query.length >= SUGGEST_MIN_LENGTH;
-  // Dok stiže odgovor za novi upit, prethodni rezultati ostaju vidljivi (malo bleđi).
+  // While the answer for a new query is on its way, the previous results stay visible (a bit faded).
   const loading = ready && result?.query !== query;
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        // Jezik je u adresi samo zbog keša u browseru (odgovor zavisi od jezika).
+        // The language is in the URL only for the browser cache (the answer depends on the language).
         const params = new URLSearchParams({ q: query, scope, lang: t.locale });
         const response = await fetch(`/api/suggest?${params}`, { signal: controller.signal });
         const data: SuggestResponse = response.ok ? await response.json() : { query, items: [] };
@@ -65,7 +65,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
   }, [query, ready, scope, t.locale]);
 
   const items = ready ? (result?.items ?? []) : [];
-  // Poslednji red "Show all results" je isto što i Enter bez izbora.
+  // The last row "Show all results" is the same as Enter with nothing chosen.
   const optionCount = items.length + 1;
   const showList = open && ready;
 
@@ -141,7 +141,7 @@ export function SearchSuggest({ scope, wrapperClassName, className, defaultValue
           id={listId}
           role="listbox"
           aria-label={t("Suggestions")}
-          // Klik u prozoru ne sme da skine fokus sa polja pre nego što se link otvori.
+          // A click in the box must not take focus off the field before the link opens.
           onMouseDown={(event) => event.preventDefault()}
           className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg"
         >

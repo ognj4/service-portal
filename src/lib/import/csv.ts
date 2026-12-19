@@ -1,7 +1,7 @@
-// Čitanje CSV fajla u tabelu (niz redova, svaki red niz ćelija). Čista funkcija, bez biblioteke.
-// Excel u Srbiji i regionu snima CSV sa ";" umesto ",", pa separator prepoznajemo iz prvog reda.
+// Reads a CSV file into a table (array of rows, each an array of cells). Pure function, no library.
+// Excel in Serbia and the region saves CSV with ";" instead of ",", so we detect the separator from the first line.
 
-/** Separator iz prvog reda: onaj od ; , i TAB koga ima najviše (van navodnika). */
+/** Separator from the first line: whichever of ; , and TAB appears most (outside quotes). */
 export function detectDelimiter(text: string): string {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   let best = ",";
@@ -21,7 +21,7 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
-/** CSV po RFC 4180: polja u navodnicima mogu imati separator, novi red i "" (navodnik). */
+/** CSV per RFC 4180: quoted fields can contain the separator, new lines and "" (a quote). */
 export function parseCsv(input: string, delimiter = detectDelimiter(input)): string[][] {
   const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input; // BOM
   const rows: string[][] = [];
@@ -58,7 +58,7 @@ export function parseCsv(input: string, delimiter = detectDelimiter(input)): str
   return rows;
 }
 
-/** Tekst iz bajtova: UTF-8, a ako to nije ispravan UTF-8, Windows-1250 (stari Excel na srpskom). */
+/** Text from bytes: UTF-8, and if it isn't valid UTF-8, Windows-1250 (old Serbian Excel). */
 export function decodeText(bytes: Uint8Array): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);

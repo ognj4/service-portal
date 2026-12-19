@@ -1,4 +1,4 @@
-// Prijava, registracija, promena lozinke i poruke provere formi (src/lib/auth/validation.ts).
+// Sign in, registration, password change and form check messages (src/lib/auth/validation.ts).
 export default {
   Username: ["Korisničko ime", "Uporabniško ime"],
   Password: ["Lozinka", "Geslo"],
@@ -21,8 +21,10 @@ export default {
   "First name": ["Ime", "Ime"],
   "Last name": ["Prezime", "Priimek"],
   Company: ["Firma", "Podjetje"],
+  "Company (optional)": ["Firma (nije obavezno)", "Podjetje (neobvezno)"],
   Country: ["Zemlja", "Država"],
-  "Select a country": ["Izaberite zemlju", "Izberite državo"],
+  "Site language": ["Jezik sajta", "Jezik strani"],
+  "Browse without signing in": ["Pregledaj sajt bez prijave", "Brskaj brez prijave"],
   Email: ["Email", "E-pošta"],
   "Confirm password": ["Ponovite lozinku", "Ponovite geslo"],
   "Registering…": ["Registracija…", "Registracija…"],
@@ -38,7 +40,7 @@ export default {
     "Izaberite novu lozinku. Ostali uređaji će biti odjavljeni.",
     "Izberite novo geslo. Druge naprave bodo odjavljene.",
   ],
-  // Poruke servera
+  // Server messages
   "Too many failed sign-in attempts. Try again in 15 minutes.": [
     "Previše neuspešnih pokušaja prijave. Pokušajte ponovo za 15 minuta.",
     "Preveč neuspešnih poskusov prijave. Poskusite znova čez 15 minut.",
@@ -56,7 +58,7 @@ export default {
     "Previše registracija sa vaše mreže. Pokušajte ponovo za sat vremena.",
     "Preveč registracij iz vašega omrežja. Poskusite znova čez eno uro.",
   ],
-  "Select a country.": ["Izaberite zemlju.", "Izberite državo."],
+  "Select a language.": ["Izaberite jezik.", "Izberite jezik."],
   "This username is already taken.": ["Ovo korisničko ime je zauzeto.", "To uporabniško ime je že zasedeno."],
   "An account with this email already exists.": ["Nalog sa ovim emailom već postoji.", "Račun s tem e-poštnim naslovom že obstaja."],
   "Registration received. You can sign in once an administrator approves your account.": [
@@ -74,7 +76,6 @@ export default {
   "First name is too long.": ["Ime je predugačko.", "Ime je predolgo."],
   "Last name is required.": ["Prezime je obavezno.", "Priimek je obvezen."],
   "Last name is too long.": ["Prezime je predugačko.", "Priimek je predolg."],
-  "Company is required.": ["Firma je obavezna.", "Podjetje je obvezno."],
   "Company is too long.": ["Naziv firme je predugačak.", "Ime podjetja je predolgo."],
   "Username must have at least 3 characters.": [
     "Korisničko ime mora imati bar 3 znaka.",

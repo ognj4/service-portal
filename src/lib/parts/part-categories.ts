@@ -1,6 +1,6 @@
-// Kategorije rezervnih delova (stablo PartCategory: pogon > grupa > podgrupa).
-// Celo stablo je malo (nekoliko stotina redova), pa se čita odjednom i slaže ovde.
-// Čiste funkcije (bez baze), da bi se lako testirale.
+// Spare part categories (PartCategory tree: drive > group > subgroup).
+// The whole tree is small (a few hundred rows), so it's read at once and built here.
+// Pure functions (no database), so they are easy to test.
 import * as z from "zod";
 import { descendantIds, flattenTree, type FlatCategory } from "@/lib/catalog/category-tree";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
@@ -11,10 +11,10 @@ export type PartCategoryNode = FlatCategory & {
   nameSl?: string | null;
 };
 
-/** Separator u putanji kategorije, i za prikaz i za uvoz iz Excela ("Motorni > Filteri > Filteri vazduha"). */
+/** Separator in a category path, for display and for Excel import ("Motorni > Filteri > Filteri vazduha"). */
 export const PATH_SEPARATOR = " > ";
 
-/** Kategorije koje korisnici vide: aktivne, bez onih ispod arhivirane kategorije. */
+/** Categories users can see: active, excluding those under an archived category. */
 export function visiblePartCategories<T extends PartCategoryNode>(categories: T[]): T[] {
   const hidden = new Set<string>();
   for (const category of categories) {
@@ -23,7 +23,7 @@ export function visiblePartCategories<T extends PartCategoryNode>(categories: T[
   return categories.filter((c) => !hidden.has(c.id));
 }
 
-/** Izbor kategorije u formi i u masovnoj akciji: cela putanja, redom kao u stablu. */
+/** Category options in the form and bulk action: the full path, in tree order. */
 export function partCategoryOptions<T extends PartCategoryNode>(categories: T[]): { id: string; label: string; depth: number; leaf: boolean; archived: boolean }[] {
   const withChildren = new Set(categories.map((c) => c.parentId).filter(Boolean));
   const visible = new Set(visiblePartCategories(categories).map((c) => c.id));
@@ -36,7 +36,7 @@ export function partCategoryOptions<T extends PartCategoryNode>(categories: T[])
   }));
 }
 
-/** Putanja kategorije ("Motorni > Filteri > Filteri vazduha"), ili null ako kategorija ne postoji. */
+/** Category path ("Motorni > Filteri > Filteri vazduha"), or null if the category doesn't exist. */
 export function partCategoryPath(categories: FlatCategory[], id: string | null | undefined): string | null {
   if (!id) return null;
   const byId = new Map(categories.map((c) => [c.id, c]));
@@ -50,8 +50,8 @@ export function partCategoryPath(categories: FlatCategory[], id: string | null |
 }
 
 /**
- * Broj delova po kategoriji, zajedno sa delovima u svim podkategorijama.
- * `direct`: broj delova kojima je baš ta kategorija upisana.
+ * Number of parts per category, including parts in all subcategories.
+ * `direct`: number of parts that have exactly this category set.
  */
 export function rollupCounts(categories: FlatCategory[], direct: Map<string, number>): Map<string, number> {
   const parentOf = new Map(categories.map((c) => [c.id, c.parentId]));
@@ -74,8 +74,8 @@ const matches = (category: PartCategoryNode, value: string) =>
   [category.name, category.nameEn, category.nameSl].some((n) => !!n && lower(n) === lower(value));
 
 /**
- * Kategorija iz teksta (uvoz iz Excela). Prihvata celu putanju ("Motorni > Filteri > Filteri vazduha")
- * ili samo naziv, ako je jedinstven u stablu. Naziv može biti i engleski ili slovenački prevod.
+ * Category from text (Excel import). Accepts the full path ("Motorni > Filteri > Filteri vazduha")
+ * or just the name, if it's unique in the tree. The name can also be the English or Slovenian translation.
  */
 export function findPartCategory<T extends PartCategoryNode>(categories: T[], value: string): { category: T } | { error: string } {
   const parts = value
@@ -104,7 +104,7 @@ export function findPartCategory<T extends PartCategoryNode>(categories: T[], va
   return { category: found! };
 }
 
-// --- Forma kategorije dela ----------------------------------------------------
+// --- Part category form ----------------------------------------------------
 
 export const PartCategorySchema = z.object({
   name: z.string().trim().min(1, { error: "Name is required." }).max(100, { error: "Name is too long." }),

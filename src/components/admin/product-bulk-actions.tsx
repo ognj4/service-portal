@@ -1,6 +1,6 @@
 "use client";
-// Masovni izbor u listi uređaja: polje za označavanje u svakom redu, "označi sve na strani",
-// pa "svi koji odgovaraju filteru" (i na drugim stranama), i dugmad za promenu statusa.
+// Bulk selection in the device list: a checkbox in every row, "select all on page",
+// then "all that match the filter" (on other pages too), and buttons for changing the status.
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { Archive, EyeOff, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ function useSelection(): Selection {
 
 const checkboxClass = "size-4 cursor-pointer accent-primary align-middle";
 
-/** Stranica daje `key` sa filterom i brojem strane, pa nova strana ili novi filter kreće sa praznim izborom. */
+/** The page passes a `key` with the filter and page number, so a new page or filter starts with an empty selection. */
 export function ProductBulkActions({
   pageIds,
   total,
@@ -36,7 +36,7 @@ export function ProductBulkActions({
   children,
 }: {
   pageIds: string[];
-  /** Broj uređaja koji odgovaraju filteru, na svim stranama. */
+  /** Number of devices that match the filter, across all pages. */
   total: number;
   filter: ProductListFilter;
   children: React.ReactNode;

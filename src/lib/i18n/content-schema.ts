@@ -1,8 +1,8 @@
-// Opis baze za prevod sadržaja (src/lib/i18n/content.ts).
-// TRANSLATED: polja koja imaju prevod u kolonama <polje>En i <polje>Sl.
-// RELATIONS: veze između modela (polje → model), da bi se prevodi našli i u ugnježdenim upitima.
-// RELATIONS se proverava testom (content-schema.test.ts) prema prisma/schema.prisma:
-// ako test padne posle izmene šeme, prepiši ovde ono što test ispiše.
+// Database description for content translation (src/lib/i18n/content.ts).
+// TRANSLATED: fields that have translations in the <field>En and <field>Sl columns.
+// RELATIONS: links between models (field → model), so translations are found in nested queries too.
+// A test (content-schema.test.ts) checks RELATIONS against prisma/schema.prisma:
+// if the test fails after a schema change, copy here what the test prints.
 export const TRANSLATED: Record<string, readonly string[]> = {
   Brand: ["description"],
   Category: ["name", "description"],

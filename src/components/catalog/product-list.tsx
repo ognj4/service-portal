@@ -1,4 +1,4 @@
-// Lista uređaja (kartice) za kategoriju i pretragu.
+// Device list (cards) for a category and for search.
 import { FramedImage } from "@/components/framed-image";
 import Link from "next/link";
 import { Package } from "lucide-react";

@@ -1,4 +1,4 @@
-// Servisne informacije i bilteni za korisnike: pretraga i filteri po vrsti i brendu. Samo objavljeni.
+// Service info and bulletins: search and filters by type and brand. Published only. Signed-in users only.
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
@@ -57,7 +57,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
     AND: [
       serviceInfoVisibleTo(user.role),
       type ? { type } : {},
-      // Brend: bilteni tog brenda i bilteni vezani za njegove uređaje.
+      // Brand: bulletins of that brand and bulletins linked to its devices.
       brand ? { OR: [{ brandId: brand.id }, { links: { some: { productModel: { brandId: brand.id } } } }] } : {},
       q
         ? {

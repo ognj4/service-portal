@@ -1,9 +1,9 @@
-// Prevođenje teksta sajta. Isti kod radi i na serveru (getT) i u browseru (useT).
+// Translating site text. The same code works on the server (getT) and in the browser (useT).
 //   t("Sign out")                              → "Odjava"
-//   t("Showing {from}–{to} of {total}", { … }) → vrednosti se ubacuju u {…}, brojevi po jeziku
-//   t.n(count, "{n} parts")                    → oblik po broju: "1 deo", "3 dela", "7 delova"
-//   t.raw(text)                                → tekst koji nije poznat unapred (npr. poruka iz biblioteke)
-// Ako prevod fali, prikazuje se engleski original, pa stranica nikad ne ostaje bez teksta.
+//   t("Showing {from}–{to} of {total}", { … }) → values go into {…}, numbers formatted per language
+//   t.n(count, "{n} parts")                    → form by number: "1 deo", "3 dela", "7 delova"
+//   t.raw(text)                                → text not known in advance (e.g. a message from a library)
+// If a translation is missing, the English original is shown, so a page is never left without text.
 import type { Catalog } from "./catalog";
 import { INTL_LOCALES, type Locale } from "./config";
 import type { CatalogEntry, Messages, Plural, PluralEntry, Vars } from "./types";
@@ -15,18 +15,18 @@ export type { PluralKey };
 
 export type Translator = {
   (key: PlainKey, vars?: Vars): string;
-  /** Tekst po broju (množina); {n} je sam broj. */
+  /** Text by number (plural); {n} is the number itself. */
   n(count: number, key: PluralKey, vars?: Vars): string;
-  /** Prevod teksta koji nije poznat u vreme pisanja koda; nepoznat tekst ostaje kakav jeste. */
+  /** Translation of text not known when the code was written; unknown text stays as it is. */
   raw(text: string | null | undefined, vars?: Vars): string;
-  /** Datum po jeziku (podrazumevano: "15. dec 2026."). */
+  /** Date per language (default: "15. dec 2026."). */
   date(value: Date | string | number, options?: Intl.DateTimeFormatOptions): string;
-  /** Broj po jeziku ("1.234" na srpskom, "1,234" na engleskom). */
+  /** Number per language ("1.234" in Serbian, "1,234" in English). */
   number(value: number): string;
   locale: Locale;
 };
 
-/** Prevodi iz kataloga za jedan jezik. Za engleski su potrebni samo oblici množine. */
+/** Catalog translations for one language. English only needs the plural forms. */
 export function messagesFor(catalog: Record<string, CatalogEntry>, locale: Locale): Messages {
   const messages: Messages = {};
   for (const [key, entry] of Object.entries(catalog)) {
@@ -59,8 +59,8 @@ export function createTranslator(locale: Locale, messages: Messages): Translator
     return fill(typeof found === "string" ? found : key, vars);
   };
 
-  // Tekst sa servera već ima ubačene vrednosti ("Use at most 120 characters."), pa se za njega
-  // traži ključ sa {…} koji mu odgovara ("Use at most {max} characters.") i vrednosti se prenose.
+  // Text from the server already has the values filled in ("Use at most 120 characters."), so for it
+  // we look up the matching key with {…} ("Use at most {max} characters.") and carry the values over.
   let patterns: { regex: RegExp; names: string[]; text: string; fixed: number }[] | undefined;
   const fromPattern = (text: string) => {
     patterns ??= Object.entries(messages).flatMap(([key, value]) => {
@@ -72,11 +72,11 @@ export function createTranslator(locale: Locale, messages: Messages): Translator
         .join("");
       return [{ regex: new RegExp(`^${source}$`, "s"), names, text: value, fixed: key.replace(/\{\w+\}/g, "").length }];
     });
-    // Najpre ključevi sa više stalnog teksta, da "{a} {b} added." ne uhvati "Drawing X added.".
+    // Keys with more fixed text go first, so "{a} {b} added." doesn't catch "Drawing X added.".
     patterns.sort((a, b) => b.fixed - a.fixed);
     for (const { regex, names, text: translated } of patterns) {
       const match = regex.exec(text);
-      // I same vrednosti se prevode ako su poznat tekst (npr. naziv polja u "{label} is required.").
+      // The values themselves are translated too if they are known text (e.g. the field name in "{label} is required.").
       if (match) return fill(translated, Object.fromEntries(names.map((name, i) => [name, lookup(match[i + 1])])));
     }
     return undefined;

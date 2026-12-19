@@ -1,5 +1,6 @@
-// Upiti za "Popular" na početnoj (vidi popular.ts): pregledi svih korisnika u poslednjih 90 dana.
+// Queries for "Popular" on the home page (see popular.ts): views by all users in the last 90 days.
 import "server-only";
+import { io } from "next/cache";
 import { contentDb as db } from "@/lib/db";
 import { categorySlugPath, visibleCategoryIds } from "./browse";
 import { productPath } from "./links";
@@ -10,6 +11,8 @@ const WINDOW_DAYS = 90;
 const TOP_PRODUCTS = 40;
 
 export async function popularLinks(): Promise<PopularLink[]> {
+  // The time window depends on the current time, so this part always runs per request.
+  await io();
   const since = new Date(Date.now() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const grouped = await db.recentlyViewed.groupBy({
     by: ["productModelId"],
@@ -33,7 +36,7 @@ export async function popularLinks(): Promise<PopularLink[]> {
     },
   });
 
-  // Sve kategorije tih brendova, da bi se proverilo da se kategorija vidi i složio njen link.
+  // All categories of those brands, to check the category is visible and build its link.
   const brandIds = [...new Set(products.map((p) => p.brandId))];
   const categories = await db.category.findMany({
     where: { brandId: { in: brandIds } },

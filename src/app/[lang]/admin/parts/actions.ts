@@ -1,6 +1,6 @@
 "use server";
-// Server Actions za rezervne delove: čuvanje (novi ili izmena) i brisanje.
-// Svaka akcija sama zove requireAdmin.
+// Server Actions for spare parts: save (new or edit) and delete.
+// Each action calls requireAdmin itself.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -16,7 +16,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { isPartStatus, normalizePartFilter, partListWhere, type PartAdminFilter } from "@/lib/parts/admin-filter";
 import { partCategoryBranch } from "../part-categories/options";
 
-/** Lanac zamena od dela nadole (deo, njegova zamena, zamena zamene...), najviše 100 koraka. */
+/** Chain of replacements from a part down (the part, its replacement, the replacement's replacement...), at most 100 steps. */
 async function supersessionChain(startId: string) {
   const chain: { id: string; replacedById: string | null }[] = [];
   let id: string | null = startId;
@@ -43,7 +43,7 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   const before = id ? await db.sparePart.findUnique({ where: { id } }) : null;
   if (id && !before) return { message: "This part no longer exists.", values };
 
-  // Deo ide u poslednji nivo stabla (podgrupu). Kategorija koju deo već ima ostaje i ako je u međuvremenu dobila podkategorije.
+  // A part goes into the last level of the tree (subgroup). A category the part already has stays even if it got subcategories since.
   if (data.partCategoryId && data.partCategoryId !== before?.partCategoryId) {
     const category = await db.partCategory.findUnique({ where: { id: data.partCategoryId }, select: { _count: { select: { children: true } } } });
     if (!category) return { errors: { partCategoryId: ["Select an existing category."] }, values };
@@ -73,7 +73,7 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
   }
 
   const part = await db.$transaction(async (tx) => {
-    // Slug (šifra u linku) se pravi za novi deo i menja samo kad se promeni šifra dela.
+    // The slug (code in the link) is made for a new part and changes only when the part number changes.
     const slug =
       !before || before.partNumber !== data.partNumber ? (await partSlugs(tx, [data.partNumber], id ?? undefined))[0] : undefined;
     return id
@@ -103,19 +103,19 @@ export async function savePart(_prev: FormState, formData: FormData): Promise<Fo
 
   revalidatePath("/admin/parts");
   revalidatePath("/parts", "layout");
-  // "Save & add next": odmah prazna forma za sledeći deo, sa porukom koji je deo sačuvan.
+  // "Save & add next": an empty form right away for the next part, with a message about which part was saved.
   if (formData.get("next") === "new") redirect(`/admin/parts/new?saved=${part.id}`);
   redirect(`/admin/parts/${part.id}`);
 }
 
-/** Brisanje dela koji nije ni na jednoj poziciji. Deo koji se koristi se arhivira. */
+/** Deletes a part that is not in any parts list. A part that is in use is archived. */
 export async function deletePart(id: string): Promise<{ error?: string }> {
   const result = await removePart(id);
   if (result.error) return result;
   redirect("/admin/parts");
 }
 
-/** "Compatible with" iz liste delova (izmena na licu mesta). Prazno briše tekst. */
+/** "Compatible with" from the parts list (edited in place). Empty clears the text. */
 export async function savePartCompatibleWith(id: string, text: string): Promise<{ error?: string; value?: string | null }> {
   const actor = await requireAdmin();
   const value = String(text ?? "").trim() || null;
@@ -139,7 +139,7 @@ export async function savePartCompatibleWith(id: string, text: string): Promise<
   return { value };
 }
 
-/** Brisanje iz liste delova: lista ostaje otvorena (sa filterima). */
+/** Delete from the parts list: the list stays open (with its filters). */
 export async function deletePartFromList(id: string): Promise<{ error?: string }> {
   return removePart(id);
 }
@@ -169,7 +169,7 @@ async function removePart(id: string): Promise<{ error?: string }> {
 }
 
 // ---------------------------------------------------------------------------
-// Masovne akcije iz liste delova
+// Bulk actions from the parts list
 // ---------------------------------------------------------------------------
 
 export type PartBulkTarget = { ids: string[] } | { filter: PartAdminFilter };
@@ -178,7 +178,7 @@ export type PartBulkResult = { changed?: number; skipped?: number; error?: strin
 const BULK_LIMIT = 5000;
 const BULK_CHUNK = 500;
 
-/** Uslov za označene delove ili za sve koji odgovaraju filteru (filter se ponovo primenjuje na serveru). */
+/** Filter for the selected parts or for all that match the filter (the filter is applied again on the server). */
 async function bulkWhere(target: PartBulkTarget): Promise<{ where?: Prisma.SparePartWhereInput; error?: string }> {
   if ("ids" in target) {
     const ids = Array.isArray(target.ids) ? [...new Set(target.ids.filter((id) => typeof id === "string"))] : [];
@@ -195,8 +195,8 @@ async function bulkWhere(target: PartBulkTarget): Promise<{ where?: Prisma.Spare
 }
 
 /**
- * Masovna promena statusa delova. Delovi koji već imaju taj status se preskaču,
- * a za svaki promenjeni ide poseban red u audit log.
+ * Bulk status change for parts. Parts that already have that status are skipped,
+ * and each changed part gets its own audit log row.
  */
 export async function setPartsStatus(target: PartBulkTarget, status: PartStatus): Promise<PartBulkResult> {
   const actor = await requireAdmin();
@@ -241,8 +241,8 @@ export async function setPartsStatus(target: PartBulkTarget, status: PartStatus)
 }
 
 /**
- * Masovno brisanje delova. Delovi koji su u listi delova nekog uređaja se ne brišu
- * (isto kao pojedinačno brisanje) i vraćaju se kao `skipped`; njih treba arhivirati.
+ * Bulk delete of parts. Parts that are in a device's parts list are not deleted
+ * (same as a single delete) and come back as `skipped`; those should be archived.
  */
 export async function deleteParts(target: PartBulkTarget): Promise<PartBulkResult> {
   const actor = await requireAdmin();
@@ -263,7 +263,7 @@ export async function deleteParts(target: PartBulkTarget): Promise<PartBulkResul
   for (let i = 0; i < removable.length; i += BULK_CHUNK) {
     const chunk = removable.slice(i, i + BULK_CHUNK);
     await db.$transaction([
-      // Ponovo proveravamo upotrebu, ako je neko u međuvremenu dodao deo uređaju.
+      // We check usage again, in case someone added the part to a device in the meantime.
       db.sparePart.deleteMany({ where: { id: { in: chunk.map((p) => p.id) }, productParts: { none: {} } } }),
       db.auditLog.createMany({
         data: chunk.map((p) => ({
@@ -285,8 +285,8 @@ export async function deleteParts(target: PartBulkTarget): Promise<PartBulkResul
 }
 
 /**
- * Masovno postavljanje kategorije dela (podgrupe). null skida kategoriju.
- * Delovi koji već imaju tu kategoriju se preskaču; za svaki promenjeni ide red u audit log.
+ * Bulk set of the part category (subgroup). null removes the category.
+ * Parts that already have that category are skipped; each changed part gets an audit log row.
  */
 export async function setPartsCategory(target: PartBulkTarget, categoryId: string | null): Promise<PartBulkResult> {
   const actor = await requireAdmin();

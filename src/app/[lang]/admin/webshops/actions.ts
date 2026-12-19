@@ -1,5 +1,5 @@
 "use server";
-// Server Actions za webshopove (naziv, šablon adrese, zemlje) i linkove delova na njima.
+// Server Actions for webshops (name, URL template, countries) and part links on them.
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -8,7 +8,7 @@ import { clientIp } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { PART_WEBSHOP_LINK_FIELDS, PartWebshopLinkSchema, WEBSHOP_FIELDS, WebshopSchema } from "@/lib/webshops/webshops";
 
-/** Novi webshop (bez id) ili izmena postojećeg. */
+/** New webshop (no id) or edit of an existing one. */
 export async function saveWebshop(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   const countryIds = formData.getAll("countryIds").map(String).filter(Boolean);
@@ -38,7 +38,7 @@ export async function saveWebshop(id: string | null, _prev: FormState, formData:
   return id ? { success: true, message: "Saved.", values } : { success: true, message: `${shop.name} added.` };
 }
 
-/** Brisanje webshopa zajedno sa linkovima delova na njemu. */
+/** Deletes a webshop together with the part links on it. */
 export async function deleteWebshop(id: string): Promise<void> {
   const actor = await requireAdmin();
   const shop = await db.webshop.findUnique({ where: { id }, select: { name: true } });
@@ -48,7 +48,7 @@ export async function deleteWebshop(id: string): Promise<void> {
   revalidatePath("/admin/webshops");
 }
 
-/** Upisuje ili menja link dela na jednom webshopu. */
+/** Adds or changes a part's link on one webshop. */
 export async function savePartWebshopLink(
   partId: string,
   webshopId: string,

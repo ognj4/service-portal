@@ -1,4 +1,4 @@
-// Lista servisnih informacija i biltena: filter po vrsti i statusu, pretraga po broju i naslovu, sortiranje i paginacija.
+// Service info and bulletins list: filter by type and status, search by number and title, sorting and pages.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -64,7 +64,7 @@ async function ServiceInfoList({ searchParams }: { searchParams: PageProps<"/[la
   const { page, pageSize, sort, skip, query } = readListParams((key) => first(params[key]), SORTS);
 
   const where: Prisma.ServiceInfoWhereInput = {
-    // Serviser ovde vidi samo svoje objave (sve objave vidi na stranici Service info).
+    // Technicians see only their own posts here (they see all posts on the Service info page).
     ...(canAccessAdmin(user.role) ? {} : { createdById: user.id }),
     ...(type ? { type } : {}),
     ...(status ? { publishStatus: status } : {}),

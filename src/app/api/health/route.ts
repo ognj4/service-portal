@@ -1,11 +1,11 @@
-// GET /api/health: da li aplikacija radi i da li vidi bazu.
-// Koristi ga Render da proveri da je nova verzija živa, a mi da proverimo vezu sa Neonom.
+// GET /api/health: is the app running and can it reach the database.
+// Render uses it to check that a new version is live, and we use it to check the Neon connection.
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 
 export async function GET() {
-  // Kaže Next.js-u da ovo ne sme da se pripremi unapred pri build-u,
-  // nego da se izvrši na svaki zahtev (svaki poziv zaista pita bazu).
+  // Tells Next.js not to prepare this ahead of time at build,
+  // but to run it on every request (every call really asks the database).
   await connection();
 
   if (!process.env.DATABASE_URL) {

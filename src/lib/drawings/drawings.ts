@@ -1,4 +1,4 @@
-// Pravila za crteže (exploded view): polja forme i provera fajlova.
+// Rules for drawings (exploded view): form fields and file checks.
 import { z } from "zod";
 import { translationKeys, translationShape } from "@/lib/i18n/translation-fields";
 

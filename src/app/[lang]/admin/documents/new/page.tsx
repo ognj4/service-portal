@@ -1,4 +1,4 @@
-// Novi dokument sa prvom verzijom fajla. Sa stranice uređaja dolazi kao ?product=<id>.
+// New document with its first file version. From a device page it comes as ?product=<id>.
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";

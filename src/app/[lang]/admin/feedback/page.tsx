@@ -1,5 +1,5 @@
-// Utisci i predlozi: prijave problema za uređaj i predlozi, nove na vrhu; admin ih označava kao rešene.
-// Filter po vrsti (?kind=DEVICE_ISSUE|SUGGESTION) i po statusu (?show=all).
+// Feedback: device problem reports and suggestions, newest first; admins mark them as resolved.
+// Filter by kind (?kind=DEVICE_ISSUE|SUGGESTION) and by status (?show=all).
 import { Suspense } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -159,7 +159,7 @@ async function FeedbackList({ searchParams }: Pick<PageProps<"/[lang]/admin/feed
                     {item.images.map((image, index) => (
                       <li key={image.id}>
                         <a href={`/api/files/${image.fileId}`} target="_blank" rel="noreferrer">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- slika ide kroz /api/files (provera prava) */}
+                          {/* eslint-disable-next-line @next/next/no-img-element -- the image goes through /api/files (access check) */}
                           <img
                             src={`/api/files/${image.fileId}`}
                             alt={t("Photo {number}", { number: index + 1 })}

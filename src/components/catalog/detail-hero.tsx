@@ -1,5 +1,5 @@
-// Gornji deo stranice uređaja ili dela: slike levo, a desno oznaka (kategorija i status),
-// naslov, podnaslov i ostali sadržaj (podaci, specifikacije, dugmad). Na telefonu jedno ispod drugog.
+// Top part of a device or part page: images on the left, and on the right a label (category and status),
+// title, subtitle and the rest (details, specs, buttons). On phones one below the other.
 export function DetailHero({
   media,
   eyebrow,

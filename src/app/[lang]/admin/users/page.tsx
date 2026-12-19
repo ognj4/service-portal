@@ -16,7 +16,7 @@ export const generateMetadata = () => pageMetadata("Users", "Admin");
 
 const STATUSES: UserStatus[] = ["PENDING", "ACTIVE", "DEACTIVATED"];
 const SORTS: SortOption<Prisma.UserOrderByWithRelationInput[]>[] = [
-  // Na čekanju prvo, pa najnoviji: admin odmah vidi koga treba da odobri.
+  // Pending first, then newest: the admin sees right away who needs approval.
   { value: "pending", label: "Pending first", orderBy: [{ status: "asc" }, { createdAt: "desc" }] },
   { value: "newest", label: "Newest registered", orderBy: [{ createdAt: "desc" }] },
   { value: "oldest", label: "Oldest registered", orderBy: [{ createdAt: "asc" }] },
@@ -134,8 +134,8 @@ async function UserList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
                   </Link>
                 </td>
                 <td className="px-3 py-2">{user.username}</td>
-                <td className="px-3 py-2">{user.companyName}</td>
-                <td className="px-3 py-2">{user.country.code}</td>
+                <td className="px-3 py-2">{user.companyName ?? "—"}</td>
+                <td className="px-3 py-2">{user.country?.code ?? "—"}</td>
                 <td className="px-3 py-2">{t(ROLE_LABELS[user.role])}</td>
                 <td className="px-3 py-2">
                   <StatusBadge status={user.status} />

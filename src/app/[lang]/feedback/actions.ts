@@ -1,5 +1,5 @@
 "use server";
-// Korisnik šalje prijavu problema za uređaj ili predlog za unapređenje; admin je označava kao rešenu.
+// A user sends a device problem report or a suggestion; an admin marks it as resolved.
 import { after } from "next/server";
 import { revalidatePath } from "@/lib/i18n/revalidate";
 import { db } from "@/lib/db";
@@ -31,7 +31,7 @@ export type FeedbackState = {
   };
 };
 
-/** Objavljeni uređaji za izbor u formi (naziv, oznaka modela, šifra artikla ili brend). */
+/** Published devices for the form picker (name, model designation, article number or brand). */
 export async function searchFeedbackProducts(query: string): Promise<PickedProduct[]> {
   await requireUser();
   const q = String(query ?? "").trim().slice(0, 100);
@@ -49,7 +49,7 @@ export async function searchFeedbackProducts(query: string): Promise<PickedProdu
   return products.map((p) => ({ ...p, brand: p.brand.name }));
 }
 
-/** Slike iz forme, proverene. Vraća grešku za prvu lošu sliku. */
+/** Images from the form, checked. Returns an error for the first bad image. */
 async function readImages(formData: FormData): Promise<File[] | { error: string }> {
   const files = formData.getAll("images").filter((value): value is File => value instanceof File && value.size > 0);
   if (files.length > FEEDBACK_MAX_IMAGES) return { error: `Attach at most ${FEEDBACK_MAX_IMAGES} photos.` };
@@ -90,7 +90,7 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
     return { message: "You have sent a lot of feedback in the last hour. Please try again later." };
   }
 
-  // Uređaj i slike važe samo za prijavu problema.
+  // Device and images apply only to problem reports.
   let product: { id: string; name: string; articleNumber: string; brand: { name: string } } | null = null;
   let images: File[] = [];
   if (input.kind === "DEVICE_ISSUE") {
@@ -142,7 +142,7 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
       pageUrl: pageUrl ? absoluteUrl(baseUrl, pageUrl) : null,
       adminUrl: absoluteUrl(baseUrl, `/admin/feedback?kind=${input.kind}`),
     });
-    // Odgovor na mejl ide direktno korisniku koji je poslao poruku.
+    // Replying to the email goes straight to the user who sent the message.
     after(() => sendPlainEmail(to, email.subject, email.text, { replyTo: author.email }));
   }
 
