@@ -130,14 +130,14 @@ async function QuickLinks() {
           key={href}
           href={href}
           prefetch={false}
-          className="group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
+          className="group flex min-w-0 flex-col items-start gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md sm:flex-row sm:items-center"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
             <Icon className="size-5" aria-hidden />
           </span>
-          <span className="grid min-w-0">
-            <span className="font-medium">{title}</span>
-            <span className="truncate text-sm text-muted-foreground">{note}</span>
+          <span className="grid w-full min-w-0">
+            <span className="font-medium break-words">{title}</span>
+            <span className="line-clamp-2 text-sm text-muted-foreground sm:truncate">{note}</span>
           </span>
         </Link>
       ))}
