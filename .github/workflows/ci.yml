@@ -1,5 +1,5 @@
-# CI: pokreće se na svaki pull request i na svaki push u main.
-# Ako bilo koji korak padne, PR dobija crveni X i (uz zaštitu grane) ne može da se spoji.
+# CI: runs on every pull request and every push to main.
+# If any step fails, the PR gets a red X and (with branch protection) can't be merged.
 name: CI
 
 on:
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    # Prava PostgreSQL baza samo za ovaj posao: proveravamo da se sve migracije primenjuju.
+    # A real PostgreSQL database just for this job: we check that all migrations apply.
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:16
@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4 # verziju pnpm-a čita iz "packageManager" u package.json
+      - uses: pnpm/action-setup@v4 # reads the pnpm version from "packageManager" in package.json
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version

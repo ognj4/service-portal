@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChangePasswordSchema, LoginSchema, RegisterSchema } from "./validation";
+import { ChangePasswordSchema, LoginSchema, RegisterSchema, passwordProblem } from "./validation";
 
 const valid = {
   firstName: " Pera ",
@@ -41,6 +41,36 @@ describe("RegisterSchema", () => {
 describe("LoginSchema", () => {
   it("korisničko ime ne zavisi od velikih slova", () => {
     expect(LoginSchema.parse({ username: " PERA ", password: "x" }).username).toBe("pera");
+  });
+
+  it("refuses an endless password or username before it reaches the hash", () => {
+    expect(LoginSchema.safeParse({ username: "pera", password: "x".repeat(201) }).success).toBe(false);
+    expect(LoginSchema.safeParse({ username: "p".repeat(65), password: "x" }).success).toBe(false);
+    expect(LoginSchema.safeParse({ username: "pera", password: "x".repeat(200) }).success).toBe(true);
+  });
+});
+
+describe("passwordProblem", () => {
+  it("refuses passwords with the username or email name", () => {
+    expect(passwordProblem("pera.peric2024!", ["pera.peric", "pera@example.com"])).toMatch(/username or email/);
+    expect(passwordProblem("xxPERAyy1234", [null, "pera@example.com"])).toMatch(/username or email/);
+  });
+
+  it("refuses well-known and one-character passwords", () => {
+    expect(passwordProblem("1234567890")).toMatch(/easy to guess/);
+    expect(passwordProblem("Password123")).toMatch(/easy to guess/);
+    expect(passwordProblem("aaaaaaaaaaaa")).toMatch(/easy to guess/);
+    expect(passwordProblem("abababababab")).toMatch(/easy to guess/);
+  });
+
+  it("accepts a normal password", () => {
+    expect(passwordProblem("dobralozinka1", ["pera.peric", "pera@example.com"])).toBeNull();
+  });
+
+  it("is checked at registration", () => {
+    const result = RegisterSchema.safeParse({ ...valid, password: "pera.peric99", confirmPassword: "pera.peric99" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["password"]);
   });
 });
 

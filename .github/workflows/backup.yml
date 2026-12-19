@@ -1,11 +1,11 @@
-# Dnevni backup produkcione baze (pg_dump) kao GitHub artefakt, čuva se 30 dana.
-# Potrebna je tajna BACKUP_DATABASE_URL (Neon URL bez -pooler) u
-# Settings > Secrets and variables > Actions. Ručno pokretanje: Actions > Backup > Run workflow.
+# Daily backup of the production database (pg_dump) as a GitHub artifact, kept for 30 days.
+# Needs the BACKUP_DATABASE_URL secret (Neon URL without -pooler) in
+# Settings > Secrets and variables > Actions. To run by hand: Actions > Backup > Run workflow.
 name: Backup
 
 on:
   schedule:
-    - cron: "30 2 * * *" # svaki dan u 02:30 UTC
+    - cron: "30 2 * * *" # every day at 02:30 UTC
   workflow_dispatch:
 
 permissions:

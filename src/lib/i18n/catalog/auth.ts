@@ -60,7 +60,19 @@ export default {
   ],
   "Select a language.": ["Izaberite jezik.", "Izberite jezik."],
   "This username is already taken.": ["Ovo korisničko ime je zauzeto.", "To uporabniško ime je že zasedeno."],
-  "An account with this email already exists.": ["Nalog sa ovim emailom već postoji.", "Račun s tem e-poštnim naslovom že obstaja."],
+  "Too many attempts. Try again in 15 minutes.": [
+    "Previše pokušaja. Pokušajte ponovo za 15 minuta.",
+    "Preveč poskusov. Poskusite znova čez 15 minut.",
+  ],
+  "Password must not contain your username or email.": [
+    "Lozinka ne sme da sadrži korisničko ime ili email.",
+    "Geslo ne sme vsebovati uporabniškega imena ali e-poštnega naslova.",
+  ],
+  "This password is too easy to guess. Choose another one.": [
+    "Ovu lozinku je lako pogoditi. Izaberite drugu.",
+    "To geslo je preveč lahko uganiti. Izberite drugo.",
+  ],
+  "Username is too long.": ["Korisničko ime je predugačko.", "Uporabniško ime je predolgo."],
   "Registration received. You can sign in once an administrator approves your account.": [
     "Registracija je primljena. Moći ćete da se prijavite kada administrator odobri nalog.",
     "Registracija je prejeta. Prijavite se lahko, ko skrbnik odobri vaš račun.",

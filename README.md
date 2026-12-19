@@ -47,7 +47,7 @@ New registrations wait for admin approval. Roles, from lowest to highest (each r
 | `ADMIN`       | manage the whole portal                                                                     |
 | `SUPER_ADMIN` | same as admin, plus manage admins                                                           |
 
-Passwords are hashed, sessions are stored in the database, login and registration attempts are rate limited, and important actions are written to an audit log.
+Passwords are hashed, sessions are stored in the database, login and registration attempts are rate limited, and important actions are written to an audit log. In production the app runs behind `server.mjs`, a small gate that refuses request bodies over 1 MB without a valid session (and over 55 MB always) before Next.js reads them, queues big uploads and limits request floods per IP address.
 
 ### Admin panel (`/admin`)
 
@@ -113,7 +113,7 @@ Without SMTP settings the portal works normally; emails wait in the database and
 | Command                         | What it does                                                   |
 | ------------------------------- | -------------------------------------------------------------- |
 | `pnpm dev`                      | development server with hot reload                             |
-| `pnpm build` / `pnpm start`     | production build and start (same as on Render)                 |
+| `pnpm build` / `pnpm start`     | production build and start through `server.mjs` (same as on Render) |
 | `pnpm typecheck`                | TypeScript check                                               |
 | `pnpm lint`                     | ESLint                                                         |
 | `pnpm test` / `pnpm test:watch` | Vitest tests (`*.test.ts` next to the code they test)          |

@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { getCurrentUser, requireUser } from "@/lib/auth/dal";
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "@/lib/auth/password";
-import { loginBlocked, registerBlocked } from "@/lib/auth/rate-limit";
+import { countLoginAttempt, countPasswordChangeAttempt, knownAddress, registerBlocked } from "@/lib/auth/rate-limit";
 import {
   clientIp,
   createSession,
@@ -21,6 +21,7 @@ import {
   RegisterSchema,
   fieldErrors,
   formValues,
+  passwordProblem,
   type FormState,
 } from "@/lib/auth/validation";
 
@@ -35,15 +36,19 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
   const { username, password } = parsed.data;
 
+  const ipAddress = await clientIp();
+  // Every attempt is counted first (in one database statement), then checked. Over the limit the
+  // password isn't even checked. Counted by username, not account, so made-up usernames behave the same.
+  const attempt = await countLoginAttempt(username, ipAddress);
+  const tooMany = { message: "Too many failed sign-in attempts. Try again in 15 minutes.", values };
+  if (attempt.limit === "blocked") return tooMany;
   const user = await db.user.findUnique({
     where: { username },
     select: { id: true, passwordHash: true, status: true, mustChangePassword: true, language: true, country: { select: { code: true } } },
   });
-  const ipAddress = await clientIp();
-  // Too many failed attempts for this account or from this address: wait, the password isn't even checked.
-  if (await loginBlocked(user?.id ?? null, ipAddress)) {
-    return { message: "Too many failed sign-in attempts. Try again in 15 minutes.", values };
-  }
+  // The account is under attack from many addresses. Its owner may still try from an address
+  // they signed in from before; everyone else waits.
+  if (attempt.limit === "account" && !(user && (await knownAddress(user.id, ipAddress)))) return tooMany;
   // We check the password even when the user doesn't exist, so the response takes the same time.
   const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
 
@@ -53,6 +58,8 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     // Same message for a wrong username and a wrong password: we don't reveal which usernames exist.
     return { message: "Invalid username or password.", values };
   }
+  // The right password: this attempt doesn't count against the user.
+  await attempt.succeeded();
   if (user.status === "PENDING") {
     return { message: "Your account is waiting for approval by an administrator.", values };
   }
@@ -102,18 +109,15 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     where: { OR: [{ username: data.username }, { email: data.email }] },
     select: { username: true, email: true },
   });
+  // A taken username has to be reported (the person must pick another one). A taken email is not:
+  // the answer looks like a normal registration, so the form can't be used to check whose email
+  // has an account. The owner of that email already has an account and can sign in.
+  if (existing.some((u) => u.username === data.username)) {
+    return { errors: { username: ["This username is already taken."] }, values };
+  }
   if (existing.length > 0) {
-    return {
-      errors: {
-        username: existing.some((u) => u.username === data.username)
-          ? ["This username is already taken."]
-          : undefined,
-        email: existing.some((u) => u.email === data.email)
-          ? ["An account with this email already exists."]
-          : undefined,
-      },
-      values,
-    };
+    await hashPassword(password); // same time as a real registration
+    return REGISTRATION_RECEIVED;
   }
 
   const user = await db.user.create({
@@ -131,11 +135,13 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     ipAddress: await clientIp(),
   });
 
-  return {
-    success: true,
-    message: "Registration received. You can sign in once an administrator approves your account.",
-  };
+  return REGISTRATION_RECEIVED;
 }
+
+const REGISTRATION_RECEIVED: FormState = {
+  success: true,
+  message: "Registration received. You can sign in once an administrator approves your account.",
+};
 
 export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const current = await requireUser({ allowPasswordChange: true });
@@ -149,13 +155,21 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     return { errors: fieldErrors(parsed.error) };
   }
 
+  // Someone at an unlocked computer can't guess the current password without limit.
+  const attempt = await countPasswordChangeAttempt(current.id);
+  if (attempt.blocked) {
+    return { message: "Too many attempts. Try again in 15 minutes." };
+  }
   const user = await db.user.findUniqueOrThrow({
     where: { id: current.id },
-    select: { passwordHash: true },
+    select: { passwordHash: true, username: true, email: true },
   });
   if (!(await verifyPassword(parsed.data.currentPassword, user.passwordHash))) {
     return { errors: { currentPassword: ["Current password is not correct."] } };
   }
+  await attempt.succeeded();
+  const weak = passwordProblem(parsed.data.newPassword, [user.username, user.email]);
+  if (weak) return { errors: { newPassword: [weak] } };
 
   await db.user.update({
     where: { id: current.id },

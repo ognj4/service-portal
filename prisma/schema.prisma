@@ -115,6 +115,17 @@ model Session {
   @@index([userId])
 }
 
+// Counters for sign-in, registration and password change attempts (src/lib/auth/rate-limit.ts).
+// One row per key, e.g. "login:pair:<username>:<ip>". The count is raised in one SQL statement
+// before the password is checked, so parallel attempts can't slip past the limit.
+model AuthThrottle {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+
+  @@index([windowStart])
+}
+
 // Who did what and when. The app only adds rows here; nothing is changed or deleted.
 model AuditLog {
   id         String   @id @default(cuid())
