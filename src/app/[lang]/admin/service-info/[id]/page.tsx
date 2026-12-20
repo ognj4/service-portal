@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireContributor } from "@/lib/auth/dal";
-import { audienceForVisibility, canAccessAdmin, canEditContent } from "@/lib/auth/roles";
+import { SERVICE_INFO_AUDIENCE, canAccessAdmin, canEditContent } from "@/lib/auth/roles";
 import { VisibilityBadge } from "@/components/admin/visibility-badge";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { dateInputValue, formatIssueDate, languageNames } from "@/lib/documents/documents";
@@ -158,7 +158,7 @@ async function ServiceInfoDetails({ params }: { params: Props["params"] }) {
               <NotificationPanel
                 notificationId={info.notification?.id ?? null}
                 published={info.publishStatus === "PUBLISHED"}
-                audience={audienceForVisibility(info.visibility)}
+                audience={SERVICE_INFO_AUDIENCE}
                 notifyAction={notifyServiceInfo.bind(null, info.id)}
                 path={`/admin/service-info/${info.id}`}
                 what={t("this service info")}

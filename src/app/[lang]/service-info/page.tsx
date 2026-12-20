@@ -1,11 +1,11 @@
-// Service info and bulletins: search and filters by type and brand. Published only. Signed-in users only.
+// Service info and bulletins: search and filters by type and brand. Published only. Staff only (confidential): regular users and visitors can't open it.
 import { Suspense } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { ServiceInfoList, SERVICE_INFO_ITEM_SELECT } from "@/components/catalog/service-info-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireUser } from "@/lib/auth/dal";
+import { requireServiceInfoAccess } from "@/lib/auth/dal";
 import { contentDb as db } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { serviceInfoVisibleTo, SERVICE_INFO_TYPE_LABELS, SERVICE_INFO_TYPES, isServiceInfoType } from "@/lib/service-info/service-info";
@@ -41,7 +41,7 @@ export default async function ServiceInfoPage(props: Props) {
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 async function Results({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireServiceInfoAccess(), getT()]);
   const params = await searchParams;
   const typeParam = first(params.type);
   const type = isServiceInfoType(typeParam) ? typeParam : undefined;

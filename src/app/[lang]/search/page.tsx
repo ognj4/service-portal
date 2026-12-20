@@ -38,7 +38,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
   const [products, documents, serviceInfo, parts] = await Promise.all([
     searchProducts(query),
     searchDocuments(query, role),
-    searchServiceInfo(query, role), // empty for visitors
+    searchServiceInfo(query, role), // empty for visitors and regular users (staff only)
     searchParts(query, role),
   ]);
   const nothing = products.length + documents.length + serviceInfo.length + parts.length === 0;
@@ -50,7 +50,7 @@ async function Results({ searchParams }: { searchParams: Props["searchParams"] }
       <SearchForm key={query} defaultValue={query} />
       {query === "" ? (
         <p className="text-sm text-muted-foreground">
-          {t("Enter a device name, model or article number, a document title, a service info number or a part number.")}
+          {t("Enter a device name, model or article number, a document title or a part number.")}
         </p>
       ) : nothing ? (
         <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">

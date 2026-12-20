@@ -12,6 +12,7 @@ import {
   canSeeServiceInfo,
   hasRole,
   ROLES,
+  SERVICE_INFO_AUDIENCE,
   notificationAudiences,
   sendableAudiences,
   visibleVisibilities,
@@ -21,11 +22,24 @@ describe("roles", () => {
   it("visitor (not signed in) sees only public documents, no service info and nothing internal", () => {
     expect(hasRole("VISITOR", "USER")).toBe(false);
     expect(canSeeServiceInfo("VISITOR")).toBe(false);
-    expect(canSeeServiceInfo("USER")).toBe(true);
     expect(canSeeInternal("VISITOR")).toBe(false);
     expect(canAccessAdmin("VISITOR")).toBe(false);
     expect(canContribute("VISITOR")).toBe(false);
     expect(visibleVisibilities("VISITOR")).toEqual(["PUBLIC"]);
+  });
+
+  it("service info is confidential: only staff see it, never visitors or regular users", () => {
+    expect(canSeeServiceInfo("VISITOR")).toBe(false);
+    expect(canSeeServiceInfo("USER")).toBe(false);
+    expect(canSeeServiceInfo("EMPLOYEE")).toBe(true);
+    expect(canSeeServiceInfo("TECHNICIAN")).toBe(true);
+    expect(canSeeServiceInfo("ADMIN")).toBe(true);
+    expect(canSeeServiceInfo("SUPER_ADMIN")).toBe(true);
+  });
+
+  it("service info notifications never go to regular users", () => {
+    expect(audienceRoles(SERVICE_INFO_AUDIENCE)).not.toContain("USER");
+    expect(audienceRoles(SERVICE_INFO_AUDIENCE)).toEqual(["EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"]);
   });
 
   it("visitor is not a role that can be assigned", () => {

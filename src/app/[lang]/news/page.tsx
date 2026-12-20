@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { FeaturedNewsCard, NewsCard } from "@/components/news/news-cards";
 import { getViewer } from "@/lib/auth/dal";
+import { canSeeServiceInfo } from "@/lib/auth/roles";
 import { allNews } from "@/lib/slides/home-slides";
 import { cn } from "@/lib/utils";
 import { getT, pageMetadata } from "@/lib/i18n/server";
@@ -36,7 +37,7 @@ export default async function NewsPage(props: Props) {
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 async function NewsList({ searchParams }: { searchParams: Props["searchParams"] }) {
-  const [, t, params] = await Promise.all([getViewer(), getT(), searchParams]);
+  const [{ role }, t, params] = await Promise.all([getViewer(), getT(), searchParams]);
   const tagParam = first(params.tag).trim().slice(0, 30);
   const { news: all, tags } = await allNews();
   const tag = tags.includes(tagParam) ? tagParam : "";
@@ -45,10 +46,16 @@ async function NewsList({ searchParams }: { searchParams: Props["searchParams"] 
   if (all.length === 0) {
     return (
       <p className="rounded-xl border p-8 text-center text-muted-foreground">
-        {t("No news right now.")}{" "}
-        <Link href="/service-info" className="font-medium text-primary hover:underline">
-          {t("See service info")}
-        </Link>
+        {t("No news right now.")}
+        {/* Service info is confidential: the link only for staff. */}
+        {canSeeServiceInfo(role) && (
+          <>
+            {" "}
+            <Link href="/service-info" className="font-medium text-primary hover:underline">
+              {t("See service info")}
+            </Link>
+          </>
+        )}
       </p>
     );
   }

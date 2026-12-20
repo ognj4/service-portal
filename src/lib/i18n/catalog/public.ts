@@ -18,9 +18,9 @@ export default {
 
   // Home
   "Everything for service, in one place": ["Sve za servis, na jednom mestu", "Vse za servis, na enem mestu"],
-  "Search devices, documents, service info and spare parts": [
-    "Pretražite uređaje, dokumente, servisne informacije i rezervne delove",
-    "Iščite naprave, dokumente, servisne informacije in rezervne dele",
+  "Search devices, documents and spare parts": [
+    "Pretražite uređaje, dokumente i rezervne delove",
+    "Iščite naprave, dokumente in rezervne dele",
   ],
   Popular: ["Popularno", "Priljubljeno"],
   "Popular:": ["Popularno:", "Priljubljeno:"],
@@ -79,9 +79,9 @@ export default {
   Status: ["Status", "Stanje"],
   Webshop: ["Webshop", "Spletna trgovina"],
   "No image": ["Nema slike", "Ni slike"],
-  "Device, document, service info, part or article number": [
-    "Uređaj, dokument, servisna informacija, deo ili šifra artikla",
-    "Naprava, dokument, servisna informacija, del ali številka artikla",
+  "Device, document, part or article number": [
+    "Uređaj, dokument, deo ili šifra artikla",
+    "Naprava, dokument, del ali številka artikla",
   ],
   Specifications: ["Specifikacije", "Specifikacije"],
   "Show all specifications ({count})": ["Sve specifikacije ({count})", "Vse specifikacije ({count})"],
@@ -305,9 +305,9 @@ export default {
   ],
 
   // Search
-  "Enter a device name, model or article number, a document title, a service info number or a part number.": [
-    "Unesite naziv uređaja, model ili šifru artikla, naziv dokumenta, broj servisne informacije ili šifru dela.",
-    "Vnesite naziv naprave, model ali številko artikla, naslov dokumenta, številko servisne informacije ali številko dela.",
+  "Enter a device name, model or article number, a document title or a part number.": [
+    "Unesite naziv uređaja, model ili šifru artikla, naziv dokumenta ili šifru dela.",
+    "Vnesite naziv naprave, model ali številko artikla, naslov dokumenta ali številko dela.",
   ],
   "Search results for “{query}”": ["Rezultati pretrage za „{query}”", "Rezultati iskanja za »{query}«"],
   "{n} documents": {
@@ -382,8 +382,8 @@ export default {
   "No parts have a category yet.": ["Nijedan deo još nema kategoriju.", "Noben del še nima kategorije."],
   // Visitors (browsing without an account)
   "You are browsing as a visitor": ["Pregledate sajt kao posetilac", "Stran pregledujete kot obiskovalec"],
-  "Sign in to see service info, save favorites and get notifications.": [
-    "Prijavite se da biste videli servisne informacije, čuvali omiljene uređaje i dobijali obaveštenja.",
-    "Prijavite se, da boste videli servisne informacije, shranjevali priljubljene naprave in prejemali obvestila.",
+  "Sign in to save favorites and get notifications.": [
+    "Prijavite se da biste čuvali omiljene uređaje i dobijali obaveštenja.",
+    "Prijavite se, da boste shranjevali priljubljene naprave in prejemali obvestila.",
   ],
 } as const;

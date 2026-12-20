@@ -10,7 +10,7 @@ import * as z from "zod";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { requireContributor } from "@/lib/auth/dal";
-import { audienceForVisibility, canEditContent, sendableAudiences } from "@/lib/auth/roles";
+import { SERVICE_INFO_AUDIENCE, audienceForVisibility, canEditContent, sendableAudiences } from "@/lib/auth/roles";
 import { fieldErrors, formValues, type FormState } from "@/lib/auth/validation";
 import { clientIp } from "@/lib/auth/session";
 import { currentVersion } from "@/lib/documents/documents";
@@ -40,12 +40,12 @@ export async function notifyServiceInfo(id: string): Promise<void> {
   const actor = await requireContributor();
   const info = await db.serviceInfo.findUnique({
     where: { id },
-    select: { number: true, title: true, summary: true, publishStatus: true, visibility: true, createdById: true },
+    select: { number: true, title: true, summary: true, publishStatus: true, createdById: true },
   });
   if (!info || info.publishStatus !== "PUBLISHED" || !canEditContent(actor, info.createdById)) return;
   const notification = await createNotification({
     kind: "SERVICE_INFO",
-    audience: audienceForVisibility(info.visibility),
+    audience: SERVICE_INFO_AUDIENCE,
     title: `${info.number}: ${info.title}`,
     message: shorten(info.summary),
     url: `/service-info/${id}`,

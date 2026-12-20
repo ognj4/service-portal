@@ -75,8 +75,8 @@ export const PUBLIC_SERVICE_INFO: Prisma.ServiceInfoWhereInput = {
 };
 
 /**
- * Service info this role can see: published, active brand, and public (internal only for staff).
- * Visitors get a filter that matches nothing, so a page that forgets to check still shows nothing.
+ * Service info this role can see: published, active brand, staff only.
+ * Visitors and regular users get a filter that matches nothing, so a page that forgets to check still shows nothing.
  */
 export function serviceInfoVisibleTo(role: ViewerRole): Prisma.ServiceInfoWhereInput {
   if (!canSeeServiceInfo(role)) return { id: { in: [] } };

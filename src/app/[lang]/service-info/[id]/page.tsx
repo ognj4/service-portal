@@ -1,10 +1,10 @@
-// One service info item: description, serial numbers, devices it applies to and the file.
+// One service info item: description, serial numbers, devices it applies to and the file. Staff only.
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, Eye } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
-import { requireUser } from "@/lib/auth/dal";
+import { requireServiceInfoAccess } from "@/lib/auth/dal";
 import { PUBLIC_PRODUCT } from "@/lib/catalog/queries";
 import { productPath } from "@/lib/catalog/links";
 import { contentDb as db } from "@/lib/db";
@@ -38,7 +38,7 @@ export default async function ServiceInfoDetailPage(props: Props) {
 }
 
 async function Details({ params }: { params: Props["params"] }) {
-  const [user, t] = await Promise.all([requireUser(), getT()]);
+  const [user, t] = await Promise.all([requireServiceInfoAccess(), getT()]);
   const { id } = await params;
   const info = await db.serviceInfo.findFirst({
     where: { id, ...serviceInfoVisibleTo(user.role) },

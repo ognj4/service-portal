@@ -2,8 +2,9 @@
 // VISITOR < USER < EMPLOYEE < TECHNICIAN < ADMIN < SUPER_ADMIN. Each role has every right of the roles below it.
 // VISITOR is not a stored role: it is anyone browsing without signing in. A visitor sees public
 // documents, devices, drawings and parts, but no service info and nothing internal.
-// USER also sees public service info. EMPLOYEE also sees internal content (OEM numbers, internal
-// bulletins and documents, internal notifications) but can't edit anything. TECHNICIAN also posts
+// USER (a registered customer) sees the same plus favorites and notifications, but still no service info:
+// service info and bulletins are confidential and only for staff. EMPLOYEE also sees all service info and
+// internal content (OEM numbers, internal documents, internal notifications) but can't edit anything. TECHNICIAN also posts
 // service info, documents and notifications, and edits or deletes only their own. ADMIN and
 // SUPER_ADMIN manage everything.
 import type { NotificationAudience, Role, Visibility } from "@/generated/prisma/enums";
@@ -50,9 +51,12 @@ export function canSeeInternal(role: ViewerRole): boolean {
   return hasRole(role, "EMPLOYEE");
 }
 
-/** Can see service info and bulletins at all. Visitors never can, even public ones. */
+/**
+ * Can see service info and bulletins at all (pages, search, product page, files, notifications).
+ * Confidential: only staff (employees, technicians, admins). Visitors and regular users never can, even public ones.
+ */
 export function canSeeServiceInfo(role: ViewerRole): boolean {
-  return hasRole(role, "USER");
+  return hasRole(role, "EMPLOYEE");
 }
 
 /** Content visibilities this role can see (for query filters). */
@@ -92,6 +96,9 @@ export function sendableAudiences(role: Role): NotificationAudience[] {
   if (canContribute(role)) return ["STAFF", "TECHNICIANS"];
   return [];
 }
+
+/** Service info is only for staff, so its notifications always go to employees and technicians, never to regular users. */
+export const SERVICE_INFO_AUDIENCE = "STAFF" satisfies NotificationAudience;
 
 /** Audience of a notification about an item: an internal item goes only to employees and technicians. */
 export function audienceForVisibility(visibility: Visibility): NotificationAudience {

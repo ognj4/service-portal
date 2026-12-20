@@ -29,8 +29,13 @@ describe("serviceInfoVisibleTo", () => {
     expect(serviceInfoVisibleTo("VISITOR")).toEqual({ id: { in: [] } });
   });
 
-  it("shows only public items to users and internal ones to staff", () => {
-    expect(serviceInfoVisibleTo("USER")).toMatchObject({ publishStatus: "PUBLISHED", visibility: { in: ["PUBLIC"] } });
-    expect(serviceInfoVisibleTo("EMPLOYEE")).toMatchObject({ visibility: { in: ["PUBLIC", "INTERNAL"] } });
+  it("matches nothing for regular users (service info is staff only)", () => {
+    expect(serviceInfoVisibleTo("USER")).toEqual({ id: { in: [] } });
+  });
+
+  it("shows published public and internal items to all staff", () => {
+    for (const role of ["EMPLOYEE", "TECHNICIAN", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(serviceInfoVisibleTo(role)).toMatchObject({ publishStatus: "PUBLISHED", visibility: { in: ["PUBLIC", "INTERNAL"] } });
+    }
   });
 });

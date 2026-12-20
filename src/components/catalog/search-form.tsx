@@ -18,7 +18,7 @@ export async function SearchForm({ defaultValue, autoFocus }: { defaultValue?: s
         name="q"
         defaultValue={defaultValue}
         autoFocus={autoFocus}
-        placeholder={t("Device, document, service info, part or article number")}
+        placeholder={t("Device, document, part or article number")}
         maxLength={100}
         className="h-10 bg-card text-foreground"
       />

@@ -196,11 +196,14 @@ const DESKTOP_QUERY = "(min-width: 80rem)"; // Tailwind xl
 export function MobileMenu({
   user,
   panel,
+  serviceInfo,
   unread,
 }: {
   user: HeaderUser;
   /** Admin panel (admin) or My posts (technician); null for everyone else. */
   panel: { href: string; label: string } | null;
+  /** Show the Service info link (staff only, see canSeeServiceInfo). */
+  serviceInfo: boolean;
   unread: number;
 }) {
   const t = useT();
@@ -263,7 +266,7 @@ export function MobileMenu({
   const links: { href: string; label: string; icon: ReactNode; badge?: number; prefetch?: boolean }[] = [
     ...(panel ? [{ href: panel.href, label: panel.label, icon: <Shield /> }] : []),
     { href: "/news", label: t("News"), icon: <Newspaper /> },
-    { href: "/service-info", label: t("Service info"), icon: <Wrench /> },
+    ...(serviceInfo ? [{ href: "/service-info", label: t("Service info"), icon: <Wrench /> }] : []),
     { href: "/favorites", label: t("Favorites"), icon: <Star /> },
     { href: "/notifications", label: t("Notifications"), icon: <Bell />, badge: unread, prefetch: false },
     { href: feedbackHref, label: t("Feedback"), icon: <MessageSquare />, prefetch: false },

@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
-import { canAccessAdmin, canContribute, hasRole, type ViewerRole } from "./roles";
+import { canAccessAdmin, canContribute, canSeeServiceInfo, hasRole, type ViewerRole } from "./roles";
 import { SESSION_COOKIE, hashSessionToken } from "./token";
 
 /** Only what pages need; the password hash and similar never leave this file. */
@@ -98,6 +98,13 @@ export async function requireAdmin() {
 export async function requireContributor() {
   const user = await requireUser();
   if (!canContribute(user.role)) redirect("/");
+  return user;
+}
+
+/** Staff (employee, technician, admin): service info is confidential. Regular users go back to the home page. */
+export async function requireServiceInfoAccess() {
+  const user = await requireUser();
+  if (!canSeeServiceInfo(user.role)) redirect("/");
   return user;
 }
 

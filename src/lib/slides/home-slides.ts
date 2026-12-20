@@ -29,7 +29,7 @@ export type HomeSlides = {
 const ACTIVE = { status: "ACTIVE" } as const;
 const ORDER = [{ sortOrder: "asc" as const }, { createdAt: "desc" as const }];
 
-/** `role`: when there are no slides, service info this role may see is shown (none for visitors). */
+/** `role`: when there are no slides, service info this role may see is shown (staff only; none for visitors and regular users). */
 export async function homeSlides(role: ViewerRole): Promise<HomeSlides> {
   const slides = await db.homeSlide.findMany({
     where: ACTIVE,

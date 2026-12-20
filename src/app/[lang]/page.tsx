@@ -20,6 +20,8 @@ import { SAMPLE_SERVICE_LOCATIONS } from "@/lib/service-locations";
 import { Button } from "@/components/ui/button";
 import { clearRecentlyViewed } from "@/app/[lang]/favorites/actions";
 import { getViewer } from "@/lib/auth/dal";
+import { canSeeServiceInfo } from "@/lib/auth/roles";
+import { cn } from "@/lib/utils";
 import { publicBrands } from "@/lib/catalog/queries";
 import { recentProducts } from "@/lib/catalog/personal";
 import { productPath } from "@/lib/catalog/links";
@@ -43,7 +45,7 @@ export default async function Home() {
         <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pt-14 pb-24 lg:min-h-[26rem] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <div className="relative z-30 grid gap-2">
             <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{t("Everything for service, in one place")}</h1>
-            <p className="mb-4 text-stone-400">{t("Search devices, documents, service info and spare parts")}</p>
+            <p className="mb-4 text-stone-400">{t("Search devices, documents and spare parts")}</p>
             <SearchForm />
             <Suspense>
               <Popular />
@@ -118,13 +120,14 @@ async function QuickLinks() {
     getT(),
   ]);
   const links: { href: string; title: string; note: string; icon: LucideIcon }[] = [
-    { href: "/service-info", title: t("Service info"), note: t("Bulletins and service notes"), icon: Info },
+    // Service info is confidential: staff only.
+    ...(canSeeServiceInfo(user.role) ? [{ href: "/service-info", title: t("Service info"), note: t("Bulletins and service notes"), icon: Info }] : []),
     { href: "/favorites", title: t("Favorites"), note: t.n(favorites, "{n} devices"), icon: Star },
     { href: "/feedback", title: t("Feedback"), note: t("Report a device problem or an idea"), icon: MessageSquare },
     { href: "/notifications", title: t("Notifications"), note: unread > 0 ? t("{count} new", { count: unread }) : t("Nothing new"), icon: Bell },
   ];
   return (
-    <nav aria-label={t("Quick links")} className="relative z-20 -mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <nav aria-label={t("Quick links")} className={cn("relative z-20 -mt-10 grid grid-cols-2 gap-3", links.length === 3 ? "sm:grid-cols-3" : "lg:grid-cols-4")}>
       {links.map(({ href, title, note, icon: Icon }) => (
         <Link
           key={href}
@@ -153,7 +156,7 @@ async function VisitorLinks() {
       <div className="grid gap-0.5">
         <span className="font-medium">{t("You are browsing as a visitor")}</span>
         <span className="text-sm text-muted-foreground">
-          {t("Sign in to see service info, save favorites and get notifications.")}
+          {t("Sign in to save favorites and get notifications.")}
         </span>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">

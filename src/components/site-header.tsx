@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { ROLE_LABELS, canAccessAdmin, canContribute } from "@/lib/auth/roles";
+import { ROLE_LABELS, canAccessAdmin, canContribute, canSeeServiceInfo } from "@/lib/auth/roles";
 import { unreadNotificationCount } from "@/lib/notifications/notifications";
 import { Bell, LogIn, Newspaper, Shield, Star, Wrench } from "lucide-react";
 import { FeedbackLink } from "@/components/feedback/feedback-link";
@@ -55,6 +55,8 @@ async function UserMenu() {
     : canContribute(user.role)
       ? { href: "/admin/service-info", label: t("My posts") }
       : null;
+  // Service info is confidential: only staff get the link (the pages check it again on the server).
+  const serviceInfo = canSeeServiceInfo(user.role);
   const headerUser: HeaderUser = {
     name: `${user.firstName} ${user.lastName}`,
     role: user.role !== "USER" ? t(ROLE_LABELS[user.role]) : null,
@@ -77,12 +79,14 @@ async function UserMenu() {
             {t("News")}
           </Link>
         </Button>
-        <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
-          <Link href="/service-info">
-            <Wrench aria-hidden />
-            {t("Service info")}
-          </Link>
-        </Button>
+        {serviceInfo && (
+          <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
+            <Link href="/service-info">
+              <Wrench aria-hidden />
+              {t("Service info")}
+            </Link>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" className={NAV_BUTTON} asChild>
           <Link href="/favorites">
             <Star aria-hidden />
@@ -111,7 +115,7 @@ async function UserMenu() {
       </div>
       <AccountMenu user={headerUser} />
       <Suspense>
-        <MobileMenu user={headerUser} panel={panel} unread={unread} />
+        <MobileMenu user={headerUser} panel={panel} serviceInfo={serviceInfo} unread={unread} />
       </Suspense>
     </>
   );
