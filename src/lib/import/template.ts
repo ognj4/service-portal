@@ -5,7 +5,7 @@ import { KINDS, WEBSHOP_KEY } from "./columns";
 
 /** Code columns are text, so Excel doesn't strip leading zeros (0012 → 12). */
 const TEXT_COLUMNS = new Set(["articleNumber", "partNumber", "replacedBy", "position", "ean", "code", "revision", "oemPartNumber"]);
-const isTextColumn = (key: string) => TEXT_COLUMNS.has(key) || key.startsWith(WEBSHOP_KEY);
+export const isTextColumn = (key: string) => TEXT_COLUMNS.has(key) || key.startsWith(WEBSHOP_KEY);
 
 export async function buildTemplate(): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();

@@ -454,6 +454,7 @@ export default {
   "No products found.": ["Nema pronađenih uređaja.", "Ni najdenih naprav."],
   "Article no.": ["Kataloški br.", "Kataloška št."],
   "Main category": ["Glavna kategorija", "Glavna kategorija"],
+  "Export to Excel": ["Izvezi u Excel", "Izvozi v Excel"],
   "Import from Excel or CSV": ["Uvoz iz Excela ili CSV-a", "Uvoz iz Excela ali CSV"],
   "Add or update brands, categories, products, spare parts, product parts lists and part codes on webshops. Nothing changes until you check the preview and confirm. If any row has an error, nothing is imported.": [
     "Dodajte ili izmenite brendove, kategorije, uređaje, rezervne delove, liste delova uređaja i šifre delova na webshopovima. Ništa se ne menja dok ne pregledate i potvrdite. Ako ijedan red ima grešku, ništa se ne uvozi.",

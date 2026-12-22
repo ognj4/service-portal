@@ -28,6 +28,7 @@ import { SingleImageField } from "@/components/admin/single-image-field";
 import { PublishStatusBadge } from "@/components/admin/publish-status-badge";
 import type { PublishStatus } from "@/generated/prisma/enums";
 import { getT, pageMetadata } from "@/lib/i18n/server";
+import { Download } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 export const generateMetadata = () => pageMetadata("Product", "Admin");
@@ -332,6 +333,14 @@ async function PartsTab({ productId, revisions }: { productId: string; revisions
         {t("Type a part number in the last row and click Add. If the part does not exist yet, enter its name too and it is created. Choose a revision only if the part applies to that revision alone.")}
         {drawings.length > 1 && ` ${t("Choose the drawing the part is shown on.")}`}
       </p>
+      {rows.length > 0 && (
+        <Button variant="outline" size="sm" className="justify-self-start" asChild>
+          <a href={`/admin/export?for=products&id=${productId}`}>
+            <Download aria-hidden />
+            {t("Export to Excel")}
+          </a>
+        </Button>
+      )}
       <ProductPartsTable productId={productId} rows={sorted} revisions={revisions} drawings={drawings} />
       <details className="rounded-xl border p-4 text-sm">
         <summary className="cursor-pointer font-medium">{t("Import parts from Excel")}</summary>

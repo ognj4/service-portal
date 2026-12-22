@@ -25,7 +25,7 @@ import { NO_CATEGORY } from "@/lib/parts/admin-filter";
 import { descendantIds } from "@/lib/catalog/category-tree";
 import { partCategoryOptions, partCategoryPath } from "@/lib/parts/part-categories";
 import { allPartCategories } from "../part-categories/options";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Download, Search, SlidersHorizontal } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Parts", "Admin");
 
@@ -174,7 +174,17 @@ async function PartList({ searchParams }: { searchParams: PageProps<"/[lang]/adm
             </Button>
           </noscript>
         </form>
-        <SortSelect action="/admin/parts" value={sort.value} options={SORTS} hidden={current} />
+        <div className="flex flex-wrap items-center gap-3">
+          {total > 0 && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={listHref("/admin/export", { for: "parts", ...filter }, {})}>
+                <Download aria-hidden />
+                {t("Export to Excel")}
+              </a>
+            </Button>
+          )}
+          <SortSelect action="/admin/parts" value={sort.value} options={SORTS} hidden={current} />
+        </div>
       </div>
 
       {parts.length === 0 ? (

@@ -16,7 +16,7 @@ import { listHref, pageCountOf, readListParams, type SortOption } from "@/lib/ad
 import { HiddenFields, ListPagination, SortSelect } from "@/components/admin/list-controls";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT, pageMetadata } from "@/lib/i18n/server";
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 
 export const generateMetadata = () => pageMetadata("Products", "Admin");
 
@@ -129,7 +129,15 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/[lang]/
             </Button>
           </form>
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {total > 0 && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={listHref("/admin/export", { for: "products", brand: current.brand, status, q: current.q }, {})}>
+                <Download aria-hidden />
+                {t("Export to Excel")}
+              </a>
+            </Button>
+          )}
           <SortSelect action="/admin/products" value={sort.value} options={SORTS} hidden={current} />
         </div>
       </div>
